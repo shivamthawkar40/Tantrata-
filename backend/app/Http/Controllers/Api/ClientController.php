@@ -20,16 +20,23 @@ class ClientController extends Controller
             'name' => ['required', 'string', 'max:120', 'regex:/^[\pL\s.\'-]+$/u'],
             'company_name' => ['nullable', 'string', 'max:150'],
             'phone' => ['nullable', 'string', 'max:20', 'regex:/^(\+91[\-\s]?)?[6-9]\d{9}$/', 'unique:clients,phone'],
-            'email' => ['nullable', 'email:rfc,dns', 'max:150', 'unique:clients,email'],
+            'email' => ['nullable', 'email:rfc', 'max:150', 'unique:clients,email'],
+            'gst' => ['nullable', 'string', 'max:30'],
             'gst_number' => ['nullable', 'string', 'max:30'],
+            'address' => ['nullable', 'string'],
             'notes' => ['nullable', 'string'],
         ], [
             'name.regex' => 'Client name can only contain letters and spaces.',
-            'email.regex' => 'Invalid email format. Please enter a valid email (e.g. name@gmail.com).',
+            'email.email' => 'Invalid email format. Please enter a valid email address.',
             'email.unique' => 'A client with this email already exists.',
             'phone.unique' => 'A client with this phone number already exists.',
             'phone.regex' => 'Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.',
         ]);
+
+        if (array_key_exists('gst_number', $validated)) {
+            $validated['gst'] = $validated['gst_number'] ?: ($validated['gst'] ?? null);
+            unset($validated['gst_number']);
+        }
 
         $client = Client::create($validated);
         return response()->json($client, 201);
@@ -37,7 +44,14 @@ class ClientController extends Controller
 
     public function show(Client $client)
     {
-        $client->load(['projects' => function ($q) { $q->with(['service', 'staff'])->latest('id'); }, 'billings' => function ($q) { $q->with(['service'])->latest('id'); }]);
+        $client->load([
+            'projects' => function ($q) {
+                $q->with(['service', 'staff'])->latest('id');
+            },
+            'billings' => function ($q) {
+                $q->with(['service'])->latest('id');
+            },
+        ]);
         return response()->json($client);
     }
 
@@ -47,19 +61,33 @@ class ClientController extends Controller
             'name' => ['required', 'string', 'max:120', 'regex:/^[\pL\s.\'-]+$/u'],
             'company_name' => ['nullable', 'string', 'max:150'],
             'phone' => ['nullable', 'string', 'max:20', 'regex:/^(\+91[\-\s]?)?[6-9]\d{9}$/', Rule::unique('clients', 'phone')->ignore($client->id)],
-            'email' => ['nullable', 'email:rfc,dns', 'max:150', 'regex:/^[a-zA-Z0-9._%+-]+@gmail\.com$/i', Rule::unique('clients', 'email')->ignore($client->id)],
+            'email' => ['nullable', 'email:rfc', 'max:150', Rule::unique('clients', 'email')->ignore($client->id)],
+            'gst' => ['nullable', 'string', 'max:30'],
             'gst_number' => ['nullable', 'string', 'max:30'],
+            'address' => ['nullable', 'string'],
             'notes' => ['nullable', 'string'],
         ], [
             'name.regex' => 'Client name can only contain letters and spaces.',
-            'email.regex' => 'Invalid email format. Please enter a valid email (e.g. name@gmail.com).',
+            'email.email' => 'Invalid email format. Please enter a valid email address.',
             'email.unique' => 'Another client already uses this email.',
             'phone.unique' => 'Another client already uses this phone number.',
             'phone.regex' => 'Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.',
         ]);
 
+        if (array_key_exists('gst_number', $validated)) {
+            $validated['gst'] = $validated['gst_number'] ?: ($validated['gst'] ?? null);
+            unset($validated['gst_number']);
+        }
+
         $client->update($validated);
-        $client->load(['projects' => function ($q) { $q->with(['service', 'staff'])->latest('id'); }, 'billings' => function ($q) { $q->with(['service'])->latest('id'); }]);
+        $client->load([
+            'projects' => function ($q) {
+                $q->with(['service', 'staff'])->latest('id');
+            },
+            'billings' => function ($q) {
+                $q->with(['service'])->latest('id');
+            },
+        ]);
         return response()->json($client);
     }
 

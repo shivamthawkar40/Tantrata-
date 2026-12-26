@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\ReminderService;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
@@ -52,6 +53,18 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Digital Marketing', 'default_price' => 15000, 'billing_cycle' => 'monthly', 'is_active' => true],
             ['name' => 'Mobile App AMC', 'default_price' => 24000, 'billing_cycle' => 'yearly', 'is_active' => true],
         ])->map(fn ($s) => Service::firstOrCreate(['name' => $s['name']], $s));
+
+        User::updateOrCreate(
+            ['email' => 'admin@tantrata.com'],
+            [
+                'name' => 'Tantrata Admin',
+                'phone' => '+919876543210',
+                'password' => Hash::make('password123'),
+                'role' => 'admin',
+                'is_active' => true,
+                'email_notifications_enabled' => true,
+            ]
+        );
 
         $staff = collect([
             ['name' => 'Asmi Patil', 'phone' => '+919800000001', 'email' => 'asmi@tantrata.com', 'password' => 'password123', 'role' => 'admin'],

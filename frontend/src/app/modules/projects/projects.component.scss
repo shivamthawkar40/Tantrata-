@@ -6,10 +6,10 @@
 }
 
 .proj-stat-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
-  padding: 1.15rem 1.35rem;
+  background: var(--surface);
+  border: 1px solid var(--stone);
+  border-radius: 16px;
+  padding: 1.25rem 1.4rem;
   box-shadow: var(--shadow-card);
   display: flex;
   justify-content: space-between;
@@ -22,9 +22,37 @@
   box-shadow: var(--shadow-card-hover);
 }
 
-.proj-stat-card.primary { border-left: 3px solid var(--color-primary); }
-.proj-stat-card.success { border-left: 3px solid var(--color-success); }
-.proj-stat-card.danger { border-left: 3px solid var(--color-danger); }
+.proj-stat-card.primary {
+  background: var(--charcoal);
+  border-color: var(--obsidian-border);
+  border-left: none;
+  color: var(--cream);
+}
+
+.proj-stat-card.primary .proj-stat-label {
+  color: var(--amber);
+}
+
+.proj-stat-card.primary .proj-stat-value {
+  color: var(--cream);
+}
+
+.proj-stat-card.primary .proj-stat-icon {
+  background: rgba(200, 169, 126, 0.18);
+  color: var(--amber);
+}
+
+.proj-stat-card.success {
+  background: var(--bg-surface);
+  border-color: var(--border-color);
+  border-left: 3px solid var(--color-success);
+}
+
+.proj-stat-card.danger {
+  background: var(--bg-surface);
+  border-color: var(--border-color);
+  border-left: 3px solid var(--color-danger);
+}
 
 .proj-stat-label {
   font-size: 0.72rem;

@@ -21,8 +21,9 @@ class ReminderNotificationMail extends Mailable
 
     public function envelope(): Envelope
     {
+        $dueDisplay = $this->reminder->due_date?->format('d/m/Y') ?? '-';
         return new Envelope(
-            subject: "[Tantrata Reminder] {$this->reminder->title} (Due: {$this->reminder->due_date?->format('d M Y')})",
+            subject: "[Tantrata Alert] {$this->reminder->title} (Due: {$dueDisplay})",
         );
     }
 

@@ -1,1 +1,159 @@
-/* Billings module styles */
+.billing-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.freq-pills {
+  display: flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.freq-pill {
+  padding: 0.42rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.freq-pill:hover {
+  background: var(--bg-hover);
+  color: var(--obsidian);
+  border-color: var(--border-strong);
+}
+
+.freq-pill.active {
+  background: var(--obsidian);
+  border-color: var(--obsidian);
+  color: #EBE4DC;
+}
+
+.groups-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.group-card {
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+
+.group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  cursor: pointer;
+  background: var(--bg-subtle);
+  transition: background-color 0.15s ease;
+  flex-wrap: wrap;
+}
+
+.group-head:hover {
+  background: #ECEEF0;
+}
+
+.group-head.open {
+  background: #F5F1EC;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.group-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.group-title {
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--obsidian);
+}
+
+.group-meta {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
+.group-metrics {
+  display: flex;
+  gap: 1.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.metric-box {
+  text-align: right;
+  min-width: 96px;
+}
+
+.metric-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.metric-val {
+  font-weight: 700;
+  font-size: 0.94rem;
+  color: var(--obsidian);
+}
+
+.metric-val.success {
+  color: var(--color-success-text);
+}
+
+.metric-val.danger {
+  color: var(--color-danger);
+}
+
+.group-chevron {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.group-body {
+  padding: 1.2rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.sub-heading {
+  margin: 0 0 0.6rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--obsidian);
+}
+
+.sub-empty {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.cell-strong {
+  font-weight: 600;
+  color: var(--obsidian);
+}
+
+.text-right {
+  text-align: right !important;
+}
+
+.col-gap-r {
+  padding-right: 1.5rem !important;
+}

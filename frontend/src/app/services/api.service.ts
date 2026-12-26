@@ -1,10 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { AuthService } from './auth.service';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private http = inject(HttpClient);
+  private auth = inject(AuthService);
   private baseUrl = 'http://127.0.0.1:8000/api';
 
   getDashboard(): Observable<any> {
@@ -193,6 +195,14 @@ export class ApiService {
     return this.http.get<any[]>(url);
   }
 
+  deleteActivityLog(id: number): Observable<any> {
+    return this.http.delete(`${this.baseUrl}/activity-logs/${id}`);
+  }
+
+  clearActivityLogs(): Observable<any> {
+    return this.http.delete(`${this.baseUrl}/activity-logs`);
+  }
+
   logActivity(entry: {
     module: string;
     action_type: string;
@@ -202,7 +212,7 @@ export class ApiService {
   }): void {
     this.http
       .post(`${this.baseUrl}/activity-logs`, {
-        actor: 'Admin',
+        actor: this.auth.currentUser?.name || 'Admin',
         ...entry,
       })
       .subscribe({ error: () => {} });

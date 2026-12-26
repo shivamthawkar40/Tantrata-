@@ -1,7 +1,8 @@
-import { Component, OnInit, inject, ChangeDetectorRef, Input } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, ChangeDetectorRef, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { forkJoin } from 'rxjs';
+import { ActivatedRoute } from '@angular/router';
+import { forkJoin, Subscription } from 'rxjs';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -9,6 +10,10 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
+import { SearchService } from '../../services/search.service';
+import { formatDateDDMMYYYY } from '../../shared/date-format';
+import { DateInputComponent } from '../../shared/date-input.component';
+import { AutoSetBadgeComponent } from '../../shared/auto-set-badge.component';
 
 @Component({
   selector: 'app-clients',
@@ -21,14 +26,21 @@ import { ApiService } from '../../services/api.service';
     InputTextModule,
     TableModule,
     TagModule,
+    DateInputComponent,
+    AutoSetBadgeComponent,
   ],
   templateUrl: './clients.component.html',
   styleUrl: './clients.component.scss',
 })
-export class ClientsComponent implements OnInit {
+export class ClientsComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
+  private searchService = inject(SearchService);
+  private route = inject(ActivatedRoute);
   private cdr = inject(ChangeDetectorRef);
   private messageService = inject(MessageService);
+  private searchSub?: Subscription;
+  private querySub?: Subscription;
+  private pendingSelectClientId: number | null = null;
 
   @Input() searchQuery = '';
   localSearch = '';
@@ -96,13 +108,16 @@ export class ClientsComponent implements OnInit {
   billingEditForm: any = {
     total_price_quoted: '',
     frequency: 'monthly',
+    status: 'Unpaid',
     billing_date: '',
     renewal_date: '',
     notes: '',
   };
+  billingStatusOptions = ['Unpaid', 'Partial Paid', 'Full Paid'];
 
   editingPaymentEntry: any = null;
   paymentEntryForm: any = {
+    total_price_quoted: '',
     amount: '',
     frequency: 'monthly',
     billing_date: '',
@@ -118,8 +133,37 @@ export class ClientsComponent implements OnInit {
   private readonly monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   ngOnInit(): void {
+    this.searchSub = this.searchService.query$.subscribe((q) => {
+      this.searchQuery = q;
+      this.cdr.markForCheck();
+    });
+    this.querySub = this.route.queryParams.subscribe((params) => {
+      if (params['q']) {
+        this.localSearch = params['q'];
+      }
+      if (params['clientId']) {
+        const cid = Number(params['clientId']);
+        if (!isNaN(cid)) {
+          this.pendingSelectClientId = cid;
+          if (this.clients.length) {
+            const match = this.clients.find((c) => Number(c.id) === cid);
+            if (match && this.selectedClientId !== cid) {
+              this.selectedClientId = cid;
+              this.loadClientDetail(cid);
+              this.pendingSelectClientId = null;
+            }
+          }
+        }
+      }
+      this.cdr.markForCheck();
+    });
     this.loadClients();
     this.ensureProjectDropdownsLoaded();
+  }
+
+  ngOnDestroy(): void {
+    this.searchSub?.unsubscribe();
+    this.querySub?.unsubscribe();
   }
 
   loadClients(): void {
@@ -134,6 +178,12 @@ export class ClientsComponent implements OnInit {
         this.allProjects = Array.isArray(projects) ? projects : (projects?.data || []);
         this.allBillings = Array.isArray(billings) ? billings : (billings?.data || []);
         this.isLoadingClients = false;
+        if (this.pendingSelectClientId) {
+          const cid = this.pendingSelectClientId;
+          this.pendingSelectClientId = null;
+          this.selectedClientId = cid;
+          this.loadClientDetail(cid);
+        }
         this.cdr.markForCheck();
       },
       error: () => {
@@ -460,14 +510,7 @@ export class ClientsComponent implements OnInit {
   }
 
   formatDateDDMMMYYYY(dateStr: any): string {
-    if (!dateStr) return '-';
-    const s = String(dateStr).slice(0, 10);
-    const parts = s.split('-').map(Number);
-    if (parts.length !== 3 || parts.some(isNaN)) return s;
-    const [year, month, day] = parts;
-    const mon = this.monthNames[month - 1];
-    if (!mon) return s;
-    return `${String(day).padStart(2, '0')}/${mon}/${year}`;
+    return formatDateDDMMYYYY(dateStr);
   }
 
   // =========================================================
@@ -802,27 +845,18 @@ export class ClientsComponent implements OnInit {
   }
 
   getProjectBillingStatus(p: any): string {
+    const explicit = (p?.status || '').toString().trim();
+    if (explicit === 'Full Paid' || explicit === 'Paid') return 'Full Paid';
+    if (explicit === 'Partial Paid') return 'Partial Paid';
+
     const bills = this.getBillingsForProject(p);
     const total = this.getProjectQuoted(p);
     const paid = this.getProjectPaid(p);
-    const dueStr = p?.renewal_date || p?.end_date || bills?.[0]?.renewal_date;
-    const isOverdue = dueStr ? new Date(String(dueStr).slice(0, 10) + 'T00:00:00') < new Date(new Date().toDateString()) : false;
-
-    if (total > 0 && paid >= total) return 'Paid';
-    if (bills.some((b: any) => (b.status || '').toLowerCase() === 'overdue') || (isOverdue && (total === 0 || paid < total))) {
-      return 'Overdue';
-    }
-    if (paid > 0 && paid < total) {
-      const latestStatus = (bills?.[0]?.status || '').toLowerCase();
-      return latestStatus === 'advance' ? 'Advance' : 'Partial Paid';
-    }
-    if (bills?.[0]?.status) {
-      const st = bills[0].status.toLowerCase();
-      if (st === 'advance') return 'Advance';
-      if (st === 'partial paid') return 'Partial Paid';
-      if (st === 'full paid' || st === 'paid') return 'Paid';
-    }
-    return 'Pending';
+    if (total > 0 && paid >= total) return 'Full Paid';
+    if (paid > 0 && paid < total) return 'Partial Paid';
+    if (explicit === 'Unpaid') return 'Unpaid';
+    if (bills.some((b: any) => (b.status || '').toLowerCase() === 'overdue')) return 'Unpaid';
+    return 'Unpaid';
   }
 
   getStatusBadgeClass(status: string): string {
@@ -1034,6 +1068,7 @@ export class ClientsComponent implements OnInit {
     this.billingEditForm = {
       total_price_quoted: this.getProjectQuoted(p),
       frequency: freq,
+      status: this.getProjectBillingStatus(p),
       billing_date: startDate,
       renewal_date: currentDue,
       notes: p.project_notes || '',
@@ -1066,6 +1101,7 @@ export class ClientsComponent implements OnInit {
     p.total_price_quoted = newTotalCost;
     p.payment_plan = f.frequency || p.payment_plan;
     p.frequency = f.frequency || p.frequency;
+    p.status = f.status || 'Unpaid';
     p.auto_start_date = this.billingEditAutoStart;
     p.auto_due_date = this.billingEditAutoDue;
     if (f.billing_date) p.start_date = f.billing_date;
@@ -1078,12 +1114,26 @@ export class ClientsComponent implements OnInit {
       project_name: p.project_name,
       payment_plan: f.frequency === 'custom' ? 'one_time' : f.frequency,
       total_price_quoted: newTotalCost,
+      status: p.status,
       start_date: p.start_date || null,
-      end_date: p.end_date || null,
+      end_date: p.end_date && p.start_date && p.end_date < p.start_date ? p.start_date : (p.end_date || null),
       project_notes: p.project_notes || null,
     };
 
-    this.api.updateProject(p.id, projectPayload).subscribe({ next: () => {}, error: () => {} });
+    this.api.updateProject(p.id, projectPayload).subscribe({
+      next: () => {
+        this.allProjects = this.allProjects.map((x: any) =>
+          x.id === p.id
+            ? { ...x, total_price_quoted: newTotalCost, status: p.status, start_date: p.start_date, end_date: p.end_date, payment_plan: projectPayload.payment_plan }
+            : x
+        );
+        this.cdr.markForCheck();
+      },
+      error: (err: any) => {
+        this.messageService.add({ severity: 'error', summary: 'Sync Error', detail: err?.error?.message || 'Could not persist billing update.' });
+      },
+    });
+    this.allProjects = this.allProjects.map((x: any) => (x.id === p.id ? { ...x, total_price_quoted: newTotalCost, status: p.status } : x));
     this.api.logActivity({
       module: 'billing',
       action_type: 'Billing Updated',
@@ -1106,11 +1156,13 @@ export class ClientsComponent implements OnInit {
     const chainedStart = !!lastBill?.renewal_date;
     const startDate = (lastBill?.renewal_date || p.start_date || new Date().toISOString().slice(0, 10)).slice(0, 10);
     const nextDue = this.calcNextDueDate(startDate, freq);
+    const currentQuoted = this.getProjectQuoted(p);
 
     this.editingPaymentEntry = { isNew: true, project: p };
     this.paymentAutoStart = chainedStart && (freq === 'monthly' || freq === 'yearly');
     this.paymentAutoDue = !!nextDue && (freq === 'monthly' || freq === 'yearly');
     this.paymentEntryForm = {
+      total_price_quoted: currentQuoted > 0 ? currentQuoted : '',
       amount: '',
       frequency: freq,
       billing_date: startDate,
@@ -1121,10 +1173,12 @@ export class ClientsComponent implements OnInit {
 
   openEditPaymentEntry(b: any, p: any, event?: Event): void {
     event?.stopPropagation();
+    const currentQuoted = this.getProjectQuoted(p);
     this.editingPaymentEntry = { isNew: false, entry: b, project: p };
     this.paymentAutoStart = b?.auto_payment_date === true;
     this.paymentAutoDue = b?.auto_due_date === true;
     this.paymentEntryForm = {
+      total_price_quoted: currentQuoted > 0 ? currentQuoted : '',
       amount: b.amount ?? '',
       frequency: this.normalizeFrequency(b.frequency || this.getProjectFrequency(p)),
       billing_date: b.billing_date ? String(b.billing_date).slice(0, 10) : '',
@@ -1153,18 +1207,106 @@ export class ClientsComponent implements OnInit {
   savePaymentEntry(): void {
     if (!this.editingPaymentEntry || this.isSavingPayment) return;
     const f = this.paymentEntryForm;
-    if (f.amount === '' || f.amount === null || isNaN(Number(f.amount)) || Number(f.amount) <= 0) {
-      this.messageService.add({ severity: 'warn', summary: 'Required', detail: 'Please enter a valid payment amount.' });
-      return;
-    }
-
     const p = this.editingPaymentEntry.project;
+
+    const rawQuoted = f.total_price_quoted;
+    const hasQuoted = rawQuoted !== '' && rawQuoted !== null && rawQuoted !== undefined;
+    const quotedNum = hasQuoted ? Number(rawQuoted) : NaN;
+    const rawAmount = f.amount;
+    const hasAmount = rawAmount !== '' && rawAmount !== null && rawAmount !== undefined;
+    const amountNum = hasAmount ? Number(rawAmount) : 0;
+
     if (this.editingPaymentEntry.isNew) {
-      this.persistBillingEntry(p, f);
+      if (!hasQuoted || isNaN(quotedNum) || quotedNum < 0) {
+        this.messageService.add({ severity: 'warn', summary: 'Required', detail: 'Please enter a valid Total Quoted (₹) amount.' });
+        return;
+      }
+
+      // Immediately sync Total Quoted to the outer table, expanded summary bar, and backend project record
+      const safeStart = f.billing_date || p.start_date || null;
+      const safeEnd = f.renewal_date || p.end_date || null;
+      const safePlan = f.frequency === 'custom' ? 'one_time' : (f.frequency || p.payment_plan || 'one_time');
+      p.total_price_quoted = quotedNum;
+      p.payment_plan = safePlan;
+      p.frequency = f.frequency || p.frequency;
+      p.auto_start_date = this.paymentAutoStart;
+      p.auto_due_date = this.paymentAutoDue;
+      if (safeStart && (!p.start_date || this.getBillingsForProject(p).length === 0)) {
+        p.start_date = safeStart;
+      }
+      if (safeEnd) {
+        p.end_date = safeEnd;
+      }
+
+      this.allProjects = this.allProjects.map((x: any) =>
+        x.id === p.id ? { ...x, total_price_quoted: quotedNum, payment_plan: safePlan, start_date: p.start_date, end_date: p.end_date } : x
+      );
+      if (this.selectedClientHistory?.projects) {
+        this.selectedClientHistory.projects = [...this.selectedClientHistory.projects];
+      }
+
+      const projectUpdatePayload: any = {
+        client_id: this.selectedClientHistory.id,
+        service_id: p.service_id || p.service?.id,
+        project_name: p.project_name,
+        payment_plan: safePlan,
+        total_price_quoted: quotedNum,
+        start_date: p.start_date || null,
+        end_date: p.end_date && p.start_date && p.end_date < p.start_date ? p.start_date : (p.end_date || null),
+        project_notes: p.project_notes || null,
+      };
+      this.api.updateProject(p.id, projectUpdatePayload).subscribe({
+        next: (saved: any) => {
+          const data = saved?.data || saved;
+          if (data?.total_price_quoted !== undefined) {
+            p.total_price_quoted = Number(data.total_price_quoted);
+          }
+          this.cdr.markForCheck();
+        },
+        error: (err: any) => {
+          this.messageService.add({ severity: 'error', summary: 'Sync Error', detail: err?.error?.message || 'Could not save Total Quoted.' });
+        },
+      });
+
+      this.expandedBillingProjectId = p.id;
+
+      if (hasAmount && !isNaN(amountNum) && amountNum > 0) {
+        this.persistBillingEntry(p, { ...f, amount: amountNum });
+      } else {
+        this.api.logActivity({
+          module: 'billing',
+          action_type: 'Total Quoted Updated',
+          description: `Updated Total Quoted to ₹${quotedNum.toFixed(2)} for "${p.project_name}"`,
+        });
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Saved',
+          detail: `Total Quoted updated to ₹${quotedNum.toLocaleString('en-IN', { minimumFractionDigits: 2 })}.`,
+        });
+      }
     } else {
+      if (!hasAmount || isNaN(amountNum) || amountNum <= 0) {
+        this.messageService.add({ severity: 'warn', summary: 'Required', detail: 'Please enter a valid payment amount.' });
+        return;
+      }
+
+      if (hasQuoted && !isNaN(quotedNum) && quotedNum >= 0) {
+        p.total_price_quoted = quotedNum;
+        this.allProjects = this.allProjects.map((x: any) =>
+          x.id === p.id ? { ...x, total_price_quoted: quotedNum } : x
+        );
+        this.api
+          .updateProject(p.id, {
+            client_id: this.selectedClientHistory.id,
+            service_id: p.service_id || p.service?.id,
+            project_name: p.project_name,
+            total_price_quoted: quotedNum,
+          })
+          .subscribe({ next: () => {}, error: () => {} });
+      }
+
       const b = this.editingPaymentEntry.entry;
-      const updatedAmount = Number(f.amount || 0);
-      b.amount = updatedAmount;
+      b.amount = amountNum;
       b.status = 'paid';
       b.frequency = f.frequency || b.frequency;
       b.billing_date = f.billing_date || b.billing_date;
@@ -1177,7 +1319,7 @@ export class ClientsComponent implements OnInit {
       if (b.id && b.id < 1000000000000) {
         this.api
           .updateBilling(b.id, {
-            amount: updatedAmount,
+            amount: amountNum,
             status: 'paid',
             billing_date: f.billing_date || new Date().toISOString().slice(0, 10),
             renewal_date: f.renewal_date || null,
@@ -1190,7 +1332,7 @@ export class ClientsComponent implements OnInit {
       this.api.logActivity({
         module: 'billing',
         action_type: 'Payment Updated',
-        description: `Updated payment ₹${updatedAmount.toFixed(2)} for "${p.project_name}" (${this.formatDateDDMMMYYYY(b.billing_date)})`,
+        description: `Updated payment ₹${amountNum.toFixed(2)} for "${p.project_name}" (${this.formatDateDDMMMYYYY(b.billing_date)})`,
       });
       this.messageService.add({ severity: 'success', summary: 'Updated', detail: 'Payment entry updated.' });
     }

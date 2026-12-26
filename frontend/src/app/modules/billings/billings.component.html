@@ -1,38 +1,21 @@
 <section>
   <div class="card">
-    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.75rem;">
+    <div class="card-header">
       <div>
-        <h3 style="margin: 0;">Billing &amp; Renewals</h3>
-        <p style="margin: 4px 0 0; font-size: 0.85rem; color: var(--text-muted);">
-          Click any client block to view all projects, services, and payment history
-        </p>
+        <h3>Billing &amp; Renewals</h3>
+        <p class="card-sub">Click any client block to view projects, paid amounts, pending balances, and payment history (DD/MM/YYYY)</p>
       </div>
-      <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
-        <div style="position: relative; display: inline-flex; align-items: center;">
-          <i class="pi pi-search" style="position: absolute; left: 0.75rem; font-size: 0.82rem; color: var(--text-muted); pointer-events: none;"></i>
-          <input pInputText [(ngModel)]="localSearch" placeholder="Search client or project..." style="padding-left: 2.1rem; width: 220px; border-radius: 10px;" />
+      <div class="billing-toolbar-actions">
+        <div class="search-input-wrap">
+          <i class="pi pi-search"></i>
+          <input pInputText [(ngModel)]="localSearch" placeholder="Search client or project..." class="search-compact" />
         </div>
-        <div style="display: flex; gap: 0.3rem; flex-wrap: wrap;">
-          <button type="button" (click)="frequencyFilter = 'all'"
-            [style.background]="frequencyFilter === 'all' ? '#0F172A' : '#FFFFFF'"
-            [style.color]="frequencyFilter === 'all' ? '#FFFFFF' : '#64748B'"
-            style="padding: 0.38rem 0.75rem; border-radius: 999px; border: 1px solid #E2E8F0; font-size: 0.78rem; font-weight: 600; cursor: pointer;">All</button>
-          <button type="button" (click)="frequencyFilter = 'monthly'"
-            [style.background]="frequencyFilter === 'monthly' ? '#0F172A' : '#FFFFFF'"
-            [style.color]="frequencyFilter === 'monthly' ? '#FFFFFF' : '#64748B'"
-            style="padding: 0.38rem 0.75rem; border-radius: 999px; border: 1px solid #E2E8F0; font-size: 0.78rem; font-weight: 600; cursor: pointer;">Monthly</button>
-          <button type="button" (click)="frequencyFilter = 'yearly'"
-            [style.background]="frequencyFilter === 'yearly' ? '#0F172A' : '#FFFFFF'"
-            [style.color]="frequencyFilter === 'yearly' ? '#FFFFFF' : '#64748B'"
-            style="padding: 0.38rem 0.75rem; border-radius: 999px; border: 1px solid #E2E8F0; font-size: 0.78rem; font-weight: 600; cursor: pointer;">Yearly</button>
-          <button type="button" (click)="frequencyFilter = 'one_time'"
-            [style.background]="frequencyFilter === 'one_time' ? '#0F172A' : '#FFFFFF'"
-            [style.color]="frequencyFilter === 'one_time' ? '#FFFFFF' : '#64748B'"
-            style="padding: 0.38rem 0.75rem; border-radius: 999px; border: 1px solid #E2E8F0; font-size: 0.78rem; font-weight: 600; cursor: pointer;">One Time</button>
-          <button type="button" (click)="frequencyFilter = 'custom'"
-            [style.background]="frequencyFilter === 'custom' ? '#0F172A' : '#FFFFFF'"
-            [style.color]="frequencyFilter === 'custom' ? '#FFFFFF' : '#64748B'"
-            style="padding: 0.38rem 0.75rem; border-radius: 999px; border: 1px solid #E2E8F0; font-size: 0.78rem; font-weight: 600; cursor: pointer;">Custom</button>
+        <div class="freq-pills">
+          <button type="button" class="freq-pill" [class.active]="frequencyFilter === 'all'" (click)="frequencyFilter = 'all'">All</button>
+          <button type="button" class="freq-pill" [class.active]="frequencyFilter === 'monthly'" (click)="frequencyFilter = 'monthly'">Monthly</button>
+          <button type="button" class="freq-pill" [class.active]="frequencyFilter === 'yearly'" (click)="frequencyFilter = 'yearly'">Yearly</button>
+          <button type="button" class="freq-pill" [class.active]="frequencyFilter === 'one_time'" (click)="frequencyFilter = 'one_time'">One Time</button>
+          <button type="button" class="freq-pill" [class.active]="frequencyFilter === 'custom'" (click)="frequencyFilter = 'custom'">Custom</button>
         </div>
         <p-select
           [options]="filterOptions"
@@ -46,100 +29,96 @@
 
     <div *ngIf="!clientGroups.length" class="empty-state">No clients, projects, or billings found.</div>
 
-    <div *ngIf="clientGroups.length" style="display: flex; flex-direction: column; gap: 0.85rem;">
-      <div *ngFor="let g of clientGroups"
-           style="border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; background: #fff;">
+    <div *ngIf="clientGroups.length" class="groups-list">
+      <div *ngFor="let g of clientGroups" class="group-card">
         <!-- Clickable Client Block -->
-        <div (click)="toggleClient(g.client.id)"
-             style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 1.25rem; cursor: pointer; background: #f8fafc;">
-          <div>
-            <div style="font-weight: 700; font-size: 1rem; color: var(--text-primary);">
-              {{ g.client.name }}
+        <div (click)="toggleClient(g.client.id)" class="group-head" [class.open]="expandedClientId === g.client.id">
+          <div class="group-client">
+            <div class="group-title-row">
+              <span class="group-title">{{ g.client.name }}</span>
+              <p-tag [value]="g.overallStatus" [severity]="getStatusSeverity(g.overallStatus)"></p-tag>
             </div>
-            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 2px;">
+            <div class="group-meta">
               {{ g.projects.length }} Project{{ g.projects.length === 1 ? '' : 's' }}
-              <span *ngIf="g.billings.length"> &bull; {{ g.billings.length }} Billing Record{{ g.billings.length === 1 ? '' : 's' }}</span>
-              <span *ngIf="g.client.company"> &bull; {{ g.client.company }}</span>
+              <span *ngIf="g.billings.length"> &bull; {{ g.billings.length }} Payment Record{{ g.billings.length === 1 ? '' : 's' }}</span>
+              <span *ngIf="g.client.company_name"> &bull; {{ g.client.company_name }}</span>
             </div>
           </div>
 
-          <div style="display: flex; gap: 1.25rem; align-items: center; text-align: right; flex-wrap: wrap;">
-            <div>
-              <div style="font-size: 0.7rem; color: var(--text-secondary); text-transform: uppercase;">Total Quoted</div>
-              <div style="font-weight: 700; font-size: 0.9rem;">₹{{ g.totalQuoted | number:'1.2-2' }}</div>
+          <div class="group-metrics">
+            <div class="metric-box">
+              <div class="metric-label">Total Quoted</div>
+              <div class="metric-val tabular-nums">&#8377;{{ g.totalQuoted | number:'1.2-2' }}</div>
             </div>
-            <div>
-              <div style="font-size: 0.7rem; color: var(--text-secondary); text-transform: uppercase;">Paid</div>
-              <div style="font-weight: 700; font-size: 0.9rem; color: #16a34a;">₹{{ g.totalPaid | number:'1.2-2' }}</div>
+            <div class="metric-box">
+              <div class="metric-label">Paid</div>
+              <div class="metric-val success tabular-nums">&#8377;{{ g.totalPaid | number:'1.2-2' }}</div>
             </div>
-            <div>
-              <div style="font-size: 0.7rem; color: var(--text-secondary); text-transform: uppercase;">Pending</div>
-              <div style="font-weight: 700; font-size: 0.9rem; color: #dc2626;">₹{{ g.totalPending | number:'1.2-2' }}</div>
+            <div class="metric-box">
+              <div class="metric-label">Pending</div>
+              <div class="metric-val danger tabular-nums">&#8377;{{ g.totalPending | number:'1.2-2' }}</div>
             </div>
-            <span style="font-size: 0.85rem; color: var(--text-secondary);">
-              {{ expandedClientId === g.client.id ? '&#9650;' : '&#9660;' }}
-            </span>
+            <i class="pi group-chevron" [ngClass]="expandedClientId === g.client.id ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
           </div>
         </div>
 
         <!-- Expandable Client Projects & Billing History -->
-        <div *ngIf="expandedClientId === g.client.id"
-             style="padding: 1rem 1.25rem; border-top: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 1rem;">
+        <div *ngIf="expandedClientId === g.client.id" class="group-body">
           <div>
-            <h4 style="margin: 0 0 0.5rem; font-size: 0.9rem; font-weight: 700;">Projects &amp; Services</h4>
-            <div *ngIf="!g.projects.length" style="font-size: 0.85rem; color: var(--text-secondary);">
-              No projects added for this client yet.
-            </div>
+            <h4 class="sub-heading">Projects &amp; Services</h4>
+            <div *ngIf="!g.projects.length" class="sub-empty">No projects added for this client yet.</div>
             <p-table *ngIf="g.projects.length" [value]="g.projects" styleClass="p-datatable-sm p-datatable-striped">
               <ng-template #header>
                 <tr>
                   <th>Project</th>
                   <th>Service</th>
-                  <th>Start</th>
-                  <th>End</th>
-                  <th>Quoted</th>
-                  <th>Paid</th>
-                  <th>Pending</th>
+                  <th class="whitespace-nowrap">Start Date</th>
+                  <th class="whitespace-nowrap">Due Date</th>
+                  <th class="text-right whitespace-nowrap">Total Quoted</th>
+                  <th class="text-right whitespace-nowrap">Paid</th>
+                  <th class="text-right whitespace-nowrap">Pending</th>
+                  <th class="text-right whitespace-nowrap">Status</th>
                 </tr>
               </ng-template>
               <ng-template #body let-p>
                 <tr>
-                  <td style="font-weight: 600;">{{ p.project_name || 'Untitled Project' }}</td>
-                  <td>{{ p.service?.name || '-' }}</td>
-                  <td>{{ p.start_date || '-' }}</td>
-                  <td>{{ p.end_date || '-' }}</td>
-                  <td>₹{{ (p.total_amount ?? p.price ?? 0) | number:'1.2-2' }}</td>
-                  <td style="color: #16a34a; font-weight: 600;">₹{{ (p.paid_amount ?? 0) | number:'1.2-2' }}</td>
-                  <td style="color: #dc2626; font-weight: 600;">₹{{ ((p.total_amount ?? p.price ?? 0) - (p.paid_amount ?? 0)) | number:'1.2-2' }}</td>
+                  <td class="cell-strong">{{ p.project_name || 'Untitled Project' }}</td>
+                  <td><span class="service-pill">{{ p.service?.name || '-' }}</span></td>
+                  <td class="whitespace-nowrap tabular-nums">{{ p.start_date | ddmmyyyy }}</td>
+                  <td class="whitespace-nowrap tabular-nums">{{ p.end_date | ddmmyyyy }}</td>
+                  <td class="text-right whitespace-nowrap tabular-nums cell-strong">&#8377;{{ p._quoted | number:'1.2-2' }}</td>
+                  <td class="text-right whitespace-nowrap tabular-nums text-success-ink" style="font-weight: 700;">&#8377;{{ p._paid | number:'1.2-2' }}</td>
+                  <td class="text-right whitespace-nowrap tabular-nums text-danger-ink" style="font-weight: 700;">&#8377;{{ p._pending | number:'1.2-2' }}</td>
+                  <td class="text-right whitespace-nowrap">
+                    <p-tag [value]="p._status" [severity]="getStatusSeverity(p._status)"></p-tag>
+                  </td>
                 </tr>
               </ng-template>
             </p-table>
           </div>
 
           <div>
-            <h4 style="margin: 0 0 0.5rem; font-size: 0.9rem; font-weight: 700;">Billing &amp; Renewal History</h4>
-            <div *ngIf="!g.billings.length" style="font-size: 0.85rem; color: var(--text-secondary);">
-              No separate billing records yet for this client.
-            </div>
+            <h4 class="sub-heading">Billing &amp; Renewal History</h4>
+            <div *ngIf="!g.billings.length" class="sub-empty">No separate billing records yet for this client.</div>
             <p-table *ngIf="g.billings.length" [value]="g.billings" styleClass="p-datatable-sm p-datatable-striped">
               <ng-template #header>
                 <tr>
                   <th>Service</th>
                   <th>Domain / Project</th>
-                  <th>Bill Date</th>
-                  <th>Renewal Date</th>
-                  <th>Amount</th>
-                  <th>Status</th>
+                  <th class="whitespace-nowrap">Bill Date</th>
+                  <th class="whitespace-nowrap">Renewal Date</th>
+                  <th class="text-right whitespace-nowrap col-gap-r">Amount</th>
+                  <th class="text-right whitespace-nowrap">Status</th>
                 </tr>
               </ng-template>
               <ng-template #body let-b>
                 <tr>
                   <td>{{ b.service?.name || ('Service #' + b.service_id) }}</td>
                   <td>{{ b.domain_or_project || '-' }}</td>
-                  <td>{{ b.billing_date }}</td>
-                  <td>{{ b.renewal_date || '-' }}</td>
-                  <td style="font-weight: 600;">₹{{ b.amount | number:'1.2-2' }}</td>
-                  <td>
+                  <td class="whitespace-nowrap tabular-nums">{{ b.billing_date | ddmmyyyy }}</td>
+                  <td class="whitespace-nowrap tabular-nums">{{ b.renewal_date | ddmmyyyy }}</td>
+                  <td class="text-right whitespace-nowrap tabular-nums cell-strong col-gap-r">&#8377;{{ b.amount | number:'1.2-2' }}</td>
+                  <td class="text-right whitespace-nowrap">
                     <p-tag *ngIf="b.status === 'paid'" value="PAID" severity="success"></p-tag>
                     <p-button *ngIf="b.status !== 'paid'" label="Mark Paid" icon="pi pi-check" size="small" (onClick)="markPaid(b.id)"></p-button>
                   </td>

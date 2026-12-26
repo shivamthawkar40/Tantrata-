@@ -13,7 +13,9 @@ class NotificationLog extends Model
     protected $fillable = [
         'reminder_id',
         'client_id',
+        'user_id',
         'notification_type',
+        'recipient',
         'notification_stage',
         'scheduled_at',
         'sent_at',
@@ -36,5 +38,10 @@ class NotificationLog extends Model
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 }

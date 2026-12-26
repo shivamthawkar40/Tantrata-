@@ -49,11 +49,29 @@ class ActivityLogController extends Controller
         $log = ActivityLog::create([
             'module' => $validated['module'],
             'action_type' => $validated['action_type'],
-            'actor' => $validated['actor'] ?? 'Admin',
+            'actor' => $validated['actor'] ?? ($request->user()?->name ?? 'Admin'),
             'description' => $validated['description'],
             'meta' => $validated['meta'] ?? null,
         ]);
 
         return response()->json($log, 201);
+    }
+
+    public function destroy(ActivityLog $activityLog): JsonResponse
+    {
+        $activityLog->delete();
+
+        return response()->json(['message' => 'Activity log entry deleted.']);
+    }
+
+    public function clearAll(): JsonResponse
+    {
+        $count = ActivityLog::count();
+        ActivityLog::query()->delete();
+
+        return response()->json([
+            'message' => "Cleared {$count} activity log entries.",
+            'deleted_count' => $count,
+        ]);
     }
 }

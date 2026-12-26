@@ -45,7 +45,7 @@
 }
 
 .stat-card.warn { border-left: 3px solid var(--color-warning); }
-.stat-card.info { border-left: 3px solid var(--color-info); }
+.stat-card.info { border-left: 3px solid var(--obsidian); background: var(--bg-surface); }
 .stat-card.danger { border-left: 3px solid var(--color-danger); }
 .stat-card.danger .stat-value { color: var(--color-danger); }
 .stat-card.success { border-left: 3px solid var(--color-success); }

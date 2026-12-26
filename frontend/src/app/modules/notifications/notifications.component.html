@@ -9,8 +9,8 @@
       <p-button label="History" [outlined]="subTab !== 'history'" size="small" (onClick)="setSubTab('history')"></p-button>
       <p-button label="Settings" [outlined]="subTab !== 'settings'" size="small" (onClick)="setSubTab('settings')"></p-button>
     </div>
-    <div style="display: flex; gap: 0.5rem;">
-      <p-button label="Sync Billings" icon="pi pi-sync" severity="secondary" size="small" (onClick)="syncNow()"></p-button>
+    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+      <p-button label="Send Test Alert" icon="pi pi-send" severity="secondary" [outlined]="true" size="small" (onClick)="sendTestAlert()"></p-button>
       <p-button label="Create Reminder" icon="pi pi-plus" size="small" (onClick)="openCreateModal()"></p-button>
     </div>
   </div>
@@ -59,7 +59,7 @@
             <td style="font-weight: 600;">{{ r.client?.name || '-' }}</td>
             <td>{{ r.title }}</td>
             <td>{{ r.category }}</td>
-            <td>{{ r.due_date }}</td>
+            <td class="whitespace-nowrap tabular-nums">{{ r.due_date | ddmmyyyy }}</td>
             <td><p-tag [value]="r.priority | uppercase" [severity]="r.priority === 'high' ? 'danger' : 'info'"></p-tag></td>
             <td>
               <div style="display: flex; gap: 0.25rem;">
@@ -105,8 +105,8 @@
           <td style="font-weight: 600;">{{ r.client?.name || '-' }}</td>
           <td>{{ r.title }}</td>
           <td>{{ r.category }}</td>
-          <td>{{ r.due_date }}</td>
-          <td>{{ r.reminder_date }}</td>
+          <td class="whitespace-nowrap tabular-nums">{{ r.due_date | ddmmyyyy }}</td>
+          <td class="whitespace-nowrap tabular-nums">{{ r.reminder_date | ddmmyyyy }}</td>
           <td>{{ remainingDays(r.due_date) }}d</td>
           <td><p-tag [value]="r.priority | uppercase" [severity]="r.priority === 'high' ? 'danger' : r.priority === 'medium' ? 'warn' : 'info'"></p-tag></td>
           <td><p-tag [value]="r.status | uppercase" [severity]="statusSeverity(r)"></p-tag></td>
@@ -137,22 +137,30 @@
         <tr>
           <th>Client</th>
           <th>Reminder</th>
-          <th>Stage</th>
-          <th>Type</th>
-          <th>Sent At</th>
-          <th>Status</th>
-          <th>Action</th>
+          <th class="whitespace-nowrap">Recipient</th>
+          <th class="whitespace-nowrap">Stage</th>
+          <th class="whitespace-nowrap">Channel</th>
+          <th class="whitespace-nowrap">Sent At</th>
+          <th class="whitespace-nowrap">Delivery</th>
+          <th class="whitespace-nowrap">Read Status</th>
+          <th class="whitespace-nowrap">Action</th>
         </tr>
       </ng-template>
       <ng-template #body let-log>
         <tr>
-          <td style="font-weight: 600;">{{ log.client?.name || '-' }}</td>
-          <td>{{ log.reminder?.title || '-' }}</td>
-          <td>{{ log.notification_stage }}</td>
-          <td><p-tag [value]="log.notification_type" severity="info"></p-tag></td>
-          <td>{{ log.sent_at | date:'dd MMM yyyy, h:mm a' }}</td>
-          <td><p-tag [value]="log.read_at ? 'Read' : 'Unread'" [severity]="log.read_at ? 'secondary' : 'warn'"></p-tag></td>
-          <td>
+          <td style="font-weight: 600;" class="whitespace-nowrap">{{ log.client?.name || 'Admin' }}</td>
+          <td>{{ log.reminder?.title || (log.notification_stage === 'test_alert' ? 'Multi-Channel Test Alert' : '-') }}</td>
+          <td class="whitespace-nowrap">{{ log.recipient || '-' }}</td>
+          <td class="whitespace-nowrap">{{ log.notification_stage }}</td>
+          <td class="whitespace-nowrap">
+            <p-tag [value]="log.notification_type === 'in_app' ? 'WEB' : (log.notification_type | uppercase)" severity="info"></p-tag>
+          </td>
+          <td class="whitespace-nowrap tabular-nums">{{ log.sent_at ? (log.sent_at | ddmmyyyyTime) : '-' }}</td>
+          <td class="whitespace-nowrap">
+            <p-tag [value]="(log.delivery_status || 'sent') | uppercase" [severity]="log.delivery_status === 'failed' ? 'danger' : log.delivery_status === 'logged' ? 'secondary' : 'success'"></p-tag>
+          </td>
+          <td class="whitespace-nowrap"><p-tag [value]="log.read_at ? 'Read' : 'Unread'" [severity]="log.read_at ? 'secondary' : 'warn'"></p-tag></td>
+          <td class="whitespace-nowrap">
             <p-button *ngIf="!log.read_at" label="Mark Read" size="small" [text]="true" (onClick)="markLogRead(log.id)"></p-button>
           </td>
         </tr>
@@ -173,7 +181,7 @@
           <th>Billing Type</th>
           <th>Reminder Days Before</th>
           <th>Auto Reminders</th>
-          <th>In-App</th>
+          <th>Web App</th>
           <th>Email</th>
         </tr>
       </ng-template>
@@ -219,7 +227,7 @@
         <div class="preview-card">
           <div class="preview-eyebrow">REMINDER PREVIEW</div>
           <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-primary);">{{ newReminder.title || 'Untitled Reminder' }}</div>
-          <div style="font-size: 0.75rem; color: var(--text-muted);">Due: {{ newReminder.due_date }}</div>
+          <div style="font-size: 0.75rem; color: var(--text-muted);" class="tabular-nums">Due: {{ newReminder.due_date | ddmmyyyy }}</div>
           <div>
             <p-tag [value]="newReminder.priority | uppercase" [severity]="newReminder.priority === 'high' ? 'danger' : 'info'"></p-tag>
           </div>
@@ -232,9 +240,13 @@
           <div style="font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 0.25rem;">
             STEP {{ reminderModalStep }} OF 2
           </div>
-          <h3 style="margin: 0 0 1.25rem 0; font-size: 1.1rem; font-weight: 700; color: var(--text-primary); border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+          <h3 style="margin: 0 0 1rem 0; font-size: 1.1rem; font-weight: 700; color: var(--text-primary); border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
             {{ reminderModalStep === 1 ? 'Details & Link' : 'Schedule & Priority' }}
           </h3>
+
+          <div *ngIf="reminderFormError" class="form-error-banner" style="margin-bottom: 0.9rem;">
+            {{ reminderFormError }}
+          </div>
 
           <!-- STEP 1 -->
           <div *ngIf="reminderModalStep === 1" style="display: flex; flex-direction: column; gap: 0.9rem;">
@@ -245,7 +257,7 @@
               </div>
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
                 <label style="font-weight: 600; font-size: 0.82rem;">Related Module</label>
-                <p-select [options]="moduleOptions" [(ngModel)]="newReminder.related_type" name="rMod" optionLabel="label" optionValue="value" appendTo="body" [style]="{ width: '100%' }"></p-select>
+                <p-select [options]="moduleOptions" [(ngModel)]="newReminder.related_type" name="rMod" optionLabel="label" optionValue="value" (onChange)="onRelatedModuleChange()" appendTo="body" [style]="{ width: '100%' }"></p-select>
               </div>
             </div>
 
@@ -275,12 +287,12 @@
           <div *ngIf="reminderModalStep === 2" style="display: flex; flex-direction: column; gap: 0.9rem;">
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-weight: 600; font-size: 0.82rem;">Due Date *</label>
-                <input pInputText type="date" [(ngModel)]="newReminder.due_date" name="rDue" required style="width: 100%;" />
+                <label style="font-weight: 600; font-size: 0.82rem;">Due Date (DD/MM/YYYY) *</label>
+                <app-date-input [(ngModel)]="newReminder.due_date" name="rDue" [required]="true"></app-date-input>
               </div>
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-weight: 600; font-size: 0.82rem;">Reminder Date *</label>
-                <input pInputText type="date" [(ngModel)]="newReminder.reminder_date" name="rRem" required style="width: 100%;" />
+                <label style="font-weight: 600; font-size: 0.82rem;">Reminder Date (DD/MM/YYYY) *</label>
+                <app-date-input [(ngModel)]="newReminder.reminder_date" name="rRem" [required]="true"></app-date-input>
               </div>
             </div>
 
@@ -326,8 +338,8 @@
         <p-button label="+5 Days" size="small" severity="secondary" (onClick)="snoozeDays(5)"></p-button>
       </div>
       <div style="display: flex; flex-direction: column; gap: 0.35rem;">
-        <label style="font-weight: 600; font-size: 0.82rem;">Custom Date</label>
-        <input pInputText type="date" [(ngModel)]="snoozeCustomDate" style="width: 100%;" />
+        <label style="font-weight: 600; font-size: 0.82rem;">Custom Date (DD/MM/YYYY)</label>
+        <app-date-input [(ngModel)]="snoozeCustomDate"></app-date-input>
       </div>
       <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
         <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="showSnoozeModal = false"></p-button>

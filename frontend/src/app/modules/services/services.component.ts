@@ -1,6 +1,7 @@
-import { Component, OnInit, inject, ChangeDetectorRef, Input } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, ChangeDetectorRef, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
@@ -10,6 +11,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
+import { SearchService } from '../../services/search.service';
 
 @Component({
   selector: 'app-services',
@@ -28,10 +30,12 @@ import { ApiService } from '../../services/api.service';
   templateUrl: './services.component.html',
   styleUrl: './services.component.scss',
 })
-export class ServicesComponent implements OnInit {
+export class ServicesComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
+  private searchService = inject(SearchService);
   private cdr = inject(ChangeDetectorRef);
   private messageService = inject(MessageService);
+  private searchSub?: Subscription;
 
   @Input() searchQuery = '';
   localSearch = '';
@@ -59,7 +63,15 @@ export class ServicesComponent implements OnInit {
   ];
 
   ngOnInit(): void {
+    this.searchSub = this.searchService.query$.subscribe((q) => {
+      this.searchQuery = q;
+      this.cdr.markForCheck();
+    });
     this.loadServices();
+  }
+
+  ngOnDestroy(): void {
+    this.searchSub?.unsubscribe();
   }
 
   loadServices(): void {

@@ -3,7 +3,7 @@
     <div class="card-header">
       <div>
         <h3>Activity Log</h3>
-        <p class="card-sub">Audit trail of all client, project, billing, payment, staff, and service updates</p>
+        <p class="card-sub">Audit trail of all client, project, billing, payment, auth, and alert updates</p>
       </div>
 
       <div class="activity-filters">
@@ -22,7 +22,9 @@
           <option *ngFor="let m of modules" [value]="m.value">{{ m.label }}</option>
         </select>
 
-        <input pInputText type="date" class="date-input" [(ngModel)]="dateFilter" (ngModelChange)="loadLogs()" />
+        <div class="date-filter-box">
+          <app-date-input [(ngModel)]="dateFilter" (ngModelChange)="loadLogs()" placeholder="DD/MM/YYYY"></app-date-input>
+        </div>
 
         <button
           *ngIf="localSearch || moduleFilter !== 'all' || dateFilter"
@@ -30,11 +32,23 @@
           class="btn-clear"
           (click)="clearFilters()"
         >
-          Clear
+          Clear Filters
         </button>
 
         <button type="button" class="btn-refresh" (click)="loadLogs()" title="Refresh">
           <i class="pi pi-refresh"></i>
+        </button>
+
+        <button
+          *ngIf="logs.length"
+          type="button"
+          class="btn-clear-all"
+          [disabled]="isClearing"
+          (click)="clearAllLogs()"
+          title="Delete all activity history"
+        >
+          <i class="pi pi-trash"></i>
+          <span>{{ isClearing ? 'Clearing...' : 'Clear All' }}</span>
         </button>
       </div>
     </div>
@@ -51,16 +65,17 @@
       <table class="crm-table">
         <thead>
           <tr>
-            <th>Timestamp</th>
-            <th>Module</th>
-            <th>Action</th>
-            <th>User</th>
+            <th class="whitespace-nowrap">Timestamp</th>
+            <th class="whitespace-nowrap">Module</th>
+            <th class="whitespace-nowrap">Action</th>
+            <th class="whitespace-nowrap">User</th>
             <th>Description</th>
+            <th class="text-right whitespace-nowrap" style="width: 82px;">Actions</th>
           </tr>
         </thead>
         <tbody>
           <tr *ngFor="let log of filteredLogs">
-            <td class="time-cell">{{ log.created_at | date:'dd/MMM/yyyy, hh:mm a' }}</td>
+            <td class="time-cell tabular-nums">{{ log.created_at | ddmmyyyyTime }}</td>
             <td><span class="module-badge">{{ log.module | titlecase }}</span></td>
             <td>
               <span class="action-badge" [ngClass]="getActionBadgeClass(log.action_type)">
@@ -69,6 +84,16 @@
             </td>
             <td class="actor-cell">{{ log.actor || 'Admin' }}</td>
             <td class="desc-cell">{{ log.description }}</td>
+            <td class="text-right whitespace-nowrap">
+              <button
+                type="button"
+                class="row-del-btn"
+                title="Delete entry"
+                (click)="deleteLog(log)"
+              >
+                <i class="pi pi-trash"></i>
+              </button>
+            </td>
           </tr>
         </tbody>
       </table>

@@ -30,6 +30,7 @@ class StoreProjectRequest extends FormRequest
             'total_price_quoted' => 'nullable|numeric|min:0',
             'payment_type' => 'nullable|in:Advance,Deposit,Installment,Finance,Cash,Final',
             'payment_mode' => 'nullable|in:Online,UPI,Cash,Bank Transfer,Card,Cheque',
+            'status' => 'nullable|string|in:Unpaid,Partial Paid,Full Paid,Pending,Paid,Overdue',
         ];
     }
 }

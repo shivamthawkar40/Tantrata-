@@ -18,9 +18,10 @@ class NotificationController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $logs = NotificationLog::with(['reminder', 'client'])
+        $logs = NotificationLog::with(['reminder', 'client', 'user'])
             ->latest('sent_at')
-            ->limit((int) $request->input('limit', 50))
+            ->latest('id')
+            ->limit((int) $request->input('limit', 80))
             ->get();
 
         $unreadCount = NotificationLog::whereNull('read_at')->count();

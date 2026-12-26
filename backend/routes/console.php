@@ -1,8 +1,15 @@
 <?php
 
+use App\Models\ActivityLog;
+use App\Models\NotificationLog;
+use App\Models\ProjectServiceHistory;
+use App\Models\ProjectServiceItem;
+use App\Models\User;
 use App\Services\ReminderService;
+use Carbon\Carbon;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -20,11 +27,20 @@ Schedule::command('reminders:sync')
     ->withoutOverlapping();
 
 Artisan::command('services:payment-reminders', function () {
-    $today = \Carbon\Carbon::today('Asia/Kolkata');
-    $recipient = env('REMINDER_GUEST_EMAIL', 'tantratasolutions@gmail.com');
+    $today = Carbon::today('Asia/Kolkata');
     $sentCount = 0;
 
-    $services = \App\Models\ProjectServiceItem::with(['project.client', 'payments', 'histories'])
+    $admins = User::whereIn('role', ['admin', 'super_admin'])
+        ->where(function ($q) {
+            $q->where('is_active', true)->orWhereNull('is_active');
+        })
+        ->get();
+
+    if ($admins->isEmpty()) {
+        $admins = User::limit(1)->get();
+    }
+
+    $services = ProjectServiceItem::with(['project.client', 'payments', 'histories'])
         ->where('service_status', 'active')
         ->whereIn('payment_type', ['post_payment', 'hybrid'])
         ->whereNotNull('renewal_date')
@@ -37,16 +53,16 @@ Artisan::command('services:payment-reminders', function () {
             continue;
         }
 
-        $renewalDate = \Carbon\Carbon::createFromFormat('Y-m-d', \Carbon\Carbon::parse($service->renewal_date)->format('Y-m-d'), 'Asia/Kolkata')->startOfDay();
+        $renewalDate = Carbon::parse($service->renewal_date, 'Asia/Kolkata')->startOfDay();
         $daysLeft = (int) $today->diffInDays($renewalDate, false);
         $targetDays = $service->billing_frequency === 'yearly' ? [10, 5, 2] : [5, 2];
-        $this->line("Service #{$service->id} ({$service->service_name}): daysLeft={$daysLeft}, outstanding={$outstanding}, freq={$service->billing_frequency}");
 
         if (!in_array($daysLeft, $targetDays, true)) {
             continue;
         }
 
         $renewalStr = $renewalDate->format('Y-m-d');
+        $renewalDisplay = $renewalDate->format('d/m/Y');
         $alreadySent = $service->histories->contains(function ($h) use ($daysLeft, $renewalStr) {
             return $h->event_type === 'payment_reminder_sent'
                 && ($h->metadata['days_left'] ?? null) === $daysLeft
@@ -60,49 +76,94 @@ Artisan::command('services:payment-reminders', function () {
         $clientName = $service->project?->client?->name ?: 'Client';
         $typeLabel = $service->payment_type === 'hybrid' ? 'Hybrid (50/50)' : 'Post-Payment';
         $amountFormatted = number_format($outstanding, 2);
-
         $isUrgent = $daysLeft <= 2;
-        $bannerBg = $isUrgent ? '#dc2626' : '#f59e0b';
+        $bannerBg = $isUrgent ? '#DC2626' : '#333338';
         $bannerText = $isUrgent
             ? "URGENT: PAYMENT DUE IN {$daysLeft} DAYS"
             : "REMINDER: PAYMENT DUE IN {$daysLeft} DAYS";
 
         $subject = ($isUrgent ? '[URGENT] ' : '[Reminder] ') . "Payment Due ({$daysLeft}d left): {$service->service_name} - ₹{$amountFormatted}";
         $html = "
-        <div style='font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden;'>
-          <div style='background: {$bannerBg}; color: #ffffff; padding: 12px 18px; font-weight: 700; font-size: 14px; letter-spacing: 0.5px;'>
+        <div style='font-family: Inter, Arial, sans-serif; max-width: 560px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 12px; overflow: hidden; background: #FFFFFF;'>
+          <div style='background: #1A1A1D; color: #FFFFFF; padding: 14px 20px; border-bottom: 3px solid {$bannerBg}; font-weight: 700; font-size: 14px;'>
             {$bannerText}
           </div>
-          <div style='padding: 18px; background: #ffffff; color: #1e293b; font-size: 14px; line-height: 1.6;'>
-            <p style='margin: 0 0 12px;'>Hello,</p>
-            <p style='margin: 0 0 14px;'>This is a payment reminder for the following service:</p>
+          <div style='padding: 20px; color: #1A1A1D; font-size: 14px; line-height: 1.6;'>
             <table style='width: 100%; border-collapse: collapse; font-size: 13px;'>
-              <tr><td style='padding: 6px 0; color: #64748b;'>Project</td><td style='padding: 6px 0; font-weight: 600;'>{$projectName}</td></tr>
-              <tr><td style='padding: 6px 0; color: #64748b;'>Client</td><td style='padding: 6px 0; font-weight: 600;'>{$clientName}</td></tr>
-              <tr><td style='padding: 6px 0; color: #64748b;'>Service</td><td style='padding: 6px 0; font-weight: 600;'>{$service->service_name}</td></tr>
-              <tr><td style='padding: 6px 0; color: #64748b;'>Plan</td><td style='padding: 6px 0;'>" . ucfirst($service->billing_frequency) . " ({$typeLabel})</td></tr>
-              <tr><td style='padding: 6px 0; color: #64748b;'>Due / Renewal Date</td><td style='padding: 6px 0; font-weight: 600;'>{$renewalStr} ({$daysLeft} days left)</td></tr>
-              <tr><td style='padding: 8px 0; color: #64748b;'>Outstanding Amount</td><td style='padding: 8px 0; font-weight: 700; font-size: 16px; color: {$bannerBg};'>₹{$amountFormatted}</td></tr>
+              <tr><td style='padding: 6px 0; color: #6B7280;'>Project</td><td style='padding: 6px 0; font-weight: 600;'>{$projectName}</td></tr>
+              <tr><td style='padding: 6px 0; color: #6B7280;'>Client</td><td style='padding: 6px 0; font-weight: 600;'>{$clientName}</td></tr>
+              <tr><td style='padding: 6px 0; color: #6B7280;'>Service</td><td style='padding: 6px 0; font-weight: 600;'>{$service->service_name}</td></tr>
+              <tr><td style='padding: 6px 0; color: #6B7280;'>Plan</td><td style='padding: 6px 0;'>" . ucfirst($service->billing_frequency) . " ({$typeLabel})</td></tr>
+              <tr><td style='padding: 6px 0; color: #6B7280;'>Due / Renewal Date</td><td style='padding: 6px 0; font-weight: 600;'>{$renewalDisplay} ({$daysLeft} days left)</td></tr>
+              <tr><td style='padding: 8px 0; color: #6B7280;'>Outstanding Amount</td><td style='padding: 8px 0; font-weight: 700; font-size: 16px; color: {$bannerBg};'>₹{$amountFormatted}</td></tr>
             </table>
-            <p style='margin: 14px 0 0; font-size: 12px; color: #64748b;'>Once full payment is recorded in the system, reminders for this service will stop automatically.</p>
           </div>
         </div>";
 
-        \Illuminate\Support\Facades\Mail::html($html, function ($msg) use ($recipient, $subject) {
-            $msg->to($recipient)->subject($subject);
-        });
+        foreach ($admins as $admin) {
+            NotificationLog::create([
+                'reminder_id' => null,
+                'client_id' => $service->project?->client_id,
+                'user_id' => $admin->id,
+                'notification_type' => 'in_app',
+                'recipient' => $admin->email,
+                'notification_stage' => "{$daysLeft}_days_before",
+                'scheduled_at' => now(),
+                'sent_at' => now(),
+                'delivery_status' => 'sent',
+            ]);
 
-        \App\Models\ProjectServiceHistory::create([
+            if ($admin->email && ($admin->email_notifications_enabled ?? true)) {
+                $defaultMailer = config('mail.default', 'log');
+                try {
+                    Mail::html($html, fn ($msg) => $msg->to($admin->email)->subject($subject));
+                    $isLocalLog = $defaultMailer === 'log' || $defaultMailer === 'array';
+                    NotificationLog::create([
+                        'reminder_id' => null,
+                        'client_id' => $service->project?->client_id,
+                        'user_id' => $admin->id,
+                        'notification_type' => 'email',
+                        'recipient' => $admin->email,
+                        'notification_stage' => "{$daysLeft}_days_before",
+                        'scheduled_at' => now(),
+                        'sent_at' => now(),
+                        'delivery_status' => $isLocalLog ? 'logged' : 'sent',
+                    ]);
+                } catch (\Throwable $e) {
+                    NotificationLog::create([
+                        'reminder_id' => null,
+                        'client_id' => $service->project?->client_id,
+                        'user_id' => $admin->id,
+                        'notification_type' => 'email',
+                        'recipient' => $admin->email,
+                        'notification_stage' => "{$daysLeft}_days_before",
+                        'scheduled_at' => now(),
+                        'delivery_status' => 'failed',
+                        'error_message' => $e->getMessage(),
+                    ]);
+                }
+            }
+        }
+
+        ProjectServiceHistory::create([
             'project_service_id' => $service->id,
             'event_type' => 'payment_reminder_sent',
-            'title' => "Payment reminder sent ({$daysLeft} days before {$renewalStr}, ₹{$amountFormatted} due)",
+            'title' => "Payment reminder sent ({$daysLeft} days before {$renewalDisplay}, ₹{$amountFormatted} due)",
             'metadata' => ['days_left' => $daysLeft, 'renewal_date' => $renewalStr, 'outstanding_amount' => $outstanding],
         ]);
+
+        ActivityLog::create([
+            'module' => 'notifications',
+            'action_type' => 'Renewal Alert Sent',
+            'actor' => 'System',
+            'description' => "Sent Web & Email payment reminder for {$projectName} - {$service->service_name} (Due: {$renewalDisplay}, ₹{$amountFormatted})",
+        ]);
+
         $sentCount++;
     }
 
     $this->info("Service payment reminders processed. Sent: {$sentCount}");
-})->purpose('Send separate payment reminder emails for post_payment and hybrid services');
+})->purpose('Send Web and Email payment reminders for post_payment and hybrid services');
 
 Schedule::command('services:payment-reminders')
     ->dailyAt('09:00')

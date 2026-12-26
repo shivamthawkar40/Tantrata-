@@ -337,12 +337,12 @@
                                   </select>
                                 </div>
                                 <div class="kv-field">
-                                  <label>Start Date</label>
-                                  <input pInputText type="date" [(ngModel)]="inlineProjectForm.start_date" />
+                                  <label>Start Date (DD/MM/YYYY)</label>
+                                  <app-date-input [(ngModel)]="inlineProjectForm.start_date"></app-date-input>
                                 </div>
                                 <div class="kv-field">
-                                  <label>Due Date</label>
-                                  <input pInputText type="date" [(ngModel)]="inlineProjectForm.end_date" />
+                                  <label>Due Date (DD/MM/YYYY)</label>
+                                  <app-date-input [(ngModel)]="inlineProjectForm.end_date"></app-date-input>
                                 </div>
                                 <div class="kv-field">
                                   <label>Assign To</label>
@@ -399,11 +399,12 @@
                           <thead>
                             <tr>
                               <th>Project Name</th>
-                              <th>Start Date</th>
-                              <th>Due Date</th>
-                              <th>Frequency</th>
-                              <th>Total Quoted</th>
-                              <th class="text-right">Actions</th>
+                              <th class="whitespace-nowrap">Start Date</th>
+                              <th class="whitespace-nowrap">Due Date</th>
+                              <th class="whitespace-nowrap">Frequency</th>
+                              <th class="text-right whitespace-nowrap col-gap-r">Total Quoted</th>
+                              <th class="whitespace-nowrap">Status</th>
+                              <th class="text-right whitespace-nowrap">Actions</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -413,20 +414,25 @@
                                   <i class="pi" [ngClass]="expandedBillingProjectId === p.id ? 'pi-chevron-down' : 'pi-chevron-right'"></i>
                                   <span>{{ p.project_name || 'Untitled Project' }}</span>
                                 </td>
-                                <td>
+                                <td class="whitespace-nowrap">
                                   <span class="date-with-auto">
-                                    <span>{{ formatDateDDMMMYYYY(p.start_date) }}</span>
-                                    <span *ngIf="isProjectAutoStartDate(p)" class="auto-date-badge" title="Auto-calculated by system (Monthly/Yearly cycle)">&#10022; Auto</span>
+                                    <span class="tabular-nums">{{ formatDateDDMMMYYYY(p.start_date) }}</span>
+                                    <app-auto-set-badge *ngIf="isProjectAutoStartDate(p)"></app-auto-set-badge>
                                   </span>
                                 </td>
-                                <td>
+                                <td class="whitespace-nowrap">
                                   <span class="date-with-auto">
-                                    <span>{{ formatDateDDMMMYYYY(p.end_date || p.renewal_date) }}</span>
-                                    <span *ngIf="isProjectAutoDueDate(p)" class="auto-date-badge" title="Auto-calculated by system (Monthly/Yearly cycle)">&#10022; Auto</span>
+                                    <span class="tabular-nums">{{ formatDateDDMMMYYYY(p.end_date || p.renewal_date) }}</span>
+                                    <app-auto-set-badge *ngIf="isProjectAutoDueDate(p)"></app-auto-set-badge>
                                   </span>
                                 </td>
-                                <td>{{ getProjectFrequencyLabel(p) }}</td>
-                                <td class="font-bold">&#8377;{{ getProjectQuoted(p) | number:'1.2-2' }}</td>
+                                <td class="whitespace-nowrap">{{ getProjectFrequencyLabel(p) }}</td>
+                                <td class="font-bold whitespace-nowrap tabular-nums text-right col-gap-r">&#8377;{{ getProjectQuoted(p) | number:'1.2-2' }}</td>
+                                <td class="whitespace-nowrap">
+                                  <span class="status-badge" [ngClass]="getStatusBadgeClass(getProjectBillingStatus(p))">
+                                    {{ getProjectBillingStatus(p) }}
+                                  </span>
+                                </td>
                                 <td class="text-right" (click)="$event.stopPropagation()">
                                   <div class="row-actions">
                                     <button type="button" class="icon-btn" title="Edit Billing" (click)="openEditBillingModal(p, $event)">
@@ -441,7 +447,7 @@
 
                               <!-- COLLAPSIBLE PAYMENT HISTORY -->
                               <tr *ngIf="expandedBillingProjectId === p.id" class="history-row">
-                                <td colspan="6">
+                                <td colspan="7">
                                   <div class="history-panel">
                                     <div class="history-header">
                                       <div class="history-summary-line">
@@ -472,19 +478,19 @@
                                       <table class="history-table">
                                         <thead>
                                           <tr>
-                                            <th>Payment Date</th>
-                                            <th>Amount</th>
-                                            <th>Frequency</th>
+                                            <th class="whitespace-nowrap">Payment Date</th>
+                                            <th class="text-right whitespace-nowrap hist-amount-col">Amount</th>
+                                            <th class="whitespace-nowrap hist-freq-col">Frequency</th>
                                             <th>Billing Cycle / Notes</th>
-                                            <th class="text-right">Actions</th>
+                                            <th class="text-right whitespace-nowrap">Actions</th>
                                           </tr>
                                         </thead>
                                         <tbody>
                                           <tr *ngFor="let b of getPaymentHistoryWithMissed(p)" [class.missed-payment-row]="b.isMissedPlaceholder">
                                             <ng-container *ngIf="b.isMissedPlaceholder">
-                                              <td class="missed-text">Due: {{ formatDateDDMMMYYYY(b.expectedDueDate) }}</td>
-                                              <td class="font-bold missed-text">&#8377;0.00</td>
-                                              <td class="missed-text">Monthly</td>
+                                              <td class="missed-text whitespace-nowrap">Due: {{ formatDateDDMMMYYYY(b.expectedDueDate) }}</td>
+                                              <td class="font-bold missed-text text-right whitespace-nowrap hist-amount-col">&#8377;0.00</td>
+                                              <td class="missed-text whitespace-nowrap hist-freq-col">Monthly</td>
                                               <td>
                                                 <span class="missed-pill">Missed: {{ b.monthLabel }}</span>
                                               </td>
@@ -496,14 +502,14 @@
                                             </ng-container>
 
                                             <ng-container *ngIf="!b.isMissedPlaceholder">
-                                              <td>
+                                              <td class="whitespace-nowrap">
                                                 <span class="date-with-auto">
-                                                  <span>{{ formatDateDDMMMYYYY(b.paid_at || b.billing_date) }}</span>
-                                                  <span *ngIf="isPaymentAutoDate(b, p)" class="auto-date-badge" title="Auto-calculated by system (Monthly/Yearly cycle)">&#10022; Auto</span>
+                                                  <span class="tabular-nums">{{ formatDateDDMMMYYYY(b.paid_at || b.billing_date) }}</span>
+                                                  <app-auto-set-badge *ngIf="isPaymentAutoDate(b, p)"></app-auto-set-badge>
                                                 </span>
                                               </td>
-                                              <td class="font-bold">&#8377;{{ (b.amount || 0) | number:'1.2-2' }}</td>
-                                              <td>{{ getFrequencyLabel(b.frequency || getProjectFrequency(p)) }}</td>
+                                              <td class="font-bold whitespace-nowrap tabular-nums text-right hist-amount-col">&#8377;{{ (b.amount || 0) | number:'1.2-2' }}</td>
+                                              <td class="whitespace-nowrap hist-freq-col">{{ getFrequencyLabel(b.frequency || getProjectFrequency(p)) }}</td>
                                               <td>
                                                 <div class="notes-with-tag">
                                                   <ng-container *ngIf="getPaymentMonthInfo(b, p) as mInfo">
@@ -643,12 +649,12 @@
           </select>
         </div>
         <div class="kv-field">
-          <label>Start Date</label>
-          <input pInputText type="date" [(ngModel)]="projectForm.start_date" />
+          <label>Start Date (DD/MM/YYYY)</label>
+          <app-date-input [(ngModel)]="projectForm.start_date"></app-date-input>
         </div>
         <div class="kv-field">
-          <label>Due Date</label>
-          <input pInputText type="date" [(ngModel)]="projectForm.end_date" />
+          <label>Due Date (DD/MM/YYYY)</label>
+          <app-date-input [(ngModel)]="projectForm.end_date"></app-date-input>
         </div>
         <div class="kv-field kv-full">
           <label>Notes</label>
@@ -690,19 +696,27 @@
             <option value="custom">Custom</option>
           </select>
         </div>
+        <div class="kv-field kv-full">
+          <label>Status</label>
+          <select class="crm-select" [(ngModel)]="billingEditForm.status">
+            <option value="Unpaid">Unpaid</option>
+            <option value="Partial Paid">Partial Paid</option>
+            <option value="Full Paid">Full Paid</option>
+          </select>
+        </div>
         <div class="kv-field">
           <label class="label-with-auto">
             <span>Payment Start Date</span>
-            <span *ngIf="billingEditAutoStart" class="auto-date-badge" title="Auto-calculated by system (Monthly/Yearly cycle)">&#10022; Auto</span>
+            <app-auto-set-badge *ngIf="billingEditAutoStart"></app-auto-set-badge>
           </label>
-          <input pInputText type="date" [(ngModel)]="billingEditForm.billing_date" (ngModelChange)="onBillingEditDateOrFreqChange(true)" />
+          <app-date-input [(ngModel)]="billingEditForm.billing_date" (ngModelChange)="onBillingEditDateOrFreqChange(true)"></app-date-input>
         </div>
         <div class="kv-field">
           <label class="label-with-auto">
             <span>Due Date</span>
-            <span *ngIf="billingEditAutoDue" class="auto-date-badge" title="Auto-calculated by system (Monthly/Yearly cycle)">&#10022; Auto</span>
+            <app-auto-set-badge *ngIf="billingEditAutoDue"></app-auto-set-badge>
           </label>
-          <input pInputText type="date" [(ngModel)]="billingEditForm.renewal_date" (input)="billingEditAutoDue = false" />
+          <app-date-input [(ngModel)]="billingEditForm.renewal_date" (ngModelChange)="billingEditAutoDue = false"></app-date-input>
         </div>
         <div class="kv-field kv-full">
           <label>Notes / Transaction ID</label>
@@ -717,7 +731,7 @@
     </ng-template>
   </p-dialog>
 
-  <!-- ADD / EDIT PAYMENT MODAL (NO STATUS DROPDOWN) -->
+  <!-- ADD / EDIT PAYMENT MODAL -->
   <p-dialog
     [visible]="!!editingPaymentEntry"
     (visibleChange)="!($event) && (editingPaymentEntry = null)"
@@ -725,15 +739,19 @@
     [appendTo]="'body'"
     [draggable]="false"
     [resizable]="false"
-    [style]="{ width: '500px', maxWidth: '95vw' }"
+    [style]="{ width: '540px', maxWidth: '95vw' }"
     [header]="editingPaymentEntry?.isNew ? 'Add Payment' : 'Edit Payment Entry'"
   >
     <div *ngIf="editingPaymentEntry" class="modal-form">
       <div class="modal-subtitle">Project: <strong>{{ editingPaymentEntry.project?.project_name || 'Project' }}</strong></div>
       <div class="modal-grid">
         <div class="kv-field">
-          <label>Amount (&#8377;) *</label>
-          <input pInputText type="number" [(ngModel)]="paymentEntryForm.amount" placeholder="Enter amount" />
+          <label>Total Quoted (&#8377;) <span *ngIf="editingPaymentEntry.isNew">*</span></label>
+          <input pInputText type="number" [(ngModel)]="paymentEntryForm.total_price_quoted" placeholder="Enter total quoted" />
+        </div>
+        <div class="kv-field">
+          <label>{{ editingPaymentEntry.isNew ? 'Payment Received Now (₹)' : 'Amount Paid (₹) *' }}</label>
+          <input pInputText type="number" [(ngModel)]="paymentEntryForm.amount" [placeholder]="editingPaymentEntry.isNew ? 'Optional (0 if only updating quote)' : 'Enter paid amount'" />
         </div>
         <div class="kv-field">
           <label>Frequency</label>
@@ -747,16 +765,16 @@
         <div class="kv-field">
           <label class="label-with-auto">
             <span>Payment Start Date</span>
-            <span *ngIf="paymentAutoStart" class="auto-date-badge" title="Auto-calculated by system (Monthly/Yearly cycle)">&#10022; Auto</span>
+            <app-auto-set-badge *ngIf="paymentAutoStart"></app-auto-set-badge>
           </label>
-          <input pInputText type="date" [(ngModel)]="paymentEntryForm.billing_date" (ngModelChange)="onPaymentStartDateChange(true)" />
+          <app-date-input [(ngModel)]="paymentEntryForm.billing_date" (ngModelChange)="onPaymentStartDateChange(true)"></app-date-input>
         </div>
-        <div class="kv-field">
+        <div class="kv-field kv-full">
           <label class="label-with-auto">
             <span>Due Date</span>
-            <span *ngIf="paymentAutoDue" class="auto-date-badge" title="Auto-calculated by system (Monthly/Yearly cycle)">&#10022; Auto</span>
+            <app-auto-set-badge *ngIf="paymentAutoDue"></app-auto-set-badge>
           </label>
-          <input pInputText type="date" [(ngModel)]="paymentEntryForm.renewal_date" (input)="paymentAutoDue = false" />
+          <app-date-input [(ngModel)]="paymentEntryForm.renewal_date" (ngModelChange)="paymentAutoDue = false"></app-date-input>
         </div>
         <div class="kv-field kv-full">
           <label>Notes / Transaction ID</label>

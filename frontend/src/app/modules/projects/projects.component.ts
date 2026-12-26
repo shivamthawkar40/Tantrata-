@@ -1,5 +1,5 @@
-import { Component, OnInit, inject, ChangeDetectorRef, Input } from '@angular/core';
-import { forkJoin, of, switchMap } from 'rxjs';
+import { Component, OnInit, OnDestroy, inject, ChangeDetectorRef, Input } from '@angular/core';
+import { forkJoin, of, switchMap, Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DialogModule } from 'primeng/dialog';
@@ -13,6 +13,9 @@ import { TagModule } from 'primeng/tag';
 import { DatePickerModule } from 'primeng/datepicker';
 import { MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
+import { SearchService } from '../../services/search.service';
+import { DdmmyyyyPipe, DdmmyyyyTimePipe } from '../../shared/date-format';
+import { DateInputComponent } from '../../shared/date-input.component';
 
 @Component({
   selector: 'app-projects',
@@ -29,14 +32,19 @@ import { ApiService } from '../../services/api.service';
     TableModule,
     TagModule,
     DatePickerModule,
+    DdmmyyyyPipe,
+    DdmmyyyyTimePipe,
+    DateInputComponent,
   ],
   templateUrl: './projects.component.html',
   styleUrl: './projects.component.scss',
 })
-export class ProjectsComponent implements OnInit {
+export class ProjectsComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
+  private searchService = inject(SearchService);
   private cdr = inject(ChangeDetectorRef);
   private messageService = inject(MessageService);
+  private searchSub?: Subscription;
 
   @Input() searchQuery = '';
   localSearch = '';
@@ -149,9 +157,9 @@ export class ProjectsComponent implements OnInit {
     { label: 'High', value: 'high' },
   ];
   notificationTypeOptions = [
-    { label: 'In-app', value: 'in_app' },
-    { label: 'Email', value: 'email' },
-    { label: 'Both', value: 'both' },
+    { label: 'Web App + Email', value: 'both' },
+    { label: 'Web App Only', value: 'in_app' },
+    { label: 'Email Only', value: 'email' },
   ];
 
   projectModalStep = 1;
@@ -196,7 +204,15 @@ export class ProjectsComponent implements OnInit {
   ];
 
   ngOnInit(): void {
+    this.searchSub = this.searchService.query$.subscribe((q) => {
+      this.searchQuery = q;
+      this.cdr.markForCheck();
+    });
     this.loadAll();
+  }
+
+  ngOnDestroy(): void {
+    this.searchSub?.unsubscribe();
   }
 
   loadAll(): void {

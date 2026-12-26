@@ -4,42 +4,83 @@
   </div>
 
   <ng-container *ngIf="dashboard">
-    <!-- 4 KPI CARDS -->
+    <!-- PRIMARY KPI ROW (Deep Charcoal #232321 Hero Cards + Soft Alabaster #F5F1EC Cards) -->
     <div class="stats-grid">
-      <div class="stat-card warning">
+      <div class="stat-card hero">
         <div class="stat-top">
-          <span class="stat-label">Pending Amount</span>
-          <span class="stat-icon warning"><i class="pi pi-indian-rupee"></i></span>
+          <span class="stat-label">Total Payable Balance</span>
+          <span class="stat-icon amber"><i class="pi pi-indian-rupee"></i></span>
         </div>
-        <div class="stat-value">&#8377;{{ (dashboard.pending_amount ?? 0) | number:'1.2-2' }}</div>
-        <div class="stat-meta">{{ dashboard.pending_bills_count ?? dashboard.pending_count ?? 0 }} pending bills</div>
+        <div class="stat-value tabular-nums">&#8377;{{ (dashboard.total_payable ?? dashboard.pending_amount ?? 0) | number:'1.2-2' }}</div>
+        <div class="stat-badge-row">
+          <span class="hero-amber-badge">{{ dashboard.pending_bills_count ?? 0 }} Pending Bills</span>
+        </div>
       </div>
 
-      <div class="stat-card info">
+      <div class="stat-card hero-alt">
+        <div class="stat-top">
+          <span class="stat-label">Total Quoted</span>
+          <span class="stat-icon dark"><i class="pi pi-wallet"></i></span>
+        </div>
+        <div class="stat-value tabular-nums">&#8377;{{ (dashboard.total_quoted ?? 0) | number:'1.2-2' }}</div>
+        <div class="stat-progress-track">
+          <div class="stat-progress-fill" [style.width.%]="collectionPercent"></div>
+        </div>
+        <div class="stat-meta">{{ collectionPercent }}% collected (&#8377;{{ (dashboard.total_collected ?? 0) | number:'1.0-0' }})</div>
+      </div>
+
+      <div class="stat-card">
         <div class="stat-top">
           <span class="stat-label">Renewals Next 30 Days</span>
-          <span class="stat-icon info"><i class="pi pi-calendar"></i></span>
+          <span class="stat-icon soft"><i class="pi pi-calendar"></i></span>
         </div>
-        <div class="stat-value">{{ dashboard.renewals_count ?? dashboard.upcoming_renewals_count ?? (dashboard.upcoming_renewals?.length || 0) }}</div>
-        <div class="stat-meta">Domain &amp; hosting renewals</div>
+        <div class="stat-value tabular-nums">{{ dashboard.renewals_count ?? (dashboard.upcoming_renewals?.length || 0) }}</div>
+        <div class="stat-meta">Domain, hosting &amp; service renewals</div>
       </div>
 
-      <div class="stat-card success">
+      <div class="stat-card">
         <div class="stat-top">
-          <span class="stat-label">Total Clients</span>
-          <span class="stat-icon success"><i class="pi pi-users"></i></span>
+          <span class="stat-label">Clients &amp; Overdue</span>
+          <span class="stat-icon soft"><i class="pi pi-users"></i></span>
         </div>
-        <div class="stat-value">{{ dashboard.total_clients ?? 0 }}</div>
-        <div class="stat-meta">{{ dashboard.active_services_count ?? dashboard.total_services ?? 0 }} active services</div>
+        <div class="stat-split">
+          <div>
+            <div class="stat-value tabular-nums">{{ dashboard.total_clients ?? 0 }}</div>
+            <div class="stat-meta">{{ dashboard.active_services_count ?? 0 }} active services</div>
+          </div>
+          <div class="overdue-chip" [class.has-overdue]="(dashboard.overdue_bills_count ?? 0) > 0">
+            <span class="overdue-num tabular-nums">{{ dashboard.overdue_bills_count ?? 0 }}</span>
+            <span class="overdue-lbl">Overdue</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REVENUE OVERVIEW BAR CHART (Alternating #232321 & #C8A97E Rounded Bars) -->
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <div>
+          <h3>Billing Overview</h3>
+          <p class="card-sub">Alternating charcoal &amp; amber summary of quoted, collected, and pending billing</p>
+        </div>
+        <div class="chart-legend">
+          <span class="legend-item"><span class="legend-dot dark"></span>Quoted / Primary</span>
+          <span class="legend-item"><span class="legend-dot amber"></span>Paid / Highlight</span>
+        </div>
       </div>
 
-      <div class="stat-card danger">
-        <div class="stat-top">
-          <span class="stat-label">Overdue Bills</span>
-          <span class="stat-icon danger"><i class="pi pi-exclamation-triangle"></i></span>
+      <div class="editorial-bar-chart">
+        <div *ngFor="let bar of revenueChartBars" class="bar-col">
+          <div class="bar-val tabular-nums">&#8377;{{ bar.value | number:'1.0-0' }}</div>
+          <div class="bar-track">
+            <div
+              class="bar-fill"
+              [class.amber]="bar.accent"
+              [style.height.%]="bar.heightPct"
+            ></div>
+          </div>
+          <div class="bar-label">{{ bar.label }}</div>
         </div>
-        <div class="stat-value danger">{{ dashboard.overdue_bills_count ?? dashboard.overdue_count ?? 0 }}</div>
-        <div class="stat-meta">Needs immediate follow-up</div>
       </div>
     </div>
 
@@ -49,9 +90,9 @@
         <div class="dash-card-header">
           <div>
             <h3>Upcoming Renewals</h3>
-            <p class="card-sub">Next 30 days domain &amp; hosting schedule</p>
+            <p class="card-sub">Next 30 days schedule (DD/MM/YYYY)</p>
           </div>
-          <span class="count-pill warning">{{ dashboard.upcoming_renewals?.length || 0 }} Upcoming</span>
+          <span class="count-pill amber">{{ dashboard.upcoming_renewals?.length || 0 }} Upcoming</span>
         </div>
 
         <div *ngIf="!dashboard.upcoming_renewals?.length" class="empty-state">
@@ -63,20 +104,22 @@
             <ng-template #header>
               <tr>
                 <th>Service / Project</th>
-                <th>Renewal Date</th>
-                <th class="text-right">Amount</th>
+                <th class="whitespace-nowrap">Renewal Date</th>
+                <th class="text-right whitespace-nowrap">Amount</th>
               </tr>
             </ng-template>
             <ng-template #body let-item>
               <tr>
-                <td style="font-weight: 600;">
-                  {{ item.service_name || item.domain_or_project || item.service?.name || '-' }}
-                  <div *ngIf="item.client?.name" style="font-size: 0.75rem; color: var(--text-muted); font-weight: 400;">
-                    {{ item.client.name }}
-                  </div>
+                <td>
+                  <div class="cell-primary">{{ item.service_name || item.domain_or_project || item.service?.name || '-' }}</div>
+                  <div *ngIf="item.client?.name" class="cell-sub">{{ item.client.name }}</div>
                 </td>
-                <td><span class="status-pill warning">{{ item.renewal_date || '-' }}</span></td>
-                <td class="text-right" style="font-weight: 700;">&#8377;{{ (item.total_cost ?? item.amount ?? 0) | number:'1.2-2' }}</td>
+                <td class="whitespace-nowrap">
+                  <span class="status-pill amber tabular-nums">{{ item.renewal_date | ddmmyyyy }}</span>
+                </td>
+                <td class="text-right whitespace-nowrap cell-amount tabular-nums">
+                  &#8377;{{ (item.total_cost ?? item.amount ?? 0) | number:'1.2-2' }}
+                </td>
               </tr>
             </ng-template>
           </p-table>
@@ -102,21 +145,23 @@
               <tr>
                 <th>Client</th>
                 <th>Project / Service</th>
-                <th>Status</th>
-                <th class="text-right">Amount</th>
+                <th class="whitespace-nowrap">Due Date</th>
+                <th class="whitespace-nowrap">Status</th>
+                <th class="text-right whitespace-nowrap">Amount</th>
               </tr>
             </ng-template>
             <ng-template #body let-b>
               <tr>
-                <td style="font-weight: 600;">{{ b.client?.name || ('Client #' + b.client_id) }}</td>
+                <td class="cell-primary whitespace-nowrap">{{ b.client?.name || ('Client #' + b.client_id) }}</td>
                 <td>{{ b.domain_or_project || b.service?.name || '-' }}</td>
-                <td>
+                <td class="whitespace-nowrap tabular-nums">{{ (b.renewal_date || b.billing_date) | ddmmyyyy }}</td>
+                <td class="whitespace-nowrap">
                   <span class="status-pill" [ngClass]="b.status === 'overdue' ? 'danger' : 'warning'">
                     {{ b.status | titlecase }}
                   </span>
                 </td>
-                <td class="text-right" style="font-weight: 700; color: var(--color-danger);">
-                  &#8377;{{ (b.balance_due ?? b.amount ?? 0) | number:'1.2-2' }}
+                <td class="text-right whitespace-nowrap cell-amount danger tabular-nums">
+                  &#8377;{{ (b.amount ?? 0) | number:'1.2-2' }}
                 </td>
               </tr>
             </ng-template>
@@ -125,32 +170,34 @@
       </div>
     </div>
 
-    <!-- RECENT ACTIVITIES -->
+    <!-- RECENT ALERT ACTIVITY -->
     <div class="dash-card">
       <div class="dash-card-header">
         <div>
-          <h3>Recent Activities</h3>
-          <p class="card-sub">Latest reminder &amp; notification logs</p>
+          <h3>Recent Alert Activity</h3>
+          <p class="card-sub">Latest Web App &amp; Email notifications dispatched to Admin</p>
         </div>
       </div>
 
       <div *ngIf="!recentActivities.length" class="empty-state">
-        No recent activity recorded yet.
+        No recent alert activity recorded yet.
       </div>
 
       <div *ngIf="recentActivities.length" class="activity-list">
         <div *ngFor="let act of recentActivities" class="activity-item">
-          <div class="activity-icon"><i class="pi pi-bell"></i></div>
+          <div class="activity-icon" [ngClass]="'ch-' + (act.notification_type || 'in_app')">
+            <i class="pi" [ngClass]="act.notification_type === 'email' ? 'pi-envelope' : 'pi-bell'"></i>
+          </div>
           <div class="activity-body">
-            <div class="activity-title">{{ act.reminder?.title || act.message || 'Reminder Notification' }}</div>
+            <div class="activity-title">{{ act.reminder?.title || (act.notification_stage === 'test_alert' ? 'Notification Test Alert' : 'System Reminder') }}</div>
             <div class="activity-meta">
-              <span>{{ act.client?.name || 'System' }}</span>
+              <span>{{ act.client?.name || act.recipient || 'Admin' }}</span>
               <span>&bull;</span>
-              <span>{{ act.sent_at ? (act.sent_at | date:'medium') : 'Today' }}</span>
+              <span class="tabular-nums">{{ act.sent_at ? (act.sent_at | ddmmyyyyTime) : 'Today' }}</span>
             </div>
           </div>
-          <span class="status-pill" [ngClass]="act.is_read ? 'neutral' : 'info'">
-            {{ act.is_read ? 'Read' : 'New' }}
+          <span class="status-pill" [ngClass]="act.read_at ? 'neutral' : 'amber'">
+            {{ act.notification_type === 'in_app' ? 'Web' : (act.notification_type | uppercase) }}
           </span>
         </div>
       </div>

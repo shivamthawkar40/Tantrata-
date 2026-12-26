@@ -8,7 +8,11 @@ import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
+import { AuthService } from '../../services/auth.service';
+import { DdmmyyyyPipe, DdmmyyyyTimePipe, parseDDMMYYYYToISO } from '../../shared/date-format';
+import { DateInputComponent } from '../../shared/date-input.component';
 
 @Component({
   selector: 'app-notifications',
@@ -23,12 +27,17 @@ import { ApiService } from '../../services/api.service';
     InputNumberModule,
     TableModule,
     TagModule,
+    DdmmyyyyPipe,
+    DdmmyyyyTimePipe,
+    DateInputComponent,
   ],
   templateUrl: './notifications.component.html',
   styleUrl: './notifications.component.scss',
 })
 export class NotificationsComponent implements OnInit {
   private api = inject(ApiService);
+  private auth = inject(AuthService);
+  private messageService = inject(MessageService);
   private cdr = inject(ChangeDetectorRef);
 
   subTab: 'dashboard' | 'all' | 'upcoming' | 'overdue' | 'history' | 'settings' = 'dashboard';
@@ -49,6 +58,7 @@ export class NotificationsComponent implements OnInit {
 
   showReminderModal = false;
   reminderModalStep = 1;
+  reminderFormError = '';
   editingReminderId: number | null = null;
   newReminder: any = this.emptyReminder();
 
@@ -81,9 +91,9 @@ export class NotificationsComponent implements OnInit {
   ];
 
   notificationTypeOptions = [
-    { label: 'In-app', value: 'in_app' },
-    { label: 'Email', value: 'email' },
-    { label: 'Both', value: 'both' },
+    { label: 'Web App + Email', value: 'both' },
+    { label: 'Web App Only', value: 'in_app' },
+    { label: 'Email Only', value: 'email' },
   ];
 
   repeatOptions = [
@@ -115,7 +125,7 @@ export class NotificationsComponent implements OnInit {
       due_date: today,
       reminder_date: today,
       priority: 'medium',
-      notification_type: 'in_app',
+      notification_type: 'both',
       repeat_frequency: 'one_time',
       status: 'active',
     };
@@ -141,10 +151,10 @@ export class NotificationsComponent implements OnInit {
         this.cdr.markForCheck();
       },
     });
-    this.api.getClients().subscribe({ next: (res) => (this.clients = res) });
-    this.api.getServices().subscribe({ next: (res) => (this.services = res) });
-    this.api.getProjects().subscribe({ next: (res) => (this.projects = Array.isArray(res) ? res : (res?.data ?? [])) });
-    this.api.getBillings().subscribe({ next: (res) => (this.billings = res) });
+    this.api.getClients().subscribe({ next: (res: any) => { this.clients = Array.isArray(res) ? res : (res?.data ?? []); this.cdr.markForCheck(); } });
+    this.api.getServices().subscribe({ next: (res: any) => { this.services = Array.isArray(res) ? res : (res?.data ?? []); this.cdr.markForCheck(); } });
+    this.api.getProjects().subscribe({ next: (res: any) => { this.projects = Array.isArray(res) ? res : (res?.data ?? []); this.cdr.markForCheck(); } });
+    this.api.getBillings().subscribe({ next: (res: any) => { this.billings = Array.isArray(res) ? res : (res?.data ?? []); this.cdr.markForCheck(); } });
   }
 
   loadReminders(): void {
@@ -168,27 +178,34 @@ export class NotificationsComponent implements OnInit {
     this.loadReminders();
   }
 
-  syncNow(): void {
-    this.api.syncReminders().subscribe({
-      next: () => this.loadAll(),
-    });
+  onRelatedModuleChange(): void {
+    this.newReminder.related_id = null;
   }
 
   get relatedRecordOptions(): any[] {
     if (this.newReminder.related_type === 'billings') {
       return this.billings.map((b) => ({
-        label: `#${b.id} - ${b.service?.name || 'Bill'} (₹${b.amount})`,
+        label: b.domain_or_project
+          ? `${b.domain_or_project} — ₹${Number(b.amount || 0).toLocaleString('en-IN')}`
+          : `#${b.id} - ${b.service?.name || 'Bill'} (₹${b.amount})`,
         value: b.id,
       }));
     }
     if (this.newReminder.related_type === 'services') {
-      return this.services.map((s) => ({ label: s.name, value: s.id }));
+      return this.services.map((s) => ({
+        label: s.name || s.service_name || `Service #${s.id}`,
+        value: s.id,
+      }));
     }
     if (this.newReminder.related_type === 'projects') {
-      return this.projects.map((p) => ({
-        label: `#${p.id} - ${p.service?.name || 'Project'} (${p.client?.name || ''})`,
-        value: p.id,
-      }));
+      return this.projects.map((p) => {
+        const projName = (p.project_name || '').trim() || `Project #${p.id}`;
+        const clientName = p.client?.name ? ` (${p.client.name})` : '';
+        return {
+          label: `${projName}${clientName}`,
+          value: p.id,
+        };
+      });
     }
     return [];
   }
@@ -196,6 +213,7 @@ export class NotificationsComponent implements OnInit {
   openCreateModal(): void {
     this.editingReminderId = null;
     this.reminderModalStep = 1;
+    this.reminderFormError = '';
     this.newReminder = this.emptyReminder();
     if (this.clients.length) {
       this.newReminder.client_id = this.clients[0].id;
@@ -206,6 +224,7 @@ export class NotificationsComponent implements OnInit {
   openEditModal(r: any): void {
     this.editingReminderId = r.id;
     this.reminderModalStep = 1;
+    this.reminderFormError = '';
     const relType = r.related_type?.includes('Billing')
       ? 'billings'
       : r.related_type?.includes('Service')
@@ -220,32 +239,100 @@ export class NotificationsComponent implements OnInit {
       title: r.title,
       description: r.description || '',
       category: r.category,
-      due_date: r.due_date,
-      reminder_date: r.reminder_date,
+      due_date: r.due_date ? String(r.due_date).slice(0, 10) : '',
+      reminder_date: r.reminder_date ? String(r.reminder_date).slice(0, 10) : '',
       priority: r.priority,
-      notification_type: r.notification_type || 'in_app',
+      notification_type: r.notification_type || 'both',
       repeat_frequency: r.repeat_frequency || 'one_time',
       status: r.status || 'active',
     };
     this.showReminderModal = true;
   }
 
+  private normalizeIsoDate(raw: any): string {
+    const s = (raw ?? '').toString().trim();
+    if (!s) return '';
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    return parseDDMMYYYYToISO(s);
+  }
+
   saveReminder(): void {
-    if (this.isSubmitting || !this.newReminder.client_id || !this.newReminder.title.trim()) return;
+    if (this.isSubmitting) return;
+    this.reminderFormError = '';
+
+    const clientId = Number(this.newReminder.client_id || 0);
+    const title = (this.newReminder.title || '').trim();
+    const dueDate = this.normalizeIsoDate(this.newReminder.due_date);
+    const reminderDate = this.normalizeIsoDate(this.newReminder.reminder_date);
+
+    if (!clientId) {
+      this.reminderModalStep = 1;
+      this.reminderFormError = 'Please select a client.';
+      this.messageService.add({ severity: 'warn', summary: 'Required', detail: 'Please select a client in Step 1.' });
+      return;
+    }
+    if (!title) {
+      this.reminderModalStep = 1;
+      this.reminderFormError = 'Reminder title is required.';
+      this.messageService.add({ severity: 'warn', summary: 'Required', detail: 'Please enter a reminder title in Step 1.' });
+      return;
+    }
+    if (!dueDate) {
+      this.reminderFormError = 'Please enter a valid Due Date (DD/MM/YYYY).';
+      this.messageService.add({ severity: 'warn', summary: 'Invalid Date', detail: 'Please enter a valid Due Date (DD/MM/YYYY).' });
+      return;
+    }
+    if (!reminderDate) {
+      this.reminderFormError = 'Please enter a valid Reminder Date (DD/MM/YYYY).';
+      this.messageService.add({ severity: 'warn', summary: 'Invalid Date', detail: 'Please enter a valid Reminder Date (DD/MM/YYYY).' });
+      return;
+    }
+
+    const payload = {
+      client_id: clientId,
+      related_type: this.newReminder.related_type || 'custom',
+      related_id: this.newReminder.related_type === 'custom' ? null : (this.newReminder.related_id ? Number(this.newReminder.related_id) : null),
+      title,
+      description: (this.newReminder.description || '').trim() || null,
+      category: this.newReminder.category || 'Custom Reminder',
+      due_date: dueDate,
+      reminder_date: reminderDate,
+      priority: this.newReminder.priority || 'medium',
+      notification_type: this.newReminder.notification_type || 'both',
+      repeat_frequency: this.newReminder.repeat_frequency || 'one_time',
+      status: this.newReminder.status || 'active',
+    };
+
     this.isSubmitting = true;
     const req$ = this.editingReminderId
-      ? this.api.updateReminder(this.editingReminderId, this.newReminder)
-      : this.api.createReminder(this.newReminder);
+      ? this.api.updateReminder(this.editingReminderId, payload)
+      : this.api.createReminder(payload);
 
     req$.subscribe({
       next: () => {
         this.isSubmitting = false;
         this.showReminderModal = false;
+        this.reminderFormError = '';
+        this.messageService.add({
+          severity: 'success',
+          summary: this.editingReminderId ? 'Reminder Updated' : 'Reminder Saved',
+          detail: `"${title}" scheduled for ${dueDate.split('-').reverse().join('/')}.`,
+        });
         this.loadAll();
         this.cdr.markForCheck();
       },
-      error: () => {
+      error: (err) => {
         this.isSubmitting = false;
+        const errors = err?.error?.errors;
+        let msg = err?.error?.message || 'Could not save reminder. Please check the fields.';
+        if (errors && typeof errors === 'object') {
+          const firstKey = Object.keys(errors)[0];
+          if (firstKey && Array.isArray(errors[firstKey]) && errors[firstKey].length) {
+            msg = errors[firstKey][0];
+          }
+        }
+        this.reminderFormError = msg;
+        this.messageService.add({ severity: 'error', summary: 'Save Failed', detail: msg });
         this.cdr.markForCheck();
       },
     });
@@ -291,7 +378,34 @@ export class NotificationsComponent implements OnInit {
     this.api.updateReminderSettings(this.settings).subscribe({
       next: (res) => {
         this.settings = res;
+        this.messageService.add({ severity: 'success', summary: 'Saved', detail: 'Multi-channel reminder settings updated.' });
         this.cdr.markForCheck();
+      },
+    });
+  }
+
+  sendTestAlert(): void {
+    this.auth.testNotifications().subscribe({
+      next: (res: any) => {
+        const warnings: string[] = res?.warnings || [];
+        if (warnings.length) {
+          this.messageService.add({
+            severity: 'warn',
+            summary: 'Alert Logged (Setup Needed)',
+            detail: warnings[0],
+            life: 7000,
+          });
+        } else {
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Alert Dispatched',
+            detail: 'Test alert delivered via Web App and Email.',
+          });
+        }
+        this.loadAll();
+      },
+      error: (err) => {
+        this.messageService.add({ severity: 'error', summary: 'Failed', detail: err?.error?.message || 'Could not dispatch test alert.' });
       },
     });
   }

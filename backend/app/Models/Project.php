@@ -28,6 +28,7 @@ class Project extends Model
         'total_price_quoted',
         'payment_type',
         'payment_mode',
+        'status',
     ];
 
     protected $casts = [

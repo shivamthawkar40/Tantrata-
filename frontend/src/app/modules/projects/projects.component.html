@@ -281,12 +281,12 @@
                         <p-select [options]="staff" [(ngModel)]="item.staff_id" [name]="'accStaff' + i" optionLabel="name" optionValue="id" placeholder="Select Staff" [showClear]="true" [filter]="true" appendTo="body" [style]="{ width: '100%' }"></p-select>
                       </div>
                       <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                        <label style="font-size: 0.72rem; font-weight: 600; color: var(--text-muted);">Start Date</label>
-                        <p-datepicker [(ngModel)]="item.start_date" [name]="'accStart' + i" dateFormat="yy-mm-dd" dataType="string" appendTo="body" (onSelect)="recalculateItemRenewalDate(item)" [style]="{ width: '100%' }"></p-datepicker>
+                        <label style="font-size: 0.72rem; font-weight: 600; color: var(--text-muted);">Start Date (DD/MM/YYYY)</label>
+                        <app-date-input [(ngModel)]="item.start_date" [name]="'accStart' + i" (ngModelChange)="recalculateItemRenewalDate(item)"></app-date-input>
                       </div>
                       <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                        <label style="font-size: 0.72rem; font-weight: 600; color: var(--text-muted);">Renewal Date</label>
-                        <p-datepicker [(ngModel)]="item.renewal_date" [name]="'accRenew' + i" dateFormat="yy-mm-dd" dataType="string" appendTo="body" [style]="{ width: '100%' }"></p-datepicker>
+                        <label style="font-size: 0.72rem; font-weight: 600; color: var(--text-muted);">Renewal Date (DD/MM/YYYY)</label>
+                        <app-date-input [(ngModel)]="item.renewal_date" [name]="'accRenew' + i"></app-date-input>
                       </div>
                       <div style="display: flex; flex-direction: column; gap: 0.25rem;">
                         <label style="font-size: 0.72rem; font-weight: 600; color: var(--text-muted);">Plan (Frequency)</label>
@@ -330,8 +330,8 @@
 
                       <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.65rem;">
                         <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                          <label style="font-size: 0.72rem; font-weight: 600; color: var(--text-muted);">Payment Date</label>
-                          <p-datepicker [(ngModel)]="item._payDate" [ngModelOptions]="{standalone: true}" dateFormat="yy-mm-dd" dataType="string" appendTo="body" [style]="{ width: '100%' }"></p-datepicker>
+                          <label style="font-size: 0.72rem; font-weight: 600; color: var(--text-muted);">Payment Date (DD/MM/YYYY)</label>
+                          <app-date-input [(ngModel)]="item._payDate" [ngModelOptions]="{standalone: true}"></app-date-input>
                         </div>
                         <div style="display: flex; flex-direction: column; gap: 0.25rem;">
                           <label style="font-size: 0.72rem; font-weight: 600; color: var(--text-muted);">Method</label>
@@ -373,13 +373,13 @@
                         <div *ngIf="item.periods?.length; else flatPayments" style="display: flex; flex-direction: column; gap: 0.45rem;">
                           <div *ngFor="let per of item.periods" style="border: 1px solid var(--border-color); border-radius: 7px; padding: 0.35rem 0.45rem; background: var(--bg-hover);">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
-                              <span style="font-size: 0.68rem; font-weight: 700; color: var(--text-primary);">Cycle #{{ per.period_number }} ({{ per.start_date }} → {{ per.renewal_date }})</span>
+                              <span style="font-size: 0.68rem; font-weight: 700; color: var(--text-primary);" class="tabular-nums">Cycle #{{ per.period_number }} ({{ per.start_date | ddmmyyyy }} → {{ per.renewal_date | ddmmyyyy }})</span>
                               <span style="font-size: 0.64rem; font-weight: 600; color: var(--text-muted);">₹{{ per.total_cost | number:'1.0-0' }}</span>
                             </div>
                             <div *ngIf="!getPeriodPayments(item, per.id).length" style="font-size: 0.68rem; color: var(--text-subtle);">No payments in this cycle.</div>
                             <div *ngFor="let pay of getPeriodPayments(item, per.id)" style="display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; padding: 0.25rem 0.35rem; background: var(--bg-surface); border-radius: 5px; font-size: 0.72rem; margin-top: 0.2rem;">
                               <div style="display: flex; align-items: center; gap: 0.4rem; min-width: 0;">
-                                <span style="color: var(--text-muted); font-size: 0.68rem; white-space: nowrap;">{{ pay.payment_date }}</span>
+                                <span style="color: var(--text-muted); font-size: 0.68rem; white-space: nowrap;" class="tabular-nums">{{ pay.payment_date | ddmmyyyy }}</span>
                                 <span style="background: var(--bg-active); color: var(--text-primary); font-size: 0.62rem; font-weight: 600; padding: 0.08rem 0.35rem; border-radius: 999px; white-space: nowrap;">
                                   {{ (pay.payment_type || (pay.payment_stage === 'post_service' ? 'post_payment' : item.payment_type === 'hybrid' ? 'hybrid' : 'pre_payment')) === 'hybrid' ? 'Hybrid' : (pay.payment_type || (pay.payment_stage === 'post_service' ? 'post_payment' : item.payment_type === 'hybrid' ? 'hybrid' : 'pre_payment')) === 'post_payment' ? 'Post' : 'Pre' }}
                                 </span>
@@ -394,7 +394,7 @@
                           <div *ngIf="item.payments?.length" style="display: flex; flex-direction: column; gap: 0.35rem;">
                             <div *ngFor="let pay of item.payments" style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.35rem 0.45rem; background: var(--bg-hover); border-radius: 6px; font-size: 0.74rem;">
                               <div style="display: flex; align-items: center; gap: 0.45rem; min-width: 0;">
-                                <span style="color: var(--text-muted); font-size: 0.7rem; white-space: nowrap;">{{ pay.payment_date }}</span>
+                                <span style="color: var(--text-muted); font-size: 0.7rem; white-space: nowrap;" class="tabular-nums">{{ pay.payment_date | ddmmyyyy }}</span>
                                 <span style="background: var(--bg-active); color: var(--text-primary); font-size: 0.64rem; font-weight: 600; padding: 0.1rem 0.4rem; border-radius: 999px; white-space: nowrap;">
                                   {{ (pay.payment_type || (pay.payment_stage === 'post_service' ? 'post_payment' : item.payment_type === 'hybrid' ? 'hybrid' : 'pre_payment')) === 'hybrid' ? 'Hybrid' : (pay.payment_type || (pay.payment_stage === 'post_service' ? 'post_payment' : item.payment_type === 'hybrid' ? 'hybrid' : 'pre_payment')) === 'post_payment' ? 'Post' : 'Pre' }}
                                 </span>
@@ -419,7 +419,7 @@
                                 <span style="background: var(--color-primary); color: var(--color-primary-contrast); font-size: 0.6rem; font-weight: 700; padding: 0.1rem 0.35rem; border-radius: 999px; text-transform: uppercase; white-space: nowrap;">Renewal</span>
                                 <span style="color: var(--color-info-text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" [title]="h.title">{{ h.title }}</span>
                               </div>
-                              <span style="color: var(--color-info); font-size: 0.68rem; white-space: nowrap;">{{ h.created_at | date:'dd MMM, h:mm a' }}</span>
+                              <span style="color: var(--color-info); font-size: 0.68rem; white-space: nowrap;" class="tabular-nums">{{ h.created_at | ddmmyyyyTime }}</span>
                             </div>
                             <div *ngIf="h.event_type !== 'service_renewed' && !h.title?.toLowerCase()?.includes('renew')"
                                  style="position: relative; display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; font-size: 0.72rem; padding: 0.28rem 0.5rem; background: var(--bg-hover); border-radius: 6px;">
@@ -427,7 +427,7 @@
                                 <span style="background: var(--color-success-bg); color: var(--color-success-text); font-size: 0.6rem; font-weight: 700; padding: 0.1rem 0.35rem; border-radius: 999px; text-transform: uppercase; white-space: nowrap;">Done</span>
                                 <span style="color: var(--text-secondary); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" [title]="h.title">{{ h.title }}</span>
                               </div>
-                              <span style="color: var(--text-subtle); font-size: 0.68rem; white-space: nowrap;">{{ h.created_at | date:'dd MMM, h:mm a' }}</span>
+                              <span style="color: var(--text-subtle); font-size: 0.68rem; white-space: nowrap;" class="tabular-nums">{{ h.created_at | ddmmyyyyTime }}</span>
                             </div>
                           </ng-container>
                         </div>
@@ -509,7 +509,7 @@
               </ng-template>
               <ng-template #body let-b>
                 <tr>
-                  <td style="font-size: 0.8rem;">{{ (b.paid_at || b.created_at) | date:'dd MMM yyyy, h:mm a' }}</td>
+                  <td style="font-size: 0.8rem;" class="whitespace-nowrap tabular-nums">{{ (b.paid_at || b.created_at) | ddmmyyyyTime }}</td>
                   <td style="font-size: 0.8rem;">{{ b.notes || b.domain_or_project || '-' }}</td>
                   <td style="font-weight: 700;" class="text-success-ink">₹{{ b.amount }}</td>
                   <td><p-tag value="PAID" severity="success"></p-tag></td>
@@ -556,7 +556,7 @@
         </div>
         <div class="preview-box" style="display: flex; flex-direction: column; gap: 0.3rem;">
           <div style="font-size: 0.82rem; font-weight: 700; color: var(--text-primary);">{{ projectReminder.title }}</div>
-          <div style="font-size: 0.75rem; color: var(--text-muted);">Due: {{ projectReminder.due_date }}</div>
+          <div style="font-size: 0.75rem; color: var(--text-muted);" class="tabular-nums">Due: {{ projectReminder.due_date | ddmmyyyy }}</div>
           <p-tag [value]="projectReminder.priority | uppercase" [severity]="projectReminder.priority === 'high' ? 'danger' : 'info'"></p-tag>
         </div>
       </div>
@@ -582,12 +582,12 @@
           <div *ngIf="reminderModalStep === 2" style="display: flex; flex-direction: column; gap: 0.9rem;">
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-weight: 600; font-size: 0.82rem;">Due Date *</label>
-                <input pInputText type="date" [(ngModel)]="projectReminder.due_date" name="prDue" style="width: 100%;" />
+                <label style="font-weight: 600; font-size: 0.82rem;">Due Date (DD/MM/YYYY) *</label>
+                <app-date-input [(ngModel)]="projectReminder.due_date" name="prDue" [required]="true"></app-date-input>
               </div>
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-weight: 600; font-size: 0.82rem;">Reminder Date *</label>
-                <input pInputText type="date" [(ngModel)]="projectReminder.reminder_date" name="prRem" style="width: 100%;" />
+                <label style="font-weight: 600; font-size: 0.82rem;">Reminder Date (DD/MM/YYYY) *</label>
+                <app-date-input [(ngModel)]="projectReminder.reminder_date" name="prRem" [required]="true"></app-date-input>
               </div>
             </div>
             <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.75rem;">
@@ -669,9 +669,9 @@
         <ng-template #body let-item>
           <tr>
             <td style="font-weight: 600;">{{ item.service_name }}</td>
-            <td style="font-size: 0.78rem;">
-              <div>Start: {{ item.start_date }}</div>
-              <div>Renew: {{ item.renewal_date }}</div>
+            <td style="font-size: 0.78rem;" class="whitespace-nowrap tabular-nums">
+              <div>Start: {{ item.start_date | ddmmyyyy }}</div>
+              <div>Renew: {{ item.renewal_date | ddmmyyyy }}</div>
             </td>
             <td>{{ item.duration_label || '-' }}</td>
             <td><p-tag [value]="item.billing_frequency" severity="secondary" [rounded]="true"></p-tag></td>
@@ -776,12 +776,12 @@
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-weight: 600; font-size: 0.82rem;">Start Date *</label>
-                <input pInputText type="date" [(ngModel)]="serviceForm.start_date" name="sfStart" (change)="recalculateRenewalDate()" required style="width: 100%;" />
+                <label style="font-weight: 600; font-size: 0.82rem;">Start Date (DD/MM/YYYY) *</label>
+                <app-date-input [(ngModel)]="serviceForm.start_date" name="sfStart" (ngModelChange)="recalculateRenewalDate()" [required]="true"></app-date-input>
               </div>
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-weight: 600; font-size: 0.82rem;">Renewal Date * ({{ calculatedDuration }})</label>
-                <input pInputText type="date" [(ngModel)]="serviceForm.renewal_date" name="sfRenew" required style="width: 100%;" />
+                <label style="font-weight: 600; font-size: 0.82rem;">Renewal Date (DD/MM/YYYY) * ({{ calculatedDuration }})</label>
+                <app-date-input [(ngModel)]="serviceForm.renewal_date" name="sfRenew" [required]="true"></app-date-input>
               </div>
             </div>
           </div>
@@ -862,8 +862,8 @@
 
       <form (ngSubmit)="submitServicePayment()" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.75rem; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 10px; padding: 0.85rem;">
         <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-          <label style="font-size: 0.75rem; font-weight: 600;">Payment Date</label>
-          <input pInputText type="date" [(ngModel)]="paymentForm.payment_date" name="pfDate" required style="width: 100%;" />
+          <label style="font-size: 0.75rem; font-weight: 600;">Payment Date (DD/MM/YYYY)</label>
+          <app-date-input [(ngModel)]="paymentForm.payment_date" name="pfDate" [required]="true"></app-date-input>
         </div>
         <div style="display: flex; flex-direction: column; gap: 0.25rem;">
           <label style="font-size: 0.75rem; font-weight: 600;">Amount (₹)</label>
@@ -898,7 +898,7 @@
         </ng-template>
         <ng-template #body let-pay>
           <tr>
-            <td>{{ pay.payment_date }}</td>
+            <td class="whitespace-nowrap tabular-nums">{{ pay.payment_date | ddmmyyyy }}</td>
             <td><p-tag [value]="pay.payment_stage" severity="info"></p-tag></td>
             <td>{{ pay.payment_method }}</td>
             <td>{{ pay.transaction_reference || '-' }}</td>
