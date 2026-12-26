@@ -10,6 +10,13 @@
       </div>
       <div class="brand-monogram" *ngIf="sidebarCollapsed" title="Tantrata Solution Pvt. Ltd.">T</div>
 
+      <button type="button" class="mobile-close-btn" (click)="mobileDrawerOpen = false" aria-label="Close navigation">
+        <i class="pi pi-times"></i>
+      </button>
+    </div>
+
+    <div class="sidebar-workspace-row" [class.collapsed]="sidebarCollapsed">
+      <span class="sidebar-section-label" *ngIf="!sidebarCollapsed">WORKSPACE</span>
       <button
         type="button"
         class="sidebar-toggle-btn"
@@ -19,13 +26,7 @@
       >
         <i class="pi" [ngClass]="sidebarCollapsed ? 'pi-angle-right' : 'pi-bars'"></i>
       </button>
-
-      <button type="button" class="mobile-close-btn" (click)="mobileDrawerOpen = false" aria-label="Close navigation">
-        <i class="pi pi-times"></i>
-      </button>
     </div>
-
-    <div class="sidebar-section-label" *ngIf="!sidebarCollapsed">WORKSPACE</div>
     <div class="sidebar-nav-wrap">
       <p-menu [model]="sidebarItems" [style]="{ width: '100%', border: 'none', background: 'transparent' }"></p-menu>
     </div>
@@ -168,7 +169,7 @@
               <div class="admin-pop-actions">
                 <button type="button" class="pop-action-btn" (click)="profilePopover.hide(); openProfileModal()">
                   <i class="pi pi-user-edit"></i>
-                  <span>Profile &amp; Alert Settings</span>
+                  <span>Profile</span>
                 </button>
                 <button type="button" class="pop-action-btn danger" (click)="profilePopover.hide(); logout()">
                   <i class="pi pi-sign-out"></i>
@@ -180,10 +181,10 @@
         </div>
       </div>
 
-      <div class="page-title-row">
+      <div class="page-title-row" [class.no-subtitle]="!activeEntry.subtitle">
         <div>
           <h1>{{ activeEntry.label }}</h1>
-          <p class="subtitle">{{ activeEntry.subtitle }}</p>
+          <p class="subtitle" *ngIf="activeEntry.subtitle">{{ activeEntry.subtitle }}</p>
         </div>
       </div>
     </header>
@@ -194,9 +195,9 @@
   </div>
 </div>
 
-<!-- ADMIN PROFILE & MULTI-CHANNEL ALERT SETTINGS MODAL -->
+<!-- ADMIN PROFILE MODAL -->
 <p-dialog
-  header="Admin Profile & Notification Channels"
+  header="Admin Profile"
   [(visible)]="showProfileModal"
   [modal]="true"
   [appendTo]="'body'"
@@ -243,24 +244,13 @@
       </label>
       <label class="channel-check">
         <input type="checkbox" [(ngModel)]="profileForm.email_notifications_enabled" name="admEmailEn" />
-        <span><strong>Email</strong> — Real HTML alerts via Laravel Mail SMTP</span>
+        <span><strong>Email</strong></span>
       </label>
     </div>
 
     <div class="profile-modal-actions">
-      <p-button
-        type="button"
-        label="Send Test Alert"
-        icon="pi pi-send"
-        severity="secondary"
-        [outlined]="true"
-        [loading]="isTestingAlerts"
-        (onClick)="sendTestAlert()"
-      ></p-button>
-      <div style="display: flex; gap: 0.5rem;">
-        <p-button type="button" label="Close" severity="secondary" [text]="true" (onClick)="showProfileModal = false"></p-button>
-        <p-button type="submit" label="Save Profile" icon="pi pi-check" [loading]="isSavingProfile"></p-button>
-      </div>
+      <p-button type="button" label="Close" severity="secondary" [text]="true" (onClick)="showProfileModal = false"></p-button>
+      <p-button type="submit" label="Save Profile" icon="pi pi-check" [loading]="isSavingProfile"></p-button>
     </div>
   </form>
 </p-dialog>

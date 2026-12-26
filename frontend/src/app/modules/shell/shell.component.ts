@@ -61,10 +61,9 @@ export class ShellComponent implements OnInit {
   currentUser: AuthUser | null = null;
   activeRoute = '/dashboard';
 
-  // Admin Profile & Multi-Channel Settings Modal
+  // Admin Profile Modal
   showProfileModal = false;
   isSavingProfile = false;
-  isTestingAlerts = false;
   profileError = '';
   profileSuccess = '';
   profileWarning = '';
@@ -82,7 +81,7 @@ export class ShellComponent implements OnInit {
     { label: 'Projects', icon: 'pi pi-folder', route: '/projects', subtitle: 'Track client projects, assigned staff, and payment progress.' },
     { label: 'Staff', icon: 'pi pi-id-card', route: '/staff', subtitle: 'Manage team members, roles, and project assignees.' },
     { label: 'Billing & Renewals', icon: 'pi pi-receipt', route: '/billings', subtitle: 'Monitor client balances, invoices, and upcoming renewals.' },
-    { label: 'Notifications & Reminders', icon: 'pi pi-bell', route: '/notifications', subtitle: 'Web App and Email admin payment & renewal alerts.' },
+    { label: 'Notifications & Reminders', icon: 'pi pi-bell', route: '/notifications', subtitle: '' },
     { label: 'Activity Log', icon: 'pi pi-history', route: '/activity-log', subtitle: 'Complete audit trail of CRM, billing, auth, and alert events.' },
   ];
 
@@ -161,6 +160,7 @@ export class ShellComponent implements OnInit {
     this.auth.refreshMe().subscribe();
     this.loadNotifications();
     this.refreshSearchIndex();
+    this.api.notificationsChanged$.subscribe(() => this.loadNotifications());
   }
 
   refreshSearchIndex(): void {
@@ -304,10 +304,11 @@ export class ShellComponent implements OnInit {
         email_notifications_enabled: this.profileForm.email_notifications_enabled,
       })
       .subscribe({
-        next: (res) => {
+        next: () => {
           this.isSavingProfile = false;
-          this.profileSuccess = res.message || 'Profile saved successfully.';
-          this.messageService.add({ severity: 'success', summary: 'Updated', detail: 'Admin profile & notification channels saved.' });
+          this.profileSuccess = '';
+          this.showProfileModal = false;
+          this.messageService.add({ severity: 'success', summary: 'Updated', detail: 'Admin profile saved.' });
           this.cdr.markForCheck();
         },
         error: (err) => {
@@ -316,34 +317,6 @@ export class ShellComponent implements OnInit {
           this.cdr.markForCheck();
         },
       });
-  }
-
-  sendTestAlert(): void {
-    this.isTestingAlerts = true;
-    this.profileError = '';
-    this.profileSuccess = '';
-    this.profileWarning = '';
-    this.auth.testNotifications().subscribe({
-      next: (res: any) => {
-        this.isTestingAlerts = false;
-        const warnings: string[] = res?.warnings || [];
-        if (warnings.length) {
-          this.profileWarning = warnings.join(' • ');
-          this.profileSuccess = 'Web App alert delivered. See configuration note below for Email.';
-          this.messageService.add({ severity: 'warn', summary: 'Partial Delivery', detail: warnings[0], life: 6000 });
-        } else {
-          this.profileSuccess = res?.message || 'Test alert delivered via Web App and Email!';
-          this.messageService.add({ severity: 'success', summary: 'Test Sent', detail: 'Delivered via Web App and Email.' });
-        }
-        this.loadNotifications();
-        this.cdr.markForCheck();
-      },
-      error: (err) => {
-        this.isTestingAlerts = false;
-        this.profileError = err?.error?.message || 'Failed to send test alert.';
-        this.cdr.markForCheck();
-      },
-    });
   }
 
   logout(): void {

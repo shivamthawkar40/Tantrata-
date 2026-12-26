@@ -10,7 +10,6 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
-import { AuthService } from '../../services/auth.service';
 import { DdmmyyyyPipe, DdmmyyyyTimePipe, parseDDMMYYYYToISO } from '../../shared/date-format';
 import { DateInputComponent } from '../../shared/date-input.component';
 
@@ -36,7 +35,6 @@ import { DateInputComponent } from '../../shared/date-input.component';
 })
 export class NotificationsComponent implements OnInit {
   private api = inject(ApiService);
-  private auth = inject(AuthService);
   private messageService = inject(MessageService);
   private cdr = inject(ChangeDetectorRef);
 
@@ -55,6 +53,7 @@ export class NotificationsComponent implements OnInit {
   statusFilter = '';
   priorityFilter = '';
   isSubmitting = false;
+  isClearingLogs = false;
 
   showReminderModal = false;
   reminderModalStep = 1;
@@ -384,38 +383,45 @@ export class NotificationsComponent implements OnInit {
     });
   }
 
-  sendTestAlert(): void {
-    this.auth.testNotifications().subscribe({
-      next: (res: any) => {
-        const warnings: string[] = res?.warnings || [];
-        if (warnings.length) {
-          this.messageService.add({
-            severity: 'warn',
-            summary: 'Alert Logged (Setup Needed)',
-            detail: warnings[0],
-            life: 7000,
-          });
-        } else {
-          this.messageService.add({
-            severity: 'success',
-            summary: 'Alert Dispatched',
-            detail: 'Test alert delivered via Web App and Email.',
-          });
-        }
-        this.loadAll();
-      },
-      error: (err) => {
-        this.messageService.add({ severity: 'error', summary: 'Failed', detail: err?.error?.message || 'Could not dispatch test alert.' });
-      },
-    });
-  }
-
   markLogRead(id: number): void {
     this.api.markNotificationRead(id).subscribe({ next: () => this.loadAll() });
   }
 
   markAllLogsRead(): void {
     this.api.markAllNotificationsRead().subscribe({ next: () => this.loadAll() });
+  }
+
+  deleteLog(log: any): void {
+    if (!confirm('Delete this notification history item?')) return;
+    this.api.deleteNotification(log.id).subscribe({
+      next: () => {
+        this.notificationLogs = this.notificationLogs.filter((n) => n.id !== log.id);
+        this.messageService.add({ severity: 'success', summary: 'Deleted', detail: 'Notification history item deleted.' });
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.messageService.add({ severity: 'error', summary: 'Failed', detail: err?.error?.message || 'Could not delete history item.' });
+      },
+    });
+  }
+
+  clearAllHistory(): void {
+    if (!this.notificationLogs.length || this.isClearingLogs) return;
+    if (!confirm('Are you sure you want to clear all notification history?')) return;
+    this.isClearingLogs = true;
+    this.api.clearNotifications().subscribe({
+      next: () => {
+        this.isClearingLogs = false;
+        this.notificationLogs = [];
+        this.messageService.add({ severity: 'success', summary: 'Cleared', detail: 'All notification history cleared.' });
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.isClearingLogs = false;
+        this.messageService.add({ severity: 'error', summary: 'Failed', detail: err?.error?.message || 'Could not clear notification history.' });
+        this.cdr.markForCheck();
+      },
+    });
   }
 
   remainingDays(dueDate: string): number {

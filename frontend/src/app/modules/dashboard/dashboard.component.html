@@ -40,7 +40,7 @@
 
       <div class="stat-card">
         <div class="stat-top">
-          <span class="stat-label">Clients &amp; Overdue</span>
+          <span class="stat-label">Clients &amp; Due</span>
           <span class="stat-icon soft"><i class="pi pi-users"></i></span>
         </div>
         <div class="stat-split">
@@ -50,7 +50,7 @@
           </div>
           <div class="overdue-chip" [class.has-overdue]="(dashboard.overdue_bills_count ?? 0) > 0">
             <span class="overdue-num tabular-nums">{{ dashboard.overdue_bills_count ?? 0 }}</span>
-            <span class="overdue-lbl">Overdue</span>
+            <span class="overdue-lbl">Due</span>
           </div>
         </div>
       </div>
@@ -130,7 +130,7 @@
         <div class="dash-card-header">
           <div>
             <h3>Pending Payments</h3>
-            <p class="card-sub">Unpaid &amp; overdue client invoices</p>
+            <p class="card-sub">Unpaid &amp; due client invoices</p>
           </div>
           <span class="count-pill danger">{{ pendingPayments.length }} Open</span>
         </div>
@@ -157,7 +157,7 @@
                 <td class="whitespace-nowrap tabular-nums">{{ (b.renewal_date || b.billing_date) | ddmmyyyy }}</td>
                 <td class="whitespace-nowrap">
                   <span class="status-pill" [ngClass]="b.status === 'overdue' ? 'danger' : 'warning'">
-                    {{ b.status | titlecase }}
+                    {{ b.status === 'overdue' ? 'Due' : (b.status | titlecase) }}
                   </span>
                 </td>
                 <td class="text-right whitespace-nowrap cell-amount danger tabular-nums">

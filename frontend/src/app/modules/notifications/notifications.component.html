@@ -5,12 +5,11 @@
       <p-button label="Dashboard" [outlined]="subTab !== 'dashboard'" size="small" (onClick)="setSubTab('dashboard')"></p-button>
       <p-button label="All Reminders" [outlined]="subTab !== 'all'" size="small" (onClick)="setSubTab('all')"></p-button>
       <p-button label="Upcoming" [outlined]="subTab !== 'upcoming'" size="small" (onClick)="setSubTab('upcoming')"></p-button>
-      <p-button label="Overdue" [outlined]="subTab !== 'overdue'" size="small" (onClick)="setSubTab('overdue')"></p-button>
+      <p-button label="Due" [outlined]="subTab !== 'overdue'" size="small" (onClick)="setSubTab('overdue')"></p-button>
       <p-button label="History" [outlined]="subTab !== 'history'" size="small" (onClick)="setSubTab('history')"></p-button>
       <p-button label="Settings" [outlined]="subTab !== 'settings'" size="small" (onClick)="setSubTab('settings')"></p-button>
     </div>
     <div class="notif-actions">
-      <p-button label="Send Test Alert" icon="pi pi-send" severity="secondary" [outlined]="true" size="small" (onClick)="sendTestAlert()"></p-button>
       <p-button label="Create Reminder" icon="pi pi-plus" size="small" (onClick)="openCreateModal()"></p-button>
     </div>
   </div>
@@ -31,7 +30,7 @@
         <div class="stat-value">{{ dashboardData.summary.upcoming }}</div>
       </div>
       <div class="stat-card danger">
-        <div class="stat-label">Overdue</div>
+        <div class="stat-label">Due</div>
         <div class="stat-value">{{ dashboardData.summary.overdue }}</div>
       </div>
       <div class="stat-card success">
@@ -73,10 +72,10 @@
     </div>
   </div>
 
-  <!-- ALL / UPCOMING / OVERDUE REMINDERS -->
+  <!-- ALL / UPCOMING / DUE REMINDERS -->
   <div *ngIf="subTab === 'all' || subTab === 'upcoming' || subTab === 'overdue'" class="card">
     <div class="notif-list-head">
-      <h3 style="margin: 0;">{{ subTab === 'upcoming' ? 'Upcoming Reminders' : subTab === 'overdue' ? 'Overdue Reminders' : 'All Reminders' }}</h3>
+      <h3 style="margin: 0;">{{ subTab === 'upcoming' ? 'Upcoming Reminders' : subTab === 'overdue' ? 'Due Reminders' : 'All Reminders' }}</h3>
       <div class="notif-filter-row">
         <input pInputText [(ngModel)]="searchQuery" (ngModelChange)="loadReminders()" placeholder="Search title or client..." class="notif-search-input" />
         <p-select [options]="statusOptions" [(ngModel)]="statusFilter" placeholder="Status" [showClear]="true" optionLabel="label" optionValue="value" (onChange)="loadReminders()"></p-select>
@@ -127,7 +126,18 @@
   <div *ngIf="subTab === 'history'" class="card">
     <div class="notif-list-head">
       <h3 style="margin: 0;">Notification History</h3>
-      <p-button label="Mark All Read" icon="pi pi-check-square" size="small" severity="secondary" (onClick)="markAllLogsRead()"></p-button>
+      <div class="notif-history-actions">
+        <button
+          type="button"
+          class="btn-clear-history"
+          [disabled]="!notificationLogs.length || isClearingLogs"
+          (click)="clearAllHistory()"
+        >
+          <i class="pi pi-trash"></i>
+          <span>{{ isClearingLogs ? 'Clearing...' : 'Clear All History' }}</span>
+        </button>
+        <p-button label="Mark All Read" icon="pi pi-check-square" size="small" severity="secondary" [disabled]="!notificationLogs.length" (onClick)="markAllLogsRead()"></p-button>
+      </div>
     </div>
 
     <div *ngIf="!notificationLogs.length" class="empty-state">No notification logs yet.</div>
@@ -161,7 +171,19 @@
           </td>
           <td class="whitespace-nowrap"><p-tag [value]="log.read_at ? 'Read' : 'Unread'" [severity]="log.read_at ? 'secondary' : 'warn'"></p-tag></td>
           <td class="whitespace-nowrap">
-            <p-button *ngIf="!log.read_at" label="Mark Read" size="small" [text]="true" (onClick)="markLogRead(log.id)"></p-button>
+            <div class="notif-row-actions">
+              <p-button *ngIf="!log.read_at" label="Mark Read" size="small" [text]="true" (onClick)="markLogRead(log.id)"></p-button>
+              <p-button
+                icon="pi pi-trash"
+                severity="danger"
+                [text]="true"
+                [rounded]="true"
+                size="small"
+                title="Delete history item"
+                ariaLabel="Delete history item"
+                (onClick)="deleteLog(log)"
+              ></p-button>
+            </div>
           </td>
         </tr>
       </ng-template>

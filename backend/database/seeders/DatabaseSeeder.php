@@ -54,17 +54,7 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Mobile App AMC', 'default_price' => 24000, 'billing_cycle' => 'yearly', 'is_active' => true],
         ])->map(fn ($s) => Service::firstOrCreate(['name' => $s['name']], $s));
 
-        User::updateOrCreate(
-            ['email' => 'admin@tantrata.com'],
-            [
-                'name' => 'Tantrata Admin',
-                'phone' => '+919876543210',
-                'password' => Hash::make('password123'),
-                'role' => 'admin',
-                'is_active' => true,
-                'email_notifications_enabled' => true,
-            ]
-        );
+        $this->call(AdminSeeder::class);
 
         $staff = collect([
             ['name' => 'Asmi Patil', 'phone' => '+919800000001', 'email' => 'asmi@tantrata.com', 'password' => 'password123', 'role' => 'admin'],

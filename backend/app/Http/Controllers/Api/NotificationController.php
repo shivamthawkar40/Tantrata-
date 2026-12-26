@@ -48,6 +48,27 @@ class NotificationController extends Controller
         return response()->json(['message' => 'All notifications marked as read']);
     }
 
+    public function destroy(NotificationLog $notification): JsonResponse
+    {
+        $notification->delete();
+
+        return response()->json([
+            'message' => 'Notification history item deleted.',
+            'unread_count' => NotificationLog::whereNull('read_at')->count(),
+        ]);
+    }
+
+    public function clearAll(): JsonResponse
+    {
+        $deleted = NotificationLog::query()->delete();
+
+        return response()->json([
+            'message' => 'All notification history cleared.',
+            'deleted' => $deleted,
+            'unread_count' => 0,
+        ]);
+    }
+
     public function settings(): JsonResponse
     {
         $this->reminderService->ensureDefaultSettings();

@@ -51,7 +51,9 @@ Route::middleware('auth.token')->group(function () {
 
     Route::get('/notifications', [NotificationController::class, 'index']);
     Route::patch('/notifications/mark-all-read', [NotificationController::class, 'markAllRead']);
+    Route::delete('/notifications', [NotificationController::class, 'clearAll']);
     Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markRead']);
+    Route::delete('/notifications/{notification}', [NotificationController::class, 'destroy']);
     Route::get('/reminder-settings', [NotificationController::class, 'settings']);
     Route::put('/reminder-settings', [NotificationController::class, 'updateSettings']);
 

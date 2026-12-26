@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, Subject, tap } from 'rxjs';
 import { AuthService } from './auth.service';
 
 @Injectable({ providedIn: 'root' })
@@ -8,6 +8,7 @@ export class ApiService {
   private http = inject(HttpClient);
   private auth = inject(AuthService);
   private baseUrl = 'http://127.0.0.1:8000/api';
+  readonly notificationsChanged$ = new Subject<void>();
 
   getDashboard(): Observable<any> {
     return this.http.get(`${this.baseUrl}/dashboard`);
@@ -173,11 +174,27 @@ export class ApiService {
   }
 
   markNotificationRead(id: number): Observable<any> {
-    return this.http.patch(`${this.baseUrl}/notifications/${id}/read`, {});
+    return this.http.patch(`${this.baseUrl}/notifications/${id}/read`, {}).pipe(
+      tap(() => this.notificationsChanged$.next())
+    );
   }
 
   markAllNotificationsRead(): Observable<any> {
-    return this.http.patch(`${this.baseUrl}/notifications/mark-all-read`, {});
+    return this.http.patch(`${this.baseUrl}/notifications/mark-all-read`, {}).pipe(
+      tap(() => this.notificationsChanged$.next())
+    );
+  }
+
+  deleteNotification(id: number): Observable<any> {
+    return this.http.delete(`${this.baseUrl}/notifications/${id}`).pipe(
+      tap(() => this.notificationsChanged$.next())
+    );
+  }
+
+  clearNotifications(): Observable<any> {
+    return this.http.delete(`${this.baseUrl}/notifications`).pipe(
+      tap(() => this.notificationsChanged$.next())
+    );
   }
 
   getReminderSettings(): Observable<any[]> {
