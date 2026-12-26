@@ -173,11 +173,22 @@
 }
 
 @media (max-width: 520px) {
+  .login-page {
+    padding: 16px 12px;
+  }
+
   .login-card {
-    padding: 34px 24px 30px;
+    width: calc(100vw - 24px);
+    max-width: 420px;
+    padding: 26px 20px 24px;
   }
 
   .login-logo {
-    height: 64px;
+    height: 62px;
+    max-width: 240px;
+  }
+
+  .form-head h1 {
+    font-size: 1.38rem;
   }
 }

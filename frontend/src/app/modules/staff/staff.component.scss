@@ -1,1 +1,64 @@
-/* Staff module styles */
+.module-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.module-search-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.module-search-wrap i {
+  position: absolute;
+  left: 0.75rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.module-search-input {
+  padding-left: 2.1rem !important;
+  width: 220px;
+  border-radius: 10px !important;
+}
+
+.modal-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .module-toolbar {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+  }
+
+  .module-search-wrap,
+  .module-search-input {
+    width: 100%;
+  }
+
+  .module-toolbar ::ng-deep .p-button {
+    width: 100%;
+    justify-content: center;
+    min-height: 40px;
+  }
+
+  .modal-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}

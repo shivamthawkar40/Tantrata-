@@ -127,6 +127,8 @@ body {
   color: var(--text-primary);
   font-family: var(--font-family);
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 .tabular-nums {
@@ -445,6 +447,9 @@ body {
   border-radius: 16px;
   overflow: hidden;
   box-shadow: var(--shadow-dialog);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
 }
 
 .p-dialog .p-dialog-header {
@@ -473,6 +478,7 @@ body {
   padding: 1.25rem 1.5rem;
   background: var(--bg-surface);
   color: var(--text-primary);
+  overflow-y: auto;
 }
 
 .p-dialog .p-dialog-footer {
@@ -547,6 +553,17 @@ body {
 .p-datatable .p-datatable-tbody .p-button-icon-only:hover {
   background: var(--bg-hover);
   border-color: var(--border-strong);
+}
+
+.p-datatable-table-container,
+.table-scroll,
+.table-wrap,
+.clients-table-wrap,
+.billing-table-wrap,
+.history-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .p-paginator {
@@ -747,30 +764,90 @@ input[type="checkbox"] {
   cursor: pointer;
 }
 
-/* Mobile Dialog & DatePicker Safeguards */
+/* Mobile Dialog, Popover, Table & DatePicker Safeguards */
 @media (max-width: 768px) {
+  .p-popover.mobile-fixed-popover {
+    position: fixed !important;
+    top: 62px !important;
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: 75vh !important;
+    overflow-y: auto !important;
+    transform: none !important;
+  }
+
+  .p-popover.mobile-fixed-popover::before,
+  .p-popover.mobile-fixed-popover::after {
+    display: none !important;
+  }
+
+  .p-popover .p-popover-content {
+    padding: 0.85rem !important;
+  }
+
   .p-dialog {
-    width: 96vw !important;
-    max-width: 96vw !important;
-    margin: 0.25rem !important;
+    width: calc(100vw - 24px) !important;
+    max-width: 100% !important;
+    max-height: 90vh !important;
+    margin: 12px !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
   }
 
   .p-dialog .p-dialog-header {
     padding: 0.85rem 1rem !important;
+    flex-shrink: 0;
   }
 
   .p-dialog .p-dialog-content {
     padding: 0.85rem !important;
+    overflow-y: auto !important;
+    max-height: calc(90vh - 64px) !important;
   }
 
-  .p-dialog [style*="grid-template-columns"] {
-    grid-template-columns: 1fr !important;
+  .p-dialog .p-dialog-footer,
+  .modal-actions,
+  .profile-modal-actions {
+    flex-wrap: wrap !important;
+    gap: 0.5rem !important;
+  }
+
+  .p-dialog .p-dialog-footer .p-button,
+  .modal-actions .p-button,
+  .profile-modal-actions .p-button,
+  .modal-actions button,
+  .profile-modal-actions button {
+    min-height: 40px;
+  }
+
+  .card {
+    padding: 1rem 0.95rem;
+    max-width: 100%;
+  }
+
+  .card-header {
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .search-compact {
+    width: 100% !important;
+    max-width: 100%;
+  }
+
+  .search-input-wrap {
+    width: 100%;
+    max-width: 100%;
   }
 
   .p-dialog [style*="height: 75vh"] {
     height: auto !important;
-    max-height: 80vh !important;
-    padding: 0.5rem !important;
+    max-height: none !important;
+    overflow-y: visible !important;
+    padding: 0.35rem !important;
   }
 
   .p-dialog .p-inputtext,
@@ -786,7 +863,7 @@ input[type="checkbox"] {
   }
 
   .p-dialog .p-datatable-tbody > tr > td[colspan] {
-    max-width: calc(96vw - 2rem) !important;
+    max-width: calc(100vw - 48px) !important;
     overflow-x: hidden !important;
   }
 
@@ -801,10 +878,53 @@ input[type="checkbox"] {
 
   .wizard-shell {
     grid-template-columns: 1fr !important;
+    min-height: 0 !important;
   }
 
   .wizard-aside {
     border-right: none;
     border-bottom: 1px solid var(--border-color);
+    padding: 0.9rem !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .p-dialog [style*="grid-template-columns"],
+  .modal-grid,
+  .kv-grid,
+  .profile-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .p-dialog [style*="display: flex; justify-content: space-between; align-items: center; padding-top: 1rem"] {
+    flex-wrap: wrap !important;
+    gap: 0.65rem !important;
+  }
+
+  .p-dialog .p-dialog-footer .p-button,
+  .modal-actions .p-button,
+  .profile-modal-actions .p-button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .p-dialog .p-button {
+    min-height: 40px;
+  }
+}
+
+/* Ensure .content never causes horizontal scroll without creating nested scrollbars */
+.content,
+.main-area,
+.app-shell {
+  max-width: 100%;
+  overflow-x: clip;
+  box-sizing: border-box;
+}
+
+/* Laptop / Compact Desktop (1024px–1366px) comfortable padding */
+@media (max-width: 1366px) and (min-width: 769px) {
+  .card {
+    padding: 1.15rem 1.25rem;
   }
 }

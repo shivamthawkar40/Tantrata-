@@ -37,10 +37,10 @@
         <h3>All Projects</h3>
         <p class="card-sub">Track client projects, assigned staff, and payment progress</p>
       </div>
-      <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-        <div style="position: relative; display: inline-flex; align-items: center;">
-          <i class="pi pi-search" style="position: absolute; left: 0.75rem; font-size: 0.82rem; color: var(--text-muted); pointer-events: none;"></i>
-          <input pInputText [(ngModel)]="localSearch" placeholder="Search projects, clients..." style="padding-left: 2.1rem; width: 230px; border-radius: 10px;" />
+      <div class="proj-header-toolbar">
+        <div class="proj-search-wrap">
+          <i class="pi pi-search"></i>
+          <input pInputText [(ngModel)]="localSearch" placeholder="Search projects, clients..." class="proj-search-input" />
         </div>
         <p-button label="Add Project" icon="pi pi-plus" (onClick)="openProjectModal()"></p-button>
       </div>
@@ -150,7 +150,7 @@
         <h3 style="margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--text-primary);">
           Project Details &amp; Services
         </h3>
-        <div style="display: flex; gap: 0.5rem;">
+        <div class="proj-metric-chips">
           <div class="metric-chip primary">
             <span style="font-size: 0.68rem; font-weight: 600; color: var(--text-muted);">Total: </span>
             <span style="font-size: 0.8rem; font-weight: 700; color: var(--text-primary);">₹{{ newProject.total_price_quoted | number:'1.0-0' }}</span>
@@ -234,7 +234,7 @@
 
           <!-- INLINE SERVICES & PAYMENTS ACCORDION -->
           <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div class="proj-modal-subhead">
               <span style="font-size: 0.82rem; color: var(--text-muted);">Click any service card to configure details, payment methods &amp; wallet</span>
               <p-button *ngIf="editingProjectId" label="Add Service" icon="pi pi-plus" size="small" (onClick)="openAddProjectService()"></p-button>
             </div>
@@ -522,7 +522,7 @@
                 <span class="wizard-dot"></span>
                 <span class="wizard-dot active"></span>
               </div>
-              <div style="display: flex; gap: 0.5rem;">
+              <div class="proj-metric-chips">
                 <p-button [label]="editingProjectId ? 'Update Project' : 'Save Project'" icon="pi pi-check" [disabled]="isSubmitting" [loading]="isSubmitting" (onClick)="saveProject()"></p-button>
               </div>
             </div>
@@ -612,7 +612,7 @@
             <span class="wizard-dot" [class.active]="reminderModalStep === 1"></span>
             <span class="wizard-dot" [class.active]="reminderModalStep === 2"></span>
           </div>
-          <div style="display: flex; gap: 0.5rem;">
+          <div class="proj-metric-chips">
             <p-button *ngIf="reminderModalStep === 1" label="Cancel" severity="secondary" [text]="true" (onClick)="showReminderModal = false"></p-button>
             <p-button *ngIf="reminderModalStep === 2" label="Back" icon="pi pi-arrow-left" severity="secondary" [text]="true" (onClick)="reminderModalStep = 1"></p-button>
             <p-button *ngIf="reminderModalStep === 1" label="Next" icon="pi pi-arrow-right" iconPos="right" (onClick)="reminderModalStep = 2"></p-button>
@@ -833,7 +833,7 @@
             <span class="wizard-dot" [class.active]="serviceModalStep === 1"></span>
             <span class="wizard-dot" [class.active]="serviceModalStep === 2"></span>
           </div>
-          <div style="display: flex; gap: 0.5rem;">
+          <div class="proj-metric-chips">
             <p-button *ngIf="serviceModalStep === 1" label="Cancel" severity="secondary" [text]="true" (onClick)="showServiceFormModal = false"></p-button>
             <p-button *ngIf="serviceModalStep === 2" label="Back" icon="pi pi-arrow-left" severity="secondary" [text]="true" (onClick)="serviceModalStep = 1"></p-button>
             <p-button *ngIf="serviceModalStep === 1" label="Next" icon="pi pi-arrow-right" iconPos="right" (onClick)="serviceModalStep = 2"></p-button>

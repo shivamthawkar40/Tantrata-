@@ -115,7 +115,7 @@
             <span *ngIf="unreadCount > 0" class="notif-dot">{{ unreadCount > 9 ? '9+' : unreadCount }}</span>
           </button>
 
-          <p-popover #notifPopover [style]="{ width: '340px' }">
+          <p-popover #notifPopover styleClass="mobile-fixed-popover" [style]="{ width: '360px', maxWidth: 'calc(100vw - 24px)' }">
             <div class="notif-pop">
               <div class="notif-pop-head">
                 <span>Notifications</span>
@@ -130,7 +130,8 @@
                   </span>
                 </div>
                 <div class="notif-pop-meta">
-                  {{ n.client?.name || n.recipient || 'System' }} &bull; {{ n.sent_at ? (n.sent_at | ddmmyyyyTime) : 'Today' }}
+                  <span class="notif-pop-recipient">{{ n.client?.name || n.recipient || 'System' }}</span>
+                  <span class="notif-pop-time">{{ n.sent_at ? (n.sent_at | ddmmyyyyTime) : 'Today' }}</span>
                 </div>
               </div>
             </div>
@@ -143,7 +144,7 @@
             <i class="pi pi-angle-down profile-caret"></i>
           </button>
 
-          <p-popover #profilePopover [style]="{ width: '280px' }">
+          <p-popover #profilePopover styleClass="mobile-fixed-popover" [style]="{ width: '280px', maxWidth: 'calc(100vw - 24px)' }">
             <div class="admin-pop">
               <div class="admin-pop-head">
                 <span class="admin-pop-avatar">{{ userInitials }}</span>

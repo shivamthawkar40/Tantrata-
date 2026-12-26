@@ -5,10 +5,10 @@
         <h3>Services</h3>
         <p class="card-sub">Manage service categories and status</p>
       </div>
-      <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-        <div style="position: relative; display: inline-flex; align-items: center;">
-          <i class="pi pi-search" style="position: absolute; left: 0.75rem; font-size: 0.82rem; color: var(--text-muted); pointer-events: none;"></i>
-          <input pInputText [(ngModel)]="localSearch" placeholder="Search services..." style="padding-left: 2.1rem; width: 230px; border-radius: 10px;" />
+      <div class="module-toolbar">
+        <div class="module-search-wrap">
+          <i class="pi pi-search"></i>
+          <input pInputText [(ngModel)]="localSearch" placeholder="Search services..." class="module-search-input" />
         </div>
         <p-button label="Add Service" icon="pi pi-plus" (onClick)="openServiceModal()"></p-button>
       </div>
@@ -101,7 +101,7 @@
           [style]="{ width: '100%' }"
         ></p-select>
       </div>
-      <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem;">
+      <div class="modal-actions">
         <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="showServiceModal = false"></p-button>
         <p-button type="submit" [label]="editingServiceId ? 'Update Service' : 'Save Service'" icon="pi pi-check" [disabled]="isSubmitting" [loading]="isSubmitting"></p-button>
       </div>

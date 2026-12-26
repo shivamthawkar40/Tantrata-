@@ -5,10 +5,10 @@
         <h3>Staff</h3>
         <p class="card-sub">Manage team members and project assignees</p>
       </div>
-      <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-        <div style="position: relative; display: inline-flex; align-items: center;">
-          <i class="pi pi-search" style="position: absolute; left: 0.75rem; font-size: 0.82rem; color: var(--text-muted); pointer-events: none;"></i>
-          <input pInputText [(ngModel)]="localSearch" placeholder="Search staff..." style="padding-left: 2.1rem; width: 220px; border-radius: 10px;" />
+      <div class="module-toolbar">
+        <div class="module-search-wrap">
+          <i class="pi pi-search"></i>
+          <input pInputText [(ngModel)]="localSearch" placeholder="Search staff..." class="module-search-input" />
         </div>
         <p-button label="Add Staff" icon="pi pi-plus" (onClick)="openStaffModal()"></p-button>
       </div>
@@ -80,7 +80,7 @@
           style="width: 100%;" />
       </div>
 
-      <div *ngIf="!editingStaffId" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+      <div *ngIf="!editingStaffId" class="modal-grid-2">
         <div style="display: flex; flex-direction: column; gap: 0.35rem;">
           <label for="stPass" style="font-weight: 600; font-size: 0.875rem;">Password *</label>
           <div style="position: relative; display: flex; align-items: center;">
@@ -103,7 +103,7 @@
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+      <div class="modal-grid-2">
         <div style="display: flex; flex-direction: column; gap: 0.35rem;">
           <label for="stRole" style="font-weight: 600; font-size: 0.875rem;">Role</label>
           <p-select inputId="stRole" [options]="roleOptions" [(ngModel)]="newStaff.role" name="stRole"
@@ -117,7 +117,7 @@
         </div>
       </div>
 
-      <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem;">
+      <div class="modal-actions">
         <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="showStaffModal = false"></p-button>
         <p-button type="submit" [label]="editingStaffId ? 'Update Staff' : 'Save Staff'" icon="pi pi-check"
           [disabled]="isSubmitting" [loading]="isSubmitting"></p-button>
