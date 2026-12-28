@@ -16,6 +16,7 @@ class StoreBillingRequest extends FormRequest
         return [
             'client_id' => 'required|exists:clients,id',
             'service_id' => 'required|exists:services,id',
+            'project_id' => 'nullable|exists:projects,id',
             'domain_or_project' => 'nullable|string|max:255',
             'amount' => 'required|numeric|min:0',
             'billing_date' => 'required|date',

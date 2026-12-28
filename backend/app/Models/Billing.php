@@ -13,6 +13,7 @@ class Billing extends Model
     protected $fillable = [
         'client_id',
         'service_id',
+        'project_id',
         'domain_or_project',
         'amount',
         'billing_date',
@@ -37,5 +38,10 @@ class Billing extends Model
     public function service(): BelongsTo
     {
         return $this->belongsTo(Service::class);
+    }
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
     }
 }

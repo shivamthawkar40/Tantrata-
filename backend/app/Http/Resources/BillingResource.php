@@ -13,6 +13,7 @@ class BillingResource extends JsonResource
             'id' => $this->id,
             'client_id' => $this->client_id,
             'service_id' => $this->service_id,
+            'project_id' => $this->project_id,
             'domain_or_project' => $this->domain_or_project,
             'amount' => $this->amount,
             'billing_date' => $this->billing_date?->format('Y-m-d'),

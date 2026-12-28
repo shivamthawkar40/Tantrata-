@@ -48,7 +48,7 @@
 
     <nav class="sidebar-nav-wrap" aria-label="Main navigation">
       <button
-        *ngFor="let entry of navEntries; trackBy: trackByRoute"
+        *ngFor="let entry of visibleNavEntries; trackBy: trackByRoute"
         type="button"
         class="nav-item-btn"
         [class.active]="isRouteActive(entry.route)"
@@ -170,17 +170,19 @@
         </div>
 
         <div class="top-actions">
-          <!-- Notification Bell with Red Circular Count Badge -->
+          <!-- Notification Bell with Red Circular Count Badge (only when permitted) -->
           <button
+            *ngIf="canViewNotifications"
             type="button"
             class="icon-utility-btn"
+            [class.bell-alert]="badgeCount > 0"
             (click)="loadNotifications(); notifPopover.toggle($event)"
             aria-label="Notifications"
             pTooltip="Notifications & Reminders"
             tooltipPosition="bottom"
           >
-            <i class="pi pi-bell"></i>
-            <span *ngIf="badgeCount > 0" class="notif-badge-red">{{ badgeCount > 99 ? '99+' : badgeCount }}</span>
+            <i class="pi pi-bell" [class.bell-ring]="badgeCount > 0"></i>
+            <span *ngIf="badgeCount > 0" class="notif-badge-red badge-pulse">{{ badgeCount > 99 ? '99+' : badgeCount }}</span>
           </button>
 
           <p-popover #notifPopover styleClass="mobile-fixed-popover" [style]="{ width: '350px', maxWidth: 'calc(100vw - 24px)' }">
@@ -248,7 +250,7 @@
     </div>
     <div class="sheet-grid">
       <button
-        *ngFor="let item of mobileMoreEntries; trackBy: trackByRoute"
+        *ngFor="let item of visibleMobileMoreEntries; trackBy: trackByRoute"
         type="button"
         class="sheet-nav-item"
         [class.active]="isRouteActive(item.route)"
@@ -267,7 +269,7 @@
   <!-- Mobile Fixed Bottom Navigation Bar -->
   <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
     <button
-      *ngFor="let tab of mobileBottomTabs; trackBy: trackByRoute"
+      *ngFor="let tab of visibleMobileBottomTabs; trackBy: trackByRoute"
       type="button"
       class="bottom-nav-btn"
       [class.active]="isRouteActive(tab.route)"

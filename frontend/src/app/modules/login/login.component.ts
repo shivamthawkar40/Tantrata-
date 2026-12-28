@@ -24,7 +24,7 @@ export class LoginComponent {
 
   constructor() {
     if (this.auth.isAuthenticated) {
-      this.router.navigate(['/dashboard'], { replaceUrl: true });
+      this.router.navigate([this.auth.getDefaultRoute()], { replaceUrl: true });
     }
   }
 
@@ -44,7 +44,7 @@ export class LoginComponent {
     this.auth.login(trimmedEmail, this.password).subscribe({
       next: () => {
         this.isSubmitting = false;
-        this.router.navigate(['/dashboard']);
+        this.router.navigate([this.auth.getDefaultRoute()]);
       },
       error: (err) => {
         this.isSubmitting = false;

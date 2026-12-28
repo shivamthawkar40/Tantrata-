@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './guards/auth.guard';
+import { permissionGuard } from './guards/permission.guard';
 import { LoginComponent } from './modules/login/login.component';
 import { ShellComponent } from './modules/shell/shell.component';
 import { DashboardComponent } from './modules/dashboard/dashboard.component';
@@ -19,14 +20,14 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-      { path: 'dashboard', component: DashboardComponent },
-      { path: 'clients', component: ClientsComponent },
-      { path: 'services', component: ServicesComponent },
-      { path: 'projects', component: ProjectsComponent },
-      { path: 'staff', component: StaffComponent },
-      { path: 'billings', component: BillingsComponent },
-      { path: 'notifications', component: NotificationsComponent },
-      { path: 'activity-log', component: ActivityLogComponent },
+      { path: 'dashboard', component: DashboardComponent, canActivate: [permissionGuard], data: { module: 'dashboard' } },
+      { path: 'clients', component: ClientsComponent, canActivate: [permissionGuard], data: { module: 'clients' } },
+      { path: 'services', component: ServicesComponent, canActivate: [permissionGuard], data: { module: 'services' } },
+      { path: 'projects', component: ProjectsComponent, canActivate: [permissionGuard], data: { module: 'projects' } },
+      { path: 'staff', component: StaffComponent, canActivate: [permissionGuard], data: { module: 'staff' } },
+      { path: 'billings', component: BillingsComponent, canActivate: [permissionGuard], data: { module: 'billings' } },
+      { path: 'notifications', component: NotificationsComponent, canActivate: [permissionGuard], data: { module: 'notifications' } },
+      { path: 'activity-log', component: ActivityLogComponent, canActivate: [permissionGuard], data: { module: 'activity-log' } },
     ],
   },
   { path: '**', redirectTo: 'dashboard' },

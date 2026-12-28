@@ -182,6 +182,29 @@
         </div>
       </div>
 
+      <div *ngIf="auth.isAdmin" style="display: flex; flex-direction: column; gap: 0.45rem; background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 10px; padding: 0.7rem 0.85rem;">
+        <div style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--teal-deep);">
+          Module Access Permissions
+        </div>
+        <div *ngIf="newStaff.role === 'admin' || newStaff.role === 'super_admin'" style="font-size: 0.74rem; color: var(--text-muted);">
+          Admins automatically have access to all modules.
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem 0.75rem;">
+          <label
+            *ngFor="let mod of moduleOptions"
+            style="display: flex; align-items: center; gap: 0.45rem; font-size: 0.79rem; color: var(--text-secondary); cursor: pointer;"
+          >
+            <input
+              type="checkbox"
+              [checked]="hasModulePermission(mod.key)"
+              [disabled]="newStaff.role === 'admin' || newStaff.role === 'super_admin'"
+              (change)="toggleModulePermission(mod.key, $any($event.target).checked)"
+            />
+            <span>{{ mod.label }}</span>
+          </label>
+        </div>
+      </div>
+
       <div class="modal-actions">
         <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="showStaffModal = false"></p-button>
         <p-button type="submit" [label]="editingStaffId ? 'Update Staff' : 'Save Staff'" icon="pi pi-check" [disabled]="isSubmitting" [loading]="isSubmitting"></p-button>

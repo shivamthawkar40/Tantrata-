@@ -283,6 +283,12 @@ export class ProjectsComponent implements OnInit, OnDestroy {
     { label: 'Yearly', value: 'yearly' },
   ];
 
+  projectFrequencyOptions = [
+    { label: 'One Time', value: 'one_time' },
+    { label: 'Monthly', value: 'monthly' },
+    { label: 'Yearly', value: 'yearly' },
+  ];
+
   paymentTypeOptions = [
     { label: 'Advance', value: 'Advance' },
     { label: 'Deposit', value: 'Deposit' },
@@ -609,6 +615,7 @@ export class ProjectsComponent implements OnInit, OnDestroy {
       ...this.newProject,
       client_id: Number(this.newProject.client_id),
       service_id: Number(this.newProject.service_id),
+      frequency: this.newProject.payment_plan || 'one_time',
       price: this.projectGivenAmount,
       total_price_quoted: Number(this.newProject.total_price_quoted) || 0,
       project_name: this.newProject.project_name || null,

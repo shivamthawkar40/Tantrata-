@@ -96,14 +96,6 @@
               <div class="row-actions">
                 <button
                   type="button"
-                  class="icon-btn danger"
-                  title="Delete Client"
-                  (click)="deleteClient(c.id, $event)"
-                >
-                  <i class="pi pi-trash"></i>
-                </button>
-                <button
-                  type="button"
                   class="icon-btn chevron-btn"
                   [title]="selectedClientId === c.id ? 'Collapse Row' : 'Expand Row'"
                   [attr.aria-label]="selectedClientId === c.id ? 'Collapse Row' : 'Expand Row'"
@@ -509,15 +501,6 @@
                                       Missed: {{ getCachedMissedLabels(p).join(', ') }}
                                     </span>
                                   </div>
-                                  <p-button
-                                    *ngIf="getCachedProjectMeta(p).canAddPayment"
-                                    label="Add Payment"
-                                    icon="pi pi-plus"
-                                    size="small"
-                                    severity="secondary"
-                                    [outlined]="true"
-                                    (onClick)="openAddPaymentModal(p, $event)"
-                                  ></p-button>
                                 </div>
 
                                 <div *ngIf="!historyRows.length" class="history-empty">
@@ -728,6 +711,30 @@
           ></p-select>
         </div>
         <div class="kv-field">
+          <label>Frequency</label>
+          <p-select
+            [options]="projectFrequencyOptions"
+            [(ngModel)]="projectForm.frequency"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="Select Frequency"
+            appendTo="body"
+            [style]="{ width: '100%' }"
+          ></p-select>
+        </div>
+        <div class="kv-field">
+          <label>Total Quoted (&#8377;)</label>
+          <p-inputnumber
+            [(ngModel)]="projectForm.total_price_quoted"
+            mode="currency"
+            currency="INR"
+            locale="en-IN"
+            [min]="0"
+            placeholder="Enter amount"
+            [style]="{ width: '100%' }"
+          ></p-inputnumber>
+        </div>
+        <div class="kv-field">
           <label>Start Date (DD/MM/YYYY)</label>
           <app-date-input [(ngModel)]="projectForm.start_date"></app-date-input>
         </div>
@@ -789,14 +796,14 @@
             [style]="{ width: '100%' }"
           ></p-select>
         </div>
-        <div class="kv-field">
+        <div class="kv-field" [class.kv-full]="billingEditForm.frequency === 'one_time'">
           <label class="label-with-auto">
-            <span>Payment Start Date</span>
-            <app-auto-set-badge *ngIf="billingEditAutoStart"></app-auto-set-badge>
+            <span>{{ billingEditForm.frequency === 'one_time' ? 'Payment Date' : 'Payment Start Date' }}</span>
+            <app-auto-set-badge *ngIf="billingEditAutoStart && billingEditForm.frequency !== 'one_time'"></app-auto-set-badge>
           </label>
           <app-date-input [(ngModel)]="billingEditForm.billing_date" (ngModelChange)="onBillingEditDateOrFreqChange(true)"></app-date-input>
         </div>
-        <div class="kv-field">
+        <div class="kv-field" *ngIf="billingEditForm.frequency !== 'one_time'">
           <label class="label-with-auto">
             <span>Due Date</span>
             <app-auto-set-badge *ngIf="billingEditAutoDue"></app-auto-set-badge>
@@ -834,25 +841,31 @@
           <label>Enter Amount (&#8377;) <span class="req-star">*</span></label>
           <p-inputnumber
             [(ngModel)]="paymentEntryForm.total_price_quoted"
+            (ngModelChange)="paymentAmountError = ''"
             mode="currency"
             currency="INR"
             locale="en-IN"
             [min]="0"
-            placeholder="₹0.00"
+            placeholder="Enter amount"
             [style]="{ width: '100%' }"
+            [inputStyleClass]="paymentAmountError ? 'input-invalid' : ''"
           ></p-inputnumber>
+          <span *ngIf="paymentAmountError" class="field-error-msg">{{ paymentAmountError }}</span>
         </div>
         <div class="kv-field" *ngIf="!editingPaymentEntry.isNew">
           <label>Enter Amount (&#8377;) <span class="req-star">*</span></label>
           <p-inputnumber
             [(ngModel)]="paymentEntryForm.amount"
+            (ngModelChange)="paymentAmountError = ''"
             mode="currency"
             currency="INR"
             locale="en-IN"
             [min]="0"
-            placeholder="₹0.00"
+            placeholder="Enter amount"
             [style]="{ width: '100%' }"
+            [inputStyleClass]="paymentAmountError ? 'input-invalid' : ''"
           ></p-inputnumber>
+          <span *ngIf="paymentAmountError" class="field-error-msg">{{ paymentAmountError }}</span>
         </div>
         <div class="kv-field">
           <label>Frequency</label>

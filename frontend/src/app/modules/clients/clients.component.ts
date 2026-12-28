@@ -94,6 +94,12 @@ export class ClientsComponent implements OnInit, OnDestroy {
     { label: 'Custom', value: 'custom' },
   ];
 
+  projectFrequencyOptions = [
+    { label: 'One Time', value: 'one_time' },
+    { label: 'Monthly', value: 'monthly' },
+    { label: 'Yearly', value: 'yearly' },
+  ];
+
   billingStatusOptions = [
     { label: 'Unpaid', value: 'Unpaid' },
     { label: 'Partial Paid', value: 'Partial Paid' },
@@ -195,6 +201,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
     notes: '',
   };
   isSavingPayment = false;
+  paymentAmountError = '';
   billingEditAutoStart = false;
   billingEditAutoDue = false;
   paymentAutoStart = false;
@@ -941,6 +948,8 @@ export class ClientsComponent implements OnInit, OnDestroy {
       project_name: '',
       service_id: null,
       staff_id: null,
+      frequency: 'one_time',
+      total_price_quoted: null as number | null,
       start_date: '',
       end_date: '',
       project_notes: '',
@@ -981,14 +990,17 @@ export class ClientsComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const freq = this.projectForm.frequency || 'one_time';
+    const quoted = Number(this.projectForm.total_price_quoted ?? 0) || 0;
     const payload = {
       client_id: this.selectedClientHistory.id,
       project_name: pname,
       service_id: Number(this.projectForm.service_id),
       staff_id: this.projectForm.staff_id ? Number(this.projectForm.staff_id) : null,
-      payment_plan: 'one_time',
+      payment_plan: freq,
+      frequency: freq,
       price: 0,
-      total_price_quoted: 0,
+      total_price_quoted: quoted,
       start_date: this.projectForm.start_date || null,
       end_date: this.projectForm.end_date || null,
       project_notes: this.projectForm.project_notes || null,
@@ -1406,13 +1418,18 @@ export class ClientsComponent implements OnInit, OnDestroy {
     p.auto_start_date = this.billingEditAutoStart;
     p.auto_due_date = this.billingEditAutoDue;
     if (f.billing_date) p.start_date = f.billing_date;
-    if (f.renewal_date) p.end_date = f.renewal_date;
+    if (f.frequency === 'one_time') {
+      p.end_date = f.billing_date || p.start_date || p.end_date;
+    } else if (f.renewal_date) {
+      p.end_date = f.renewal_date;
+    }
     if (f.notes !== undefined) p.project_notes = f.notes;
 
     const projectPayload = {
       client_id: this.selectedClientHistory.id,
       service_id: p.service_id || p.service?.id,
       payment_plan: f.frequency === 'custom' ? 'one_time' : f.frequency,
+      frequency: f.frequency,
       total_price_quoted: newTotalCost,
       status: p.status,
       start_date: p.start_date || null,
@@ -1454,13 +1471,13 @@ export class ClientsComponent implements OnInit, OnDestroy {
     const chainedStart = !!lastBill?.renewal_date;
     const startDate = (lastBill?.renewal_date || p.start_date || new Date().toISOString().slice(0, 10)).slice(0, 10);
     const nextDue = this.calcNextDueDate(startDate, freq);
-    const currentQuoted = this.getProjectQuoted(p);
 
+    this.paymentAmountError = '';
     this.editingPaymentEntry = { isNew: true, project: p };
     this.paymentAutoStart = chainedStart && (freq === 'monthly' || freq === 'yearly');
     this.paymentAutoDue = !!nextDue && (freq === 'monthly' || freq === 'yearly');
     this.paymentEntryForm = {
-      total_price_quoted: currentQuoted > 0 ? currentQuoted : null,
+      total_price_quoted: null,
       amount: null,
       frequency: freq,
       billing_date: startDate,
@@ -1472,6 +1489,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
   openEditPaymentEntry(b: any, p: any, event?: Event): void {
     event?.stopPropagation();
     const currentQuoted = this.getProjectQuoted(p);
+    this.paymentAmountError = '';
     this.editingPaymentEntry = { isNew: false, entry: b, project: p };
     this.paymentAutoStart = b?.auto_payment_date === true;
     this.paymentAutoDue = b?.auto_due_date === true;
@@ -1514,12 +1532,15 @@ export class ClientsComponent implements OnInit, OnDestroy {
     const hasAmount = rawAmount !== '' && rawAmount !== null && rawAmount !== undefined;
     const amountNum = hasAmount ? Number(rawAmount) : 0;
 
+    this.paymentAmountError = '';
+
     if (this.editingPaymentEntry.isNew) {
       const enteredRaw = f.total_price_quoted;
       const hasEntered = enteredRaw !== '' && enteredRaw !== null && enteredRaw !== undefined;
       const enteredNum = hasEntered ? Number(enteredRaw) : NaN;
       if (!hasEntered || isNaN(enteredNum) || enteredNum <= 0) {
-        this.messageService.add({ severity: 'warn', summary: 'Required', detail: 'Please enter a valid amount (₹).' });
+        this.paymentAmountError = 'Please enter a valid payment amount.';
+        this.messageService.add({ severity: 'error', summary: 'Validation Error', detail: 'Please enter a valid payment amount.' });
         return;
       }
 
@@ -1574,7 +1595,8 @@ export class ClientsComponent implements OnInit, OnDestroy {
       this.persistBillingEntry(p, { ...f, amount: enteredNum });
     } else {
       if (!hasAmount || isNaN(amountNum) || amountNum <= 0) {
-        this.messageService.add({ severity: 'warn', summary: 'Required', detail: 'Please enter a valid payment amount.' });
+        this.paymentAmountError = 'Please enter a valid payment amount.';
+        this.messageService.add({ severity: 'error', summary: 'Validation Error', detail: 'Please enter a valid payment amount.' });
         return;
       }
 
@@ -1658,6 +1680,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
         .createBilling({
           client_id: this.selectedClientHistory.id,
           service_id: p.service_id || p.service?.id,
+          project_id: p.id,
           domain_or_project: p.project_name || null,
           amount,
           billing_date: localEntry.billing_date,

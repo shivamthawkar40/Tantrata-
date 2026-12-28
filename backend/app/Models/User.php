@@ -19,6 +19,7 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'permissions',
         'is_active',
         'email_notifications_enabled',
     ];
@@ -33,9 +34,49 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'permissions' => 'array',
             'is_active' => 'boolean',
             'email_notifications_enabled' => 'boolean',
         ];
+    }
+
+    public function isAdmin(): bool
+    {
+        return in_array(strtolower(trim((string) $this->role)), ['admin', 'super_admin'], true);
+    }
+
+    public function hasPermission(string $module): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+        $perms = is_array($this->permissions) ? $this->permissions : [];
+        if (empty($perms)) {
+            return false;
+        }
+
+        $normalize = static function (string $val): string {
+            $v = strtolower(trim($val));
+            return match ($v) {
+                'dashboard' => 'dashboard',
+                'clients', 'client' => 'clients',
+                'services', 'service' => 'services',
+                'projects', 'project' => 'projects',
+                'staff' => 'staff',
+                'billings', 'billing', 'billing & renewals', 'billing and renewals' => 'billings',
+                'notifications', 'notification', 'reminders', 'notifications & reminders', 'notifications and reminders' => 'notifications',
+                'activity-log', 'activity_log', 'activity log', 'activity logs' => 'activity-log',
+                default => $v,
+            };
+        };
+
+        $target = $normalize($module);
+        foreach ($perms as $p) {
+            if (is_string($p) && $normalize($p) === $target) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public function projects(): HasMany

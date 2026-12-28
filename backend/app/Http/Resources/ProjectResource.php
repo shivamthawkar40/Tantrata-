@@ -17,17 +17,21 @@ class ProjectResource extends JsonResource
             ->where('client_id', $this->client_id)
             ->whereRaw('LOWER(status) IN (?, ?, ?, ?)', ['paid', 'full paid', 'partial paid', 'advance'])
             ->where(function ($q) {
+                $q->where('project_id', $this->id);
                 if ($this->project_name) {
-                    $q->where('domain_or_project', $this->project_name)
+                    $q->orWhere('domain_or_project', $this->project_name)
                         ->orWhere(function ($sub) {
-                            $sub->where('service_id', $this->service_id)
+                            $sub->whereNull('project_id')
+                                ->where('service_id', $this->service_id)
                                 ->where(function ($s) {
                                     $s->whereNull('domain_or_project')
                                         ->orWhere('domain_or_project', '');
                                 });
                         });
                 } else {
-                    $q->where('service_id', $this->service_id);
+                    $q->orWhere(function ($sub) {
+                        $sub->whereNull('project_id')->where('service_id', $this->service_id);
+                    });
                 }
             })
             ->sum('amount');
@@ -59,6 +63,7 @@ class ProjectResource extends JsonResource
             'hosting_expiry' => $this->hosting_expiry,
             'project_notes' => $this->project_notes,
             'payment_plan' => $this->payment_plan,
+            'frequency' => $this->frequency ?? $this->payment_plan ?? 'one_time',
             'price' => $this->price,
             'total_price_quoted' => $this->total_price_quoted,
             'paid_amount' => round($paidAmount, 2),

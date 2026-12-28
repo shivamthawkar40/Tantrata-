@@ -24,41 +24,44 @@ Route::middleware('auth.token')->group(function () {
     Route::post('/auth/change-password', [AuthController::class, 'changePassword']);
     Route::post('/auth/test-notifications', [AuthController::class, 'testNotifications']);
 
-    Route::get('/dashboard', [DashboardController::class, 'index']);
+    Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('module.perm:dashboard');
 
-    Route::patch('/billings/{billing}/mark-paid', [BillingController::class, 'markPaid']);
-    Route::apiResource('billings', BillingController::class);
-    Route::apiResource('clients', ClientController::class);
-    Route::apiResource('services', ServiceController::class);
-    Route::apiResource('projects', ProjectController::class);
-    Route::get('/projects/{project}/services', [ProjectServiceController::class, 'index']);
-    Route::post('/projects/{project}/services', [ProjectServiceController::class, 'store']);
-    Route::get('/project-services/{projectService}', [ProjectServiceController::class, 'show']);
-    Route::patch('/project-services/{projectService}', [ProjectServiceController::class, 'update']);
-    Route::delete('/project-services/{projectService}', [ProjectServiceController::class, 'destroy']);
-    Route::post('/project-services/{projectService}/payments', [ProjectServiceController::class, 'recordPayment']);
-    Route::post('/project-services/{projectService}/renew', [ProjectServiceController::class, 'renew']);
-    Route::apiResource('staff', StaffController::class);
+    Route::patch('/billings/{billing}/mark-paid', [BillingController::class, 'markPaid'])->middleware('module.perm:billings,clients');
+    Route::apiResource('billings', BillingController::class)->middleware('module.perm:billings,clients,projects,dashboard,notifications');
+    Route::apiResource('clients', ClientController::class)->middleware('module.perm:clients,projects,billings,notifications,dashboard');
+    Route::apiResource('services', ServiceController::class)->middleware('module.perm:services,projects,clients,notifications');
+    Route::apiResource('projects', ProjectController::class)->middleware('module.perm:projects,clients,billings,notifications');
+    Route::get('/projects/{project}/services', [ProjectServiceController::class, 'index'])->middleware('module.perm:projects,clients');
+    Route::post('/projects/{project}/services', [ProjectServiceController::class, 'store'])->middleware('module.perm:projects,clients');
+    Route::get('/project-services/{projectService}', [ProjectServiceController::class, 'show'])->middleware('module.perm:projects,clients');
+    Route::patch('/project-services/{projectService}', [ProjectServiceController::class, 'update'])->middleware('module.perm:projects,clients');
+    Route::delete('/project-services/{projectService}', [ProjectServiceController::class, 'destroy'])->middleware('module.perm:projects,clients');
+    Route::post('/project-services/{projectService}/payments', [ProjectServiceController::class, 'recordPayment'])->middleware('module.perm:projects,clients,billings');
+    Route::post('/project-services/{projectService}/renew', [ProjectServiceController::class, 'renew'])->middleware('module.perm:projects,clients,billings');
+    Route::apiResource('staff', StaffController::class)->middleware('module.perm:staff,projects,clients');
 
     // Notifications & Reminders
-    Route::get('/reminders/dashboard', [ReminderController::class, 'dashboard']);
-    Route::post('/reminders/sync', [ReminderController::class, 'sync']);
-    Route::patch('/reminders/{reminder}/complete', [ReminderController::class, 'complete']);
-    Route::patch('/reminders/{reminder}/acknowledge', [ReminderController::class, 'acknowledge']);
-    Route::patch('/reminders/{reminder}/snooze', [ReminderController::class, 'snooze']);
-    Route::patch('/reminders/{reminder}/reschedule', [ReminderController::class, 'reschedule']);
-    Route::patch('/reminders/{reminder}/cancel', [ReminderController::class, 'cancel']);
-    Route::apiResource('reminders', ReminderController::class);
+    Route::middleware('module.perm:notifications')->group(function () {
+        Route::get('/reminders/dashboard', [ReminderController::class, 'dashboard']);
+        Route::post('/reminders/sync', [ReminderController::class, 'sync']);
+        Route::patch('/reminders/{reminder}/complete', [ReminderController::class, 'complete']);
+        Route::patch('/reminders/{reminder}/acknowledge', [ReminderController::class, 'acknowledge']);
+        Route::patch('/reminders/{reminder}/snooze', [ReminderController::class, 'snooze']);
+        Route::patch('/reminders/{reminder}/reschedule', [ReminderController::class, 'reschedule']);
+        Route::patch('/reminders/{reminder}/cancel', [ReminderController::class, 'cancel']);
+        Route::apiResource('reminders', ReminderController::class);
+        Route::delete('/notifications', [NotificationController::class, 'clearAll']);
+        Route::delete('/notifications/{notification}', [NotificationController::class, 'destroy']);
+        Route::get('/reminder-settings', [NotificationController::class, 'settings']);
+        Route::put('/reminder-settings', [NotificationController::class, 'updateSettings']);
+    });
 
+    // Header notification bell read/list endpoints available to any authenticated user
     Route::get('/notifications', [NotificationController::class, 'index']);
     Route::patch('/notifications/mark-all-read', [NotificationController::class, 'markAllRead']);
-    Route::delete('/notifications', [NotificationController::class, 'clearAll']);
     Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markRead']);
-    Route::delete('/notifications/{notification}', [NotificationController::class, 'destroy']);
-    Route::get('/reminder-settings', [NotificationController::class, 'settings']);
-    Route::put('/reminder-settings', [NotificationController::class, 'updateSettings']);
 
     // Activity Log (read-only audit trail — delete/clear disabled)
-    Route::get('/activity-logs', [ActivityLogController::class, 'index']);
+    Route::get('/activity-logs', [ActivityLogController::class, 'index'])->middleware('module.perm:activity-log');
     Route::post('/activity-logs', [ActivityLogController::class, 'store']);
 });

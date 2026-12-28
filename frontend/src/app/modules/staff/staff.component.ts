@@ -11,6 +11,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
+import { AuthService, ALL_MODULES } from '../../services/auth.service';
 import { SearchService } from '../../services/search.service';
 import {
   extractIndianPhoneDigits,
@@ -38,11 +39,13 @@ import {
 })
 export class StaffComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
+  auth = inject(AuthService);
   private searchService = inject(SearchService);
   private cdr = inject(ChangeDetectorRef);
   private messageService = inject(MessageService);
   private confirmationService = inject(ConfirmationService);
   private searchSub?: Subscription;
+  readonly moduleOptions = ALL_MODULES;
 
   @Input() searchQuery = '';
   localSearch = '';
@@ -81,7 +84,16 @@ export class StaffComponent implements OnInit, OnDestroy {
   showPassword = false;
   showConfirmPassword = false;
   editingStaffId: number | null = null;
-  newStaff = { name: '', phone: '', email: '', password: '', password_confirmation: '', role: 'staff', is_active: true };
+  newStaff = {
+    name: '',
+    phone: '',
+    email: '',
+    password: '',
+    password_confirmation: '',
+    role: 'staff',
+    is_active: true,
+    permissions: [] as string[],
+  };
 
   roleOptions = [
     { label: 'Super Admin', value: 'super_admin' },
@@ -127,7 +139,16 @@ export class StaffComponent implements OnInit, OnDestroy {
     this.staffNameError = '';
     this.showPassword = false;
     this.showConfirmPassword = false;
-    this.newStaff = { name: '', phone: '', email: '', password: '', password_confirmation: '', role: 'staff', is_active: true };
+    this.newStaff = {
+      name: '',
+      phone: '',
+      email: '',
+      password: '',
+      password_confirmation: '',
+      role: 'staff',
+      is_active: true,
+      permissions: ['dashboard', 'clients'],
+    };
     this.showStaffModal = true;
   }
 
@@ -135,6 +156,7 @@ export class StaffComponent implements OnInit, OnDestroy {
     this.editingStaffId = st.id;
     this.formError = '';
     this.staffNameError = '';
+    const existingPerms = Array.isArray(st.permissions) ? [...st.permissions] : [];
     this.newStaff = {
       name: st.name || '',
       phone: formatPhoneForMask(st.phone),
@@ -143,8 +165,29 @@ export class StaffComponent implements OnInit, OnDestroy {
       password_confirmation: '',
       role: st.role || 'staff',
       is_active: st.is_active !== false,
+      permissions: existingPerms,
     };
     this.showStaffModal = true;
+  }
+
+  hasModulePermission(key: string): boolean {
+    if (this.newStaff.role === 'admin' || this.newStaff.role === 'super_admin') {
+      return true;
+    }
+    return this.newStaff.permissions.includes(key);
+  }
+
+  toggleModulePermission(key: string, checked: boolean): void {
+    if (this.newStaff.role === 'admin' || this.newStaff.role === 'super_admin') {
+      return;
+    }
+    if (checked) {
+      if (!this.newStaff.permissions.includes(key)) {
+        this.newStaff.permissions = [...this.newStaff.permissions, key];
+      }
+    } else {
+      this.newStaff.permissions = this.newStaff.permissions.filter((p) => p !== key);
+    }
   }
 
   saveStaff(): void {
@@ -189,6 +232,10 @@ export class StaffComponent implements OnInit, OnDestroy {
       email: this.newStaff.email || null,
       role: this.newStaff.role,
       is_active: this.newStaff.is_active,
+      permissions:
+        this.newStaff.role === 'admin' || this.newStaff.role === 'super_admin'
+          ? this.moduleOptions.map((m) => m.key)
+          : this.newStaff.permissions,
     };
     if (this.newStaff.password) {
       payload.password = this.newStaff.password;

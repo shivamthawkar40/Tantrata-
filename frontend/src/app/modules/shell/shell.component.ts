@@ -22,6 +22,7 @@ import {
 } from '../../shared/validation';
 
 interface NavEntry {
+  module: string;
   label: string;
   icon: string;
   route: string;
@@ -75,10 +76,19 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   unreadCount = 0;
   recentNotifications: any[] = [];
+  canViewNotifications = false;
+  private knownUnreadIds = new Set<number>();
+  private previousUnreadCount = 0;
+  private hasLoadedNotificationsOnce = false;
+  private pollTimer?: ReturnType<typeof setInterval>;
+  private audioCtx: AudioContext | null = null;
   currentUser: AuthUser | null = null;
   userInitials = 'AD';
   activeRoute = '/dashboard';
   activeEntry: NavEntry;
+  visibleNavEntries: NavEntry[] = [];
+  visibleMobileBottomTabs: Array<{ module: string; label: string; icon: string; route: string }> = [];
+  visibleMobileMoreEntries: Array<{ module: string; label: string; icon: string; route: string }> = [];
 
   // Admin Profile Modal
   showProfileModal = false;
@@ -95,52 +105,120 @@ export class ShellComponent implements OnInit, OnDestroy {
   };
 
   readonly navEntries: NavEntry[] = [
-    { label: 'Dashboard', icon: 'pi pi-home', route: '/dashboard', subtitle: 'Overview of quoted revenue, renewals, and pending payments.' },
-    { label: 'Clients', icon: 'pi pi-users', route: '/clients', subtitle: 'Manage client records, projects, billing schedules, and payment history.' },
-    { label: 'Services', icon: 'pi pi-briefcase', route: '/services', subtitle: 'Configure service catalog categories and billing cycles.' },
-    { label: 'Projects', icon: 'pi pi-folder', route: '/projects', subtitle: 'Track client projects, assigned staff, and payment progress.' },
-    { label: 'Staff', icon: 'pi pi-id-card', route: '/staff', subtitle: 'Manage team members, roles, and project assignees.' },
-    { label: 'Billing & Renewals', icon: 'pi pi-receipt', route: '/billings', subtitle: 'Monitor client balances, invoices, and upcoming renewals.' },
-    { label: 'Notifications & Reminders', icon: 'pi pi-bell', route: '/notifications', subtitle: 'Schedule reminders, alerts, and review sent email history.' },
-    { label: 'Activity Log', icon: 'pi pi-history', route: '/activity-log', subtitle: 'Audit trail of CRM, billing, auth, and alert events.' },
+    { module: 'dashboard', label: 'Dashboard', icon: 'pi pi-home', route: '/dashboard', subtitle: 'Overview of quoted revenue, renewals, and pending payments.' },
+    { module: 'clients', label: 'Clients', icon: 'pi pi-users', route: '/clients', subtitle: 'Manage client records, projects, billing schedules, and payment history.' },
+    { module: 'services', label: 'Services', icon: 'pi pi-briefcase', route: '/services', subtitle: 'Configure service catalog categories and billing cycles.' },
+    { module: 'projects', label: 'Projects', icon: 'pi pi-folder', route: '/projects', subtitle: 'Track client projects, assigned staff, and payment progress.' },
+    { module: 'staff', label: 'Staff', icon: 'pi pi-id-card', route: '/staff', subtitle: 'Manage team members, roles, and project assignees.' },
+    { module: 'billings', label: 'Billing & Renewals', icon: 'pi pi-receipt', route: '/billings', subtitle: 'Monitor client balances, invoices, and upcoming renewals.' },
+    { module: 'notifications', label: 'Notifications & Reminders', icon: 'pi pi-bell', route: '/notifications', subtitle: 'Schedule reminders, alerts, and review sent email history.' },
+    { module: 'activity-log', label: 'Activity Log', icon: 'pi pi-history', route: '/activity-log', subtitle: 'Audit trail of CRM, billing, auth, and alert events.' },
   ];
 
   readonly mobileBottomTabs = [
-    { label: 'Dashboard', icon: 'pi pi-home', route: '/dashboard' },
-    { label: 'Clients', icon: 'pi pi-users', route: '/clients' },
-    { label: 'Billing', icon: 'pi pi-receipt', route: '/billings' },
-    { label: 'Services', icon: 'pi pi-briefcase', route: '/services' },
+    { module: 'dashboard', label: 'Dashboard', icon: 'pi pi-home', route: '/dashboard' },
+    { module: 'clients', label: 'Clients', icon: 'pi pi-users', route: '/clients' },
+    { module: 'billings', label: 'Billing', icon: 'pi pi-receipt', route: '/billings' },
+    { module: 'services', label: 'Services', icon: 'pi pi-briefcase', route: '/services' },
   ];
 
   readonly mobileMoreEntries = [
-    { label: 'Projects', icon: 'pi pi-folder', route: '/projects' },
-    { label: 'Staff', icon: 'pi pi-id-card', route: '/staff' },
-    { label: 'Notifications & Reminders', icon: 'pi pi-bell', route: '/notifications' },
-    { label: 'Activity Log', icon: 'pi pi-history', route: '/activity-log' },
+    { module: 'projects', label: 'Projects', icon: 'pi pi-folder', route: '/projects' },
+    { module: 'staff', label: 'Staff', icon: 'pi pi-id-card', route: '/staff' },
+    { module: 'notifications', label: 'Notifications & Reminders', icon: 'pi pi-bell', route: '/notifications' },
+    { module: 'activity-log', label: 'Activity Log', icon: 'pi pi-history', route: '/activity-log' },
   ];
 
   constructor() {
     this.activeEntry = this.navEntries[0];
+    this.updateVisibleMenus();
     this.updateRailTooltips();
   }
 
-  @HostListener('window:resize')
-  onWindowResize(): void {
-    const mobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-    if (mobile !== this.isMobile) {
-      this.isMobile = mobile;
-      this.updateRailTooltips();
-      this.cdr.markForCheck();
+  private updateVisibleMenus(): void {
+    this.visibleNavEntries = this.navEntries.filter((e) => this.auth.canAccess(e.module));
+    this.visibleMobileBottomTabs = this.mobileBottomTabs.filter((e) => this.auth.canAccess(e.module));
+    this.visibleMobileMoreEntries = this.mobileMoreEntries.filter((e) => this.auth.canAccess(e.module));
+    const allowed = this.auth.canAccess('notifications');
+    this.canViewNotifications = allowed;
+    if (!allowed) {
+      this.stopNotificationPolling();
+      this.unreadCount = 0;
+      this.previousUnreadCount = 0;
+      this.recentNotifications = [];
+      this.knownUnreadIds.clear();
+      this.hasLoadedNotificationsOnce = false;
+    }
+  }
+
+  private startNotificationPolling(): void {
+    if (!this.canViewNotifications || this.pollTimer) {
+      return;
+    }
+    this.loadNotifications();
+    this.pollTimer = setInterval(() => {
+      if (this.canViewNotifications) {
+        this.loadNotifications();
+      } else {
+        this.stopNotificationPolling();
+      }
+    }, 30000);
+  }
+
+  private stopNotificationPolling(): void {
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = undefined;
     }
   }
 
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
+    this.unlockAudio();
     if (!this.searchFocused) return;
     const searchBox = this.elRef.nativeElement.querySelector('.global-search-wrap');
     if (searchBox && !searchBox.contains(event.target as Node)) {
       this.searchFocused = false;
       this.cdr.markForCheck();
+    }
+  }
+
+  private unlockAudio(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      const AudioCtor = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtor) return;
+      if (!this.audioCtx) {
+        this.audioCtx = new AudioCtor();
+      }
+      if (this.audioCtx.state === 'suspended') {
+        this.audioCtx.resume().catch(() => {});
+      }
+    } catch {
+      // Ignore audio errors on restricted devices
+    }
+  }
+
+  private playNotificationChime(): void {
+    try {
+      if (!this.audioCtx || this.audioCtx.state !== 'running') {
+        return;
+      }
+      const now = this.audioCtx.currentTime;
+      const osc = this.audioCtx.createOscillator();
+      const gain = this.audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.exponentialRampToValueAtTime(1174.66, now + 0.12);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+      osc.connect(gain);
+      gain.connect(this.audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.38);
+    } catch {
+      // Gracefully ignore browser autoplay blocks
     }
   }
 
@@ -225,6 +303,10 @@ export class ShellComponent implements OnInit, OnDestroy {
       this.auth.currentUser$.subscribe((u) => {
         this.currentUser = u;
         this.updateUserInitials();
+        this.updateVisibleMenus();
+        if (this.canViewNotifications) {
+          this.startNotificationPolling();
+        }
         this.cdr.markForCheck();
       })
     );
@@ -232,41 +314,61 @@ export class ShellComponent implements OnInit, OnDestroy {
     if (!this.auth.currentUser) {
       this.auth.refreshMe().subscribe();
     }
-    this.loadNotifications();
+    if (this.canViewNotifications) {
+      this.startNotificationPolling();
+    }
     this.refreshSearchIndex(true);
-    this.subs.add(this.api.notificationsChanged$.subscribe(() => this.loadNotifications()));
+    this.subs.add(
+      this.api.notificationsChanged$.subscribe(() => {
+        if (this.canViewNotifications) {
+          this.loadNotifications();
+        }
+      })
+    );
   }
 
   ngOnDestroy(): void {
     this.subs.unsubscribe();
+    this.stopNotificationPolling();
   }
 
   refreshSearchIndex(force = false): void {
+    const canClients = this.auth.canAccess('clients');
+    const canProjects = this.auth.canAccess('projects');
+    if (!canClients && !canProjects) {
+      return;
+    }
     const now = Date.now();
     if (!force && (this.isRefreshingSearch || (this.lastSearchIndexFetch > 0 && now - this.lastSearchIndexFetch < 60000))) {
       return;
     }
     this.isRefreshingSearch = true;
     this.lastSearchIndexFetch = now;
-    this.api.getClients().subscribe({
-      next: (res) => {
-        this.allClientsCache = Array.isArray(res) ? res : [];
-        this.updateSearchMatches();
-        this.isRefreshingSearch = false;
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.isRefreshingSearch = false;
-      },
-    });
-    this.api.getProjects().subscribe({
-      next: (res: any) => {
-        this.allProjectsCache = Array.isArray(res) ? res : (res?.data || []);
-        this.updateSearchMatches();
-        this.cdr.markForCheck();
-      },
-      error: () => {},
-    });
+    if (canClients) {
+      this.api.getClients().subscribe({
+        next: (res) => {
+          this.allClientsCache = Array.isArray(res) ? res : [];
+          this.updateSearchMatches();
+          this.isRefreshingSearch = false;
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.isRefreshingSearch = false;
+        },
+      });
+    } else {
+      this.isRefreshingSearch = false;
+    }
+    if (canProjects) {
+      this.api.getProjects().subscribe({
+        next: (res: any) => {
+          this.allProjectsCache = Array.isArray(res) ? res : (res?.data || []);
+          this.updateSearchMatches();
+          this.cdr.markForCheck();
+        },
+        error: () => {},
+      });
+    }
   }
 
   toggleSidebar(): void {
@@ -283,7 +385,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   }
 
   isMoreRouteActive(): boolean {
-    return this.mobileMoreEntries.some((m) => this.activeRoute.startsWith(m.route));
+    return this.visibleMobileMoreEntries.some((m) => this.activeRoute.startsWith(m.route));
   }
 
   toggleMobileMore(): void {
@@ -357,16 +459,50 @@ export class ShellComponent implements OnInit, OnDestroy {
   }
 
   loadNotifications(): void {
+    if (!this.canViewNotifications || !this.auth.isAuthenticated) {
+      this.stopNotificationPolling();
+      this.unreadCount = 0;
+      return;
+    }
     this.api.getNotifications(10).subscribe({
       next: (res) => {
         const unread = Number(res?.unread_count || 0);
         const list = res?.notifications || [];
-        // Show unread count when available; otherwise show recent sent email count badge if unread exists
-        this.unreadCount = unread > 0 ? unread : list.filter((n: any) => !n.read_at).length;
+        const currentUnreadItems = list.filter((n: any) => !n.read_at);
+        const currentIds = new Set<number>(currentUnreadItems.map((n: any) => Number(n.id)));
+        const nextUnreadCount = unread > 0 ? unread : currentUnreadItems.length;
+
+        if (this.hasLoadedNotificationsOnce) {
+          let hasNew = nextUnreadCount > this.previousUnreadCount;
+          if (!hasNew) {
+            for (const id of currentIds) {
+              if (!this.knownUnreadIds.has(id)) {
+                hasNew = true;
+                break;
+              }
+            }
+          }
+          if (hasNew) {
+            this.playNotificationChime();
+          }
+        } else {
+          this.hasLoadedNotificationsOnce = true;
+        }
+
+        this.knownUnreadIds = currentIds;
+        this.previousUnreadCount = nextUnreadCount;
+        this.unreadCount = nextUnreadCount;
         this.recentNotifications = list;
         this.cdr.markForCheck();
       },
-      error: () => {},
+      error: (err) => {
+        if (err?.status === 403 || err?.status === 401) {
+          this.stopNotificationPolling();
+          this.unreadCount = 0;
+          this.recentNotifications = [];
+          this.cdr.markForCheck();
+        }
+      },
     });
   }
 
@@ -489,7 +625,7 @@ export class ShellComponent implements OnInit, OnDestroy {
       rejectLabel: 'Cancel',
       acceptButtonStyleClass: 'p-button-danger',
       rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
-      defaultFocus: 'reject',
+      defaultFocus: 'none',
       accept: () => {
         this.auth.logout();
       },

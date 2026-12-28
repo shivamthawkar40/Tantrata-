@@ -9,9 +9,21 @@ export interface AuthUser {
   email: string;
   phone: string | null;
   role: string;
+  permissions?: string[];
   is_active: boolean;
   email_notifications_enabled: boolean;
 }
+
+export const ALL_MODULES: Array<{ key: string; label: string; route: string }> = [
+  { key: 'dashboard', label: 'Dashboard', route: '/dashboard' },
+  { key: 'clients', label: 'Clients', route: '/clients' },
+  { key: 'services', label: 'Services', route: '/services' },
+  { key: 'projects', label: 'Projects', route: '/projects' },
+  { key: 'staff', label: 'Staff', route: '/staff' },
+  { key: 'billings', label: 'Billing & Renewals', route: '/billings' },
+  { key: 'notifications', label: 'Notifications & Reminders', route: '/notifications' },
+  { key: 'activity-log', label: 'Activity Log', route: '/activity-log' },
+];
 
 const TOKEN_KEY = 'tantrata_auth_token';
 const USER_KEY = 'tantrata_auth_user';
@@ -39,6 +51,65 @@ export class AuthService {
 
   get isAuthenticated(): boolean {
     return !!this.token;
+  }
+
+  get isAdmin(): boolean {
+    const role = (this.currentUser?.role || '').toLowerCase().trim();
+    return role === 'admin' || role === 'super_admin';
+  }
+
+  private normalizeModuleKey(val: string): string {
+    const v = (val || '').toLowerCase().trim();
+    switch (v) {
+      case 'dashboard':
+        return 'dashboard';
+      case 'client':
+      case 'clients':
+        return 'clients';
+      case 'service':
+      case 'services':
+        return 'services';
+      case 'project':
+      case 'projects':
+        return 'projects';
+      case 'staff':
+        return 'staff';
+      case 'billing':
+      case 'billings':
+      case 'billing & renewals':
+      case 'billing and renewals':
+        return 'billings';
+      case 'notification':
+      case 'notifications':
+      case 'reminders':
+      case 'notifications & reminders':
+      case 'notifications and reminders':
+        return 'notifications';
+      case 'activity-log':
+      case 'activity_log':
+      case 'activity log':
+      case 'activity logs':
+        return 'activity-log';
+      default:
+        return v;
+    }
+  }
+
+  canAccess(moduleKey: string): boolean {
+    if (!this.currentUser) return false;
+    if (this.isAdmin) return true;
+    const perms = Array.isArray(this.currentUser.permissions) ? this.currentUser.permissions : [];
+    const target = this.normalizeModuleKey(moduleKey);
+    return perms.some((p) => typeof p === 'string' && this.normalizeModuleKey(p) === target);
+  }
+
+  getDefaultRoute(): string {
+    for (const m of ALL_MODULES) {
+      if (this.canAccess(m.key)) {
+        return m.route;
+      }
+    }
+    return '/login';
   }
 
   /**

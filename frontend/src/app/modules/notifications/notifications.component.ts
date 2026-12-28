@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
@@ -10,6 +11,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
+import { AuthService } from '../../services/auth.service';
 import { DdmmyyyyPipe, DdmmyyyyTimePipe, parseDDMMYYYYToISO } from '../../shared/date-format';
 import { formatINR } from '../../shared/currency-format';
 import { getCapitalizationError } from '../../shared/validation';
@@ -37,6 +39,8 @@ import { DateInputComponent } from '../../shared/date-input.component';
 })
 export class NotificationsComponent implements OnInit {
   private api = inject(ApiService);
+  private auth = inject(AuthService);
+  private router = inject(Router);
   private messageService = inject(MessageService);
   private confirmationService = inject(ConfirmationService);
   private cdr = inject(ChangeDetectorRef);
@@ -114,6 +118,10 @@ export class NotificationsComponent implements OnInit {
   ];
 
   ngOnInit(): void {
+    if (!this.auth.canAccess('notifications')) {
+      this.router.navigate([this.auth.getDefaultRoute()], { replaceUrl: true });
+      return;
+    }
     this.loadAll();
   }
 
@@ -138,11 +146,15 @@ export class NotificationsComponent implements OnInit {
   }
 
   loadAll(): void {
+    if (!this.auth.canAccess('notifications')) {
+      return;
+    }
     this.api.getReminderDashboard().subscribe({
       next: (res) => {
         this.dashboardData = res;
         this.cdr.markForCheck();
       },
+      error: () => {},
     });
     this.loadReminders();
     this.api.getNotifications().subscribe({
@@ -150,6 +162,7 @@ export class NotificationsComponent implements OnInit {
         this.notificationLogs = res?.notifications || [];
         this.cdr.markForCheck();
       },
+      error: () => {},
     });
     this.api.getReminderSettings().subscribe({
       next: (res) => {
@@ -162,14 +175,20 @@ export class NotificationsComponent implements OnInit {
           }));
         this.cdr.markForCheck();
       },
+      error: () => {},
     });
-    this.api.getClients().subscribe({ next: (res: any) => { this.clients = Array.isArray(res) ? res : (res?.data ?? []); this.cdr.markForCheck(); } });
-    this.api.getServices().subscribe({ next: (res: any) => { this.services = Array.isArray(res) ? res : (res?.data ?? []); this.rebuildRelatedRecordOptions(); this.cdr.markForCheck(); } });
-    this.api.getProjects().subscribe({ next: (res: any) => { this.projects = Array.isArray(res) ? res : (res?.data ?? []); this.rebuildRelatedRecordOptions(); this.cdr.markForCheck(); } });
-    this.api.getBillings().subscribe({ next: (res: any) => { this.billings = Array.isArray(res) ? res : (res?.data ?? []); this.rebuildRelatedRecordOptions(); this.cdr.markForCheck(); } });
+    if (this.auth.canAccess('clients') || this.auth.canAccess('notifications')) {
+      this.api.getClients().subscribe({ next: (res: any) => { this.clients = Array.isArray(res) ? res : (res?.data ?? []); this.cdr.markForCheck(); }, error: () => {} });
+    }
+    this.api.getServices().subscribe({ next: (res: any) => { this.services = Array.isArray(res) ? res : (res?.data ?? []); this.rebuildRelatedRecordOptions(); this.cdr.markForCheck(); }, error: () => {} });
+    this.api.getProjects().subscribe({ next: (res: any) => { this.projects = Array.isArray(res) ? res : (res?.data ?? []); this.rebuildRelatedRecordOptions(); this.cdr.markForCheck(); }, error: () => {} });
+    this.api.getBillings().subscribe({ next: (res: any) => { this.billings = Array.isArray(res) ? res : (res?.data ?? []); this.rebuildRelatedRecordOptions(); this.cdr.markForCheck(); }, error: () => {} });
   }
 
   loadReminders(): void {
+    if (!this.auth.canAccess('notifications')) {
+      return;
+    }
     const params: Record<string, string> = {};
     if (this.subTab === 'upcoming') params['scope'] = 'upcoming';
     if (this.subTab === 'overdue') params['scope'] = 'overdue';
@@ -182,6 +201,7 @@ export class NotificationsComponent implements OnInit {
         this.reminders = res;
         this.cdr.markForCheck();
       },
+      error: () => {},
     });
   }
 

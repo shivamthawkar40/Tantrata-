@@ -561,6 +561,35 @@
   pointer-events: none;
 }
 
+.icon-utility-btn.bell-alert {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+  color: var(--teal-deep);
+}
+
+.bell-ring {
+  transform-origin: 50% 10%;
+  animation: tantrataBellBlink 2.2s ease-in-out infinite;
+}
+
+.notif-badge-red.badge-pulse {
+  animation: tantrataBadgePulse 1.6s ease-in-out infinite;
+}
+
+@keyframes tantrataBellBlink {
+  0%, 55%, 100% { transform: rotate(0deg) scale(1); }
+  8% { transform: rotate(14deg) scale(1.08); }
+  16% { transform: rotate(-12deg) scale(1.08); }
+  24% { transform: rotate(9deg) scale(1.04); }
+  32% { transform: rotate(-6deg) scale(1.02); }
+  40% { transform: rotate(0deg) scale(1); }
+}
+
+@keyframes tantrataBadgePulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.16); opacity: 0.85; }
+}
+
 /* Single Top-Right Logout Button */
 .logout-btn {
   display: inline-flex;

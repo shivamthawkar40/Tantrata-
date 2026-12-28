@@ -214,6 +214,21 @@
               </div>
 
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+                <label for="projFrequency" class="proj-field-label">Frequency</label>
+                <p-select
+                  inputId="projFrequency"
+                  [options]="projectFrequencyOptions"
+                  [(ngModel)]="newProject.payment_plan"
+                  name="projFrequency"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select Frequency"
+                  appendTo="body"
+                  [style]="{ width: '100%' }"
+                ></p-select>
+              </div>
+
+              <div style="display: flex; flex-direction: column; gap: 0.25rem;">
                 <label for="projTotalQuoted" class="proj-field-label">Total Quoted (₹)</label>
                 <p-inputnumber
                   inputId="projTotalQuoted"

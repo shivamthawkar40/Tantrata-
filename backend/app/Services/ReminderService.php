@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Mail\ClientReminderNotificationMail;
 use App\Mail\ReminderNotificationMail;
 use App\Models\ActivityLog;
 use App\Models\Billing;
@@ -545,6 +546,14 @@ class ReminderService
                         $emailLog->update(['delivery_status' => 'failed', 'error_message' => $friendlyErr]);
                     }
                 }
+            }
+        }
+
+        if ($sendEmail && $reminder->client?->email) {
+            try {
+                Mail::to($reminder->client->email)->send(new ClientReminderNotificationMail($reminder));
+            } catch (\Throwable) {
+                // Keep admin dispatch unaffected if client mailbox rejects
             }
         }
 

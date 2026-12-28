@@ -261,12 +261,18 @@ class AuthController extends Controller
 
     private function formatUser(User $user): array
     {
+        $allModules = StaffController::ALL_MODULES;
+        $permissions = $user->isAdmin()
+            ? $allModules
+            : array_values(array_unique(is_array($user->permissions) ? $user->permissions : []));
+
         return [
             'id' => $user->id,
             'name' => $user->name,
             'email' => $user->email,
             'phone' => $user->phone,
             'role' => $user->role,
+            'permissions' => $permissions,
             'is_active' => (bool) ($user->is_active ?? true),
             'email_notifications_enabled' => (bool) ($user->email_notifications_enabled ?? true),
         ];

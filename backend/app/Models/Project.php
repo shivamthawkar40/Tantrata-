@@ -24,6 +24,7 @@ class Project extends Model
         'hosting_expiry',
         'project_notes',
         'payment_plan',
+        'frequency',
         'price',
         'total_price_quoted',
         'payment_type',
@@ -54,6 +55,11 @@ class Project extends Model
     public function projectServices(): HasMany
     {
         return $this->hasMany(ProjectServiceItem::class, 'project_id');
+    }
+
+    public function billings(): HasMany
+    {
+        return $this->hasMany(Billing::class, 'project_id');
     }
 }
 
