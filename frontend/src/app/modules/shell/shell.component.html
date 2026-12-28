@@ -1,43 +1,83 @@
 <div class="app-shell">
-  <!-- Mobile Drawer Backdrop -->
-  <div class="drawer-backdrop" *ngIf="mobileDrawerOpen" (click)="mobileDrawerOpen = false"></div>
+  <!-- Mobile Expanded Overlay Backdrop -->
+  <div class="drawer-backdrop" *ngIf="mobileExpanded" (click)="mobileExpanded = false"></div>
 
-  <!-- Collapsible Obsidian Charcoal Sidebar (#1A1A1D) -->
-  <aside class="sidebar" [class.collapsed]="sidebarCollapsed" [class.mobile-open]="mobileDrawerOpen">
+  <!-- Collapsible Clean White Sidebar (Slim Icon Rail when Collapsed) -->
+  <aside
+    class="sidebar"
+    [class.collapsed]="sidebarCollapsed"
+    [class.mobile-expanded]="mobileExpanded"
+  >
     <div class="sidebar-brand">
-      <div class="brand-logo-box" *ngIf="!sidebarCollapsed" title="Tantrata Solution Pvt. Ltd.">
-        <img src="/logo.png" alt="Tantrata Solution Pvt. Ltd." class="brand-logo" />
-      </div>
-      <div class="brand-monogram" *ngIf="sidebarCollapsed" title="Tantrata Solution Pvt. Ltd.">T</div>
+      <a
+        routerLink="/dashboard"
+        class="brand-logo-link"
+        title="Go to Dashboard"
+        (click)="mobileExpanded = false"
+      >
+        <div class="brand-logo-box" *ngIf="!sidebarCollapsed || mobileExpanded">
+          <img src="/logo.png" alt="Tantrata Solution Pvt. Ltd." class="brand-logo" />
+        </div>
+        <div class="brand-monogram" *ngIf="sidebarCollapsed && !mobileExpanded">T</div>
+      </a>
 
-      <button type="button" class="mobile-close-btn" (click)="mobileDrawerOpen = false" aria-label="Close navigation">
+      <button
+        type="button"
+        class="sidebar-toggle-btn mobile-close-inline"
+        *ngIf="mobileExpanded"
+        (click)="mobileExpanded = false"
+        aria-label="Collapse sidebar"
+      >
         <i class="pi pi-times"></i>
       </button>
     </div>
 
-    <div class="sidebar-workspace-row" [class.collapsed]="sidebarCollapsed">
-      <span class="sidebar-section-label" *ngIf="!sidebarCollapsed">WORKSPACE</span>
+    <div class="sidebar-workspace-row" [class.collapsed]="sidebarCollapsed && !mobileExpanded">
+      <span class="sidebar-section-label" *ngIf="!sidebarCollapsed || mobileExpanded">WORKSPACE</span>
       <button
         type="button"
         class="sidebar-toggle-btn"
         (click)="toggleSidebar()"
-        [title]="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+        [pTooltip]="sidebarCollapsed ? 'Expand menu' : 'Collapse menu'"
+        tooltipPosition="right"
         [attr.aria-label]="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
       >
-        <i class="pi" [ngClass]="sidebarCollapsed ? 'pi-angle-right' : 'pi-bars'"></i>
+        <i class="pi pi-bars"></i>
       </button>
     </div>
-    <div class="sidebar-nav-wrap">
-      <p-menu [model]="sidebarItems" [style]="{ width: '100%', border: 'none', background: 'transparent' }"></p-menu>
-    </div>
 
-    <div class="sidebar-admin-card" (click)="openProfileModal()" [title]="sidebarCollapsed ? (currentUser?.name || 'Admin') + ' — Profile & Alerts' : 'Manage Admin Profile & Notifications'">
+    <nav class="sidebar-nav-wrap" aria-label="Main navigation">
+      <button
+        *ngFor="let entry of navEntries; trackBy: trackByRoute"
+        type="button"
+        class="nav-item-btn"
+        [class.active]="isRouteActive(entry.route)"
+        [class.icon-only]="sidebarCollapsed && !mobileExpanded"
+        [pTooltip]="showRailTooltips ? entry.label : undefined"
+        tooltipPosition="right"
+        (click)="navigate(entry.route)"
+        [attr.aria-label]="entry.label"
+        [attr.aria-current]="isRouteActive(entry.route) ? 'page' : null"
+      >
+        <i [class]="entry.icon + ' nav-item-icon'"></i>
+        <span class="nav-item-label">{{ entry.label }}</span>
+      </button>
+    </nav>
+
+    <!-- Bottom-left Admin Profile Card (ONLY profile card in app) -->
+    <div
+      class="sidebar-admin-card"
+      [class.compact]="sidebarCollapsed && !mobileExpanded"
+      (click)="openProfileModal()"
+      [pTooltip]="(sidebarCollapsed && !mobileExpanded) ? ((currentUser?.name || 'Admin') + ' — Profile & Alerts') : undefined"
+      tooltipPosition="right"
+    >
       <span class="sidebar-admin-avatar">{{ userInitials }}</span>
-      <div class="sidebar-admin-meta" *ngIf="!sidebarCollapsed">
+      <div class="sidebar-admin-meta" *ngIf="!sidebarCollapsed || mobileExpanded">
         <div class="sidebar-admin-name">{{ currentUser?.name || 'Admin' }}</div>
         <div class="sidebar-admin-email">{{ currentUser?.email || 'admin@tantrata.com' }}</div>
       </div>
-      <i class="pi pi-cog sidebar-admin-gear" *ngIf="!sidebarCollapsed"></i>
+      <i class="pi pi-cog sidebar-admin-gear" *ngIf="!sidebarCollapsed || mobileExpanded"></i>
     </div>
   </aside>
 
@@ -45,11 +85,22 @@
   <div class="main-area">
     <header class="top-header">
       <div class="top-bar-row">
-        <div class="top-left">
-          <button type="button" class="hamburger-btn" (click)="mobileDrawerOpen = true" aria-label="Open navigation">
+        <!-- Mobile Brand Left (Hamburger + Tantrata Logo) -->
+        <div class="mobile-brand-left">
+          <button
+            type="button"
+            class="mobile-menu-btn"
+            (click)="mobileExpanded = true; mobileMoreOpen = false"
+            aria-label="Open menu"
+          >
             <i class="pi pi-bars"></i>
           </button>
+          <a routerLink="/dashboard" class="mobile-logo-link" (click)="mobileExpanded = false; mobileMoreOpen = false">
+            <img src="/logo.png" alt="Tantrata" class="mobile-header-logo" />
+          </a>
+        </div>
 
+        <div class="top-left">
           <div class="global-search-wrap">
             <div class="global-search-box">
               <i class="pi pi-search search-icon"></i>
@@ -69,7 +120,7 @@
               </button>
             </div>
 
-            <!-- Live Global Search Dropdown -->
+            <!-- Live Global Search Dropdown (matches only) -->
             <div *ngIf="showSearchDropdown" class="search-dropdown">
               <div *ngIf="!matchingClients.length && !matchingProjects.length" class="search-empty">
                 No matches found for "<strong>{{ searchQuery }}</strong>".
@@ -77,7 +128,7 @@
 
               <div *ngIf="matchingClients.length" class="search-group">
                 <div class="search-group-title">Clients</div>
-                <button type="button" *ngFor="let c of matchingClients" class="search-result-row" (click)="selectSearchClient(c)">
+                <button type="button" *ngFor="let c of matchingClients; trackBy: trackById" class="search-result-row" (click)="selectSearchClient(c)">
                   <span class="sr-avatar">{{ (c.name || 'C').slice(0, 2).toUpperCase() }}</span>
                   <div class="sr-meta">
                     <div class="sr-name">{{ c.name }}</div>
@@ -94,7 +145,7 @@
 
               <div *ngIf="matchingProjects.length" class="search-group">
                 <div class="search-group-title">Projects</div>
-                <button type="button" *ngFor="let p of matchingProjects" class="search-result-row" (click)="selectSearchProject(p)">
+                <button type="button" *ngFor="let p of matchingProjects; trackBy: trackById" class="search-result-row" (click)="selectSearchProject(p)">
                   <span class="sr-icon"><i class="pi pi-folder"></i></span>
                   <div class="sr-meta">
                     <div class="sr-name">{{ p.project_name || 'Untitled Project' }}</div>
@@ -108,22 +159,43 @@
               </div>
             </div>
           </div>
+          <button
+            type="button"
+            class="mobile-filter-btn"
+            (click)="onMobileFilterClick()"
+            aria-label="Filter clients and projects"
+          >
+            <i class="pi pi-sliders-h"></i>
+          </button>
         </div>
 
         <div class="top-actions">
-          <button type="button" class="icon-utility-btn" (click)="loadNotifications(); notifPopover.toggle($event)" aria-label="Notifications">
+          <!-- Notification Bell with Red Circular Count Badge -->
+          <button
+            type="button"
+            class="icon-utility-btn"
+            (click)="loadNotifications(); notifPopover.toggle($event)"
+            aria-label="Notifications"
+            pTooltip="Notifications & Reminders"
+            tooltipPosition="bottom"
+          >
             <i class="pi pi-bell"></i>
-            <span *ngIf="unreadCount > 0" class="notif-dot">{{ unreadCount > 9 ? '9+' : unreadCount }}</span>
+            <span *ngIf="badgeCount > 0" class="notif-badge-red">{{ badgeCount > 99 ? '99+' : badgeCount }}</span>
           </button>
 
-          <p-popover #notifPopover styleClass="mobile-fixed-popover" [style]="{ width: '360px', maxWidth: 'calc(100vw - 24px)' }">
+          <p-popover #notifPopover styleClass="mobile-fixed-popover" [style]="{ width: '350px', maxWidth: 'calc(100vw - 24px)' }">
             <div class="notif-pop">
               <div class="notif-pop-head">
-                <span>Notifications</span>
+                <span>Notifications &amp; Sent Alerts</span>
                 <button type="button" class="notif-view-all" (click)="notifPopover.hide(); navigate('/notifications')">View all</button>
               </div>
               <div *ngIf="!recentNotifications.length" class="notif-pop-empty">No recent notifications.</div>
-              <div *ngFor="let n of recentNotifications" class="notif-pop-item" [class.unread]="!n.read_at" (click)="markNotifRead(n.id)">
+              <div
+                *ngFor="let n of recentNotifications; trackBy: trackById"
+                class="notif-pop-item"
+                [class.unread]="!n.read_at"
+                (click)="openNotificationTarget(n, notifPopover)"
+              >
                 <div class="notif-pop-top">
                   <span class="notif-pop-title">{{ n.reminder?.title || (n.notification_stage === 'test_alert' ? 'Notification Test Alert' : 'System Reminder') }}</span>
                   <span class="notif-channel-pill" [ngClass]="'ch-' + (n.notification_type || 'in_app')">
@@ -138,46 +210,16 @@
             </div>
           </p-popover>
 
-          <!-- Top-Right Admin Profile Menu -->
-          <button type="button" class="profile-chip" (click)="profilePopover.toggle($event)" aria-label="Admin profile menu">
-            <span class="profile-avatar">{{ userInitials }}</span>
-            <span class="profile-label">{{ currentUser?.name || 'Admin' }}</span>
-            <i class="pi pi-angle-down profile-caret"></i>
+          <!-- Single Top-Right Logout Button -->
+          <button
+            type="button"
+            class="logout-btn"
+            (click)="logout()"
+            aria-label="Logout"
+          >
+            <i class="pi pi-sign-out"></i>
+            <span class="logout-label">Logout</span>
           </button>
-
-          <p-popover #profilePopover styleClass="mobile-fixed-popover" [style]="{ width: '280px', maxWidth: 'calc(100vw - 24px)' }">
-            <div class="admin-pop">
-              <div class="admin-pop-head">
-                <span class="admin-pop-avatar">{{ userInitials }}</span>
-                <div class="admin-pop-info">
-                  <div class="admin-pop-name">{{ currentUser?.name || 'Admin' }}</div>
-                  <div class="admin-pop-role">{{ (currentUser?.role || 'admin') | titlecase }}</div>
-                </div>
-              </div>
-
-              <div class="admin-pop-details">
-                <div class="detail-row">
-                  <i class="pi pi-envelope"></i>
-                  <span>{{ currentUser?.email || '-' }}</span>
-                </div>
-                <div class="detail-row">
-                  <i class="pi pi-phone"></i>
-                  <span>{{ currentUser?.phone || 'No phone set' }}</span>
-                </div>
-              </div>
-
-              <div class="admin-pop-actions">
-                <button type="button" class="pop-action-btn" (click)="profilePopover.hide(); openProfileModal()">
-                  <i class="pi pi-user-edit"></i>
-                  <span>Profile</span>
-                </button>
-                <button type="button" class="pop-action-btn danger" (click)="profilePopover.hide(); logout()">
-                  <i class="pi pi-sign-out"></i>
-                  <span>Logout</span>
-                </button>
-              </div>
-            </div>
-          </p-popover>
         </div>
       </div>
 
@@ -193,6 +235,57 @@
       <router-outlet></router-outlet>
     </main>
   </div>
+
+  <!-- Mobile Bottom Sheet Backdrop & More Menu -->
+  <div class="mobile-sheet-backdrop" *ngIf="mobileMoreOpen" (click)="closeMobileMore()"></div>
+  <div class="mobile-more-sheet" *ngIf="mobileMoreOpen" role="menu" aria-label="More navigation">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <span>More Workspace Tools</span>
+      <button type="button" class="sheet-close-btn" (click)="closeMobileMore()" aria-label="Close menu">
+        <i class="pi pi-times"></i>
+      </button>
+    </div>
+    <div class="sheet-grid">
+      <button
+        *ngFor="let item of mobileMoreEntries; trackBy: trackByRoute"
+        type="button"
+        class="sheet-nav-item"
+        [class.active]="isRouteActive(item.route)"
+        (click)="navigate(item.route)"
+      >
+        <i [class]="item.icon"></i>
+        <span>{{ item.label }}</span>
+      </button>
+      <button type="button" class="sheet-nav-item" (click)="closeMobileMore(); openProfileModal()">
+        <i class="pi pi-cog"></i>
+        <span>Admin Profile</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile Fixed Bottom Navigation Bar -->
+  <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
+    <button
+      *ngFor="let tab of mobileBottomTabs; trackBy: trackByRoute"
+      type="button"
+      class="bottom-nav-btn"
+      [class.active]="isRouteActive(tab.route)"
+      (click)="navigate(tab.route)"
+    >
+      <i [class]="tab.icon"></i>
+      <span>{{ tab.label }}</span>
+    </button>
+    <button
+      type="button"
+      class="bottom-nav-btn"
+      [class.active]="mobileMoreOpen || isMoreRouteActive()"
+      (click)="toggleMobileMore()"
+    >
+      <i class="pi pi-th-large"></i>
+      <span>More</span>
+    </button>
+  </nav>
 </div>
 
 <!-- ADMIN PROFILE MODAL -->
@@ -201,37 +294,47 @@
   [(visible)]="showProfileModal"
   [modal]="true"
   [appendTo]="'body'"
-  [style]="{ width: '38rem', maxWidth: '95vw' }"
+  [style]="{ width: '34rem', maxWidth: '95vw' }"
   [draggable]="false"
   [resizable]="false"
 >
-  <form (ngSubmit)="saveProfile()" class="profile-modal-form">
+  <form (ngSubmit)="saveProfile()" class="profile-modal-form" novalidate>
     <div *ngIf="profileError" class="form-error-banner">{{ profileError }}</div>
     <div *ngIf="profileSuccess" class="form-success-banner">{{ profileSuccess }}</div>
     <div *ngIf="profileWarning" class="form-warning-banner">{{ profileWarning }}</div>
 
     <div class="profile-grid">
       <div class="pf-field pf-full">
-        <label for="admName">Admin Name *</label>
-        <input pInputText id="admName" [(ngModel)]="profileForm.name" name="admName" placeholder="Tantrata Admin" required />
+        <label for="admName">Admin Name <span class="req-star">*</span></label>
+        <input
+          pInputText
+          id="admName"
+          [(ngModel)]="profileForm.name"
+          (ngModelChange)="profileNameError = ''"
+          name="admName"
+          placeholder="e.g. Tantrata Admin"
+          [class.input-invalid]="!!profileNameError"
+          required
+        />
+        <span *ngIf="profileNameError" class="field-error-msg">{{ profileNameError }}</span>
       </div>
       <div class="pf-field pf-full">
-        <label for="admEmail">Email Address *</label>
+        <label for="admEmail">Email Address <span class="req-star">*</span></label>
         <input pInputText id="admEmail" type="email" [(ngModel)]="profileForm.email" name="admEmail" placeholder="admin@tantrata.com" required />
       </div>
       <div class="pf-field pf-full">
         <label for="admPhone">Phone Number (+91)</label>
         <div class="phone-group">
           <span class="phone-prefix">+91</span>
-          <input
-            pInputText
-            id="admPhone"
+          <p-inputmask
+            inputId="admPhone"
             [(ngModel)]="profileForm.phone"
-            (input)="profileForm.phone = profileForm.phone.replace(/[^0-9]/g, '').slice(0, 10)"
             name="admPhone"
-            maxlength="10"
-            placeholder="9876543210"
-          />
+            mask="99999 99999"
+            placeholder="98765 43210"
+            [autoClear]="false"
+            [style]="{ width: '100%' }"
+          ></p-inputmask>
         </div>
       </div>
     </div>

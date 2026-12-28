@@ -1,7 +1,16 @@
-.module-toolbar {
+.module-toolbar-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.module-toolbar-left {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.55rem;
   flex-wrap: wrap;
 }
 
@@ -13,32 +22,32 @@
 
 .module-search-wrap i {
   position: absolute;
-  left: 0.75rem;
-  font-size: 0.82rem;
+  left: 0.68rem;
+  font-size: 0.78rem;
   color: var(--text-muted);
   pointer-events: none;
 }
 
 .module-search-input {
-  padding-left: 2.1rem !important;
-  width: 230px;
-  border-radius: 10px !important;
+  padding-left: 1.95rem !important;
+  width: 215px;
+  border-radius: 8px !important;
 }
 
 .modal-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
+  gap: 0.45rem;
+  margin-top: 0.3rem;
   flex-wrap: wrap;
 }
 
 @media (max-width: 640px) {
-  .module-toolbar {
+  .module-toolbar-row,
+  .module-toolbar-left {
     width: 100%;
     flex-direction: column;
     align-items: stretch;
-    gap: 0.6rem;
   }
 
   .module-search-wrap,
@@ -46,9 +55,8 @@
     width: 100%;
   }
 
-  .module-toolbar ::ng-deep .p-button {
+  .module-toolbar-row ::ng-deep .p-button,
+  .module-toolbar-left ::ng-deep .p-select {
     width: 100%;
-    justify-content: center;
-    min-height: 40px;
   }
 }

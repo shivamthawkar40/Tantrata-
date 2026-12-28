@@ -4,41 +4,41 @@
   </div>
 
   <ng-container *ngIf="dashboard">
-    <!-- PRIMARY KPI ROW (Deep Charcoal #232321 Hero Cards + Soft Alabaster #F5F1EC Cards) -->
+    <!-- PRIMARY KPI ROW (Soft Peach, Soft Mint, Clean White Cards) -->
     <div class="stats-grid">
-      <div class="stat-card hero">
+      <div class="stat-card card-payable">
         <div class="stat-top">
           <span class="stat-label">Total Payable Balance</span>
-          <span class="stat-icon amber"><i class="pi pi-indian-rupee"></i></span>
+          <span class="stat-icon peach"><i class="pi pi-indian-rupee"></i></span>
         </div>
-        <div class="stat-value tabular-nums">&#8377;{{ (dashboard.total_payable ?? dashboard.pending_amount ?? 0) | number:'1.2-2' }}</div>
+        <div class="stat-value tabular-nums">{{ (dashboard.total_payable ?? dashboard.pending_amount ?? 0) | inr }}</div>
         <div class="stat-badge-row">
-          <span class="hero-amber-badge">{{ dashboard.pending_bills_count ?? 0 }} Pending Bills</span>
+          <span class="peach-pill-badge">{{ dashboard.pending_bills_count ?? 0 }} Pending Bills</span>
         </div>
       </div>
 
-      <div class="stat-card hero-alt">
+      <div class="stat-card card-quoted">
         <div class="stat-top">
           <span class="stat-label">Total Quoted</span>
-          <span class="stat-icon dark"><i class="pi pi-wallet"></i></span>
+          <span class="stat-icon mint"><i class="pi pi-wallet"></i></span>
         </div>
-        <div class="stat-value tabular-nums">&#8377;{{ (dashboard.total_quoted ?? 0) | number:'1.2-2' }}</div>
+        <div class="stat-value tabular-nums">{{ (dashboard.total_quoted ?? 0) | inr }}</div>
         <div class="stat-progress-track">
           <div class="stat-progress-fill" [style.width.%]="collectionPercent"></div>
         </div>
-        <div class="stat-meta">{{ collectionPercent }}% collected (&#8377;{{ (dashboard.total_collected ?? 0) | number:'1.0-0' }})</div>
+        <div class="stat-meta">{{ collectionPercent }}% collected ({{ (dashboard.total_collected ?? 0) | inr:0 }})</div>
       </div>
 
-      <div class="stat-card">
+      <div class="stat-card card-clean">
         <div class="stat-top">
           <span class="stat-label">Renewals Next 30 Days</span>
-          <span class="stat-icon soft"><i class="pi pi-calendar"></i></span>
+          <span class="stat-icon teal"><i class="pi pi-calendar"></i></span>
         </div>
         <div class="stat-value tabular-nums">{{ dashboard.renewals_count ?? (dashboard.upcoming_renewals?.length || 0) }}</div>
         <div class="stat-meta">Domain, hosting &amp; service renewals</div>
       </div>
 
-      <div class="stat-card">
+      <div class="stat-card card-clean">
         <div class="stat-top">
           <span class="stat-label">Clients &amp; Due</span>
           <span class="stat-icon soft"><i class="pi pi-users"></i></span>
@@ -56,26 +56,28 @@
       </div>
     </div>
 
-    <!-- REVENUE OVERVIEW BAR CHART (Alternating #232321 & #C8A97E Rounded Bars) -->
+    <!-- BILLING OVERVIEW GRADIENT BAR CHART -->
     <div class="dash-card">
       <div class="dash-card-header">
         <div>
           <h3>Billing Overview</h3>
-          <p class="card-sub">Alternating charcoal &amp; amber summary of quoted, collected, and pending billing</p>
+          <p class="card-sub">Snapshot of quoted, paid, pending balances, and open bills</p>
         </div>
         <div class="chart-legend">
-          <span class="legend-item"><span class="legend-dot dark"></span>Quoted / Primary</span>
-          <span class="legend-item"><span class="legend-dot amber"></span>Paid / Highlight</span>
+          <span class="legend-item"><span class="legend-dot quoted"></span>Quoted</span>
+          <span class="legend-item"><span class="legend-dot paid"></span>Paid</span>
+          <span class="legend-item"><span class="legend-dot pending"></span>Pending</span>
+          <span class="legend-item"><span class="legend-dot bills"></span>Bills</span>
         </div>
       </div>
 
-      <div class="editorial-bar-chart">
-        <div *ngFor="let bar of revenueChartBars" class="bar-col">
-          <div class="bar-val tabular-nums">&#8377;{{ bar.value | number:'1.0-0' }}</div>
+      <div class="gradient-bar-chart">
+        <div *ngFor="let bar of revenueChartBars; trackBy: trackByBarKey" class="bar-col">
+          <div class="bar-val tabular-nums">{{ bar.displayValue }}</div>
           <div class="bar-track">
             <div
               class="bar-fill"
-              [class.amber]="bar.accent"
+              [ngClass]="'bar-' + bar.key"
               [style.height.%]="bar.heightPct"
             ></div>
           </div>
@@ -92,7 +94,7 @@
             <h3>Upcoming Renewals</h3>
             <p class="card-sub">Next 30 days schedule (DD/MM/YYYY)</p>
           </div>
-          <span class="count-pill amber">{{ dashboard.upcoming_renewals?.length || 0 }} Upcoming</span>
+          <span class="count-pill teal">{{ dashboard.upcoming_renewals?.length || 0 }} Upcoming</span>
         </div>
 
         <div *ngIf="!dashboard.upcoming_renewals?.length" class="empty-state">
@@ -100,12 +102,18 @@
         </div>
 
         <div *ngIf="dashboard.upcoming_renewals?.length" class="table-scroll">
-          <p-table [value]="dashboard.upcoming_renewals" styleClass="p-datatable-sm p-datatable-striped">
+          <p-table
+            [value]="dashboard.upcoming_renewals"
+            dataKey="id"
+            sortField="renewal_date"
+            [sortOrder]="1"
+            styleClass="p-datatable-sm p-datatable-striped"
+          >
             <ng-template #header>
               <tr>
-                <th>Service / Project</th>
-                <th class="whitespace-nowrap">Renewal Date</th>
-                <th class="text-right whitespace-nowrap">Amount</th>
+                <th pSortableColumn="service_name">Service / Project <p-sortIcon field="service_name"></p-sortIcon></th>
+                <th pSortableColumn="renewal_date" class="whitespace-nowrap">Renewal Date <p-sortIcon field="renewal_date"></p-sortIcon></th>
+                <th pSortableColumn="total_cost" class="text-right whitespace-nowrap">Amount <p-sortIcon field="total_cost"></p-sortIcon></th>
               </tr>
             </ng-template>
             <ng-template #body let-item>
@@ -115,10 +123,10 @@
                   <div *ngIf="item.client?.name" class="cell-sub">{{ item.client.name }}</div>
                 </td>
                 <td class="whitespace-nowrap">
-                  <span class="status-pill amber tabular-nums">{{ item.renewal_date | ddmmyyyy }}</span>
+                  <span class="status-pill teal tabular-nums">{{ item.renewal_date | ddmmyyyy }}</span>
                 </td>
                 <td class="text-right whitespace-nowrap cell-amount tabular-nums">
-                  &#8377;{{ (item.total_cost ?? item.amount ?? 0) | number:'1.2-2' }}
+                  {{ (item.total_cost ?? item.amount ?? 0) | inr }}
                 </td>
               </tr>
             </ng-template>
@@ -140,14 +148,20 @@
         </div>
 
         <div *ngIf="pendingPayments.length" class="table-scroll">
-          <p-table [value]="pendingPayments" styleClass="p-datatable-sm p-datatable-striped">
+          <p-table
+            [value]="pendingPayments"
+            dataKey="id"
+            sortField="amount"
+            [sortOrder]="-1"
+            styleClass="p-datatable-sm p-datatable-striped"
+          >
             <ng-template #header>
               <tr>
-                <th>Client</th>
+                <th pSortableColumn="client.name">Client <p-sortIcon field="client.name"></p-sortIcon></th>
                 <th>Project / Service</th>
-                <th class="whitespace-nowrap">Due Date</th>
-                <th class="whitespace-nowrap">Status</th>
-                <th class="text-right whitespace-nowrap">Amount</th>
+                <th pSortableColumn="renewal_date" class="whitespace-nowrap">Due Date <p-sortIcon field="renewal_date"></p-sortIcon></th>
+                <th pSortableColumn="status" class="whitespace-nowrap">Status <p-sortIcon field="status"></p-sortIcon></th>
+                <th pSortableColumn="amount" class="text-right whitespace-nowrap">Amount <p-sortIcon field="amount"></p-sortIcon></th>
               </tr>
             </ng-template>
             <ng-template #body let-b>
@@ -161,44 +175,11 @@
                   </span>
                 </td>
                 <td class="text-right whitespace-nowrap cell-amount danger tabular-nums">
-                  &#8377;{{ (b.amount ?? 0) | number:'1.2-2' }}
+                  {{ (b.amount ?? 0) | inr }}
                 </td>
               </tr>
             </ng-template>
           </p-table>
-        </div>
-      </div>
-    </div>
-
-    <!-- RECENT ALERT ACTIVITY -->
-    <div class="dash-card">
-      <div class="dash-card-header">
-        <div>
-          <h3>Recent Alert Activity</h3>
-          <p class="card-sub">Latest Web App &amp; Email notifications dispatched to Admin</p>
-        </div>
-      </div>
-
-      <div *ngIf="!recentActivities.length" class="empty-state">
-        No recent alert activity recorded yet.
-      </div>
-
-      <div *ngIf="recentActivities.length" class="activity-list">
-        <div *ngFor="let act of recentActivities" class="activity-item">
-          <div class="activity-icon" [ngClass]="'ch-' + (act.notification_type || 'in_app')">
-            <i class="pi" [ngClass]="act.notification_type === 'email' ? 'pi-envelope' : 'pi-bell'"></i>
-          </div>
-          <div class="activity-body">
-            <div class="activity-title">{{ act.reminder?.title || (act.notification_stage === 'test_alert' ? 'Notification Test Alert' : 'System Reminder') }}</div>
-            <div class="activity-meta">
-              <span>{{ act.client?.name || act.recipient || 'Admin' }}</span>
-              <span>&bull;</span>
-              <span class="tabular-nums">{{ act.sent_at ? (act.sent_at | ddmmyyyyTime) : 'Today' }}</span>
-            </div>
-          </div>
-          <span class="status-pill" [ngClass]="act.read_at ? 'neutral' : 'amber'">
-            {{ act.notification_type === 'in_app' ? 'Web' : (act.notification_type | uppercase) }}
-          </span>
         </div>
       </div>
     </div>

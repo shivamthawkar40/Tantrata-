@@ -44,6 +44,7 @@ Route::middleware('auth.token')->group(function () {
     Route::get('/reminders/dashboard', [ReminderController::class, 'dashboard']);
     Route::post('/reminders/sync', [ReminderController::class, 'sync']);
     Route::patch('/reminders/{reminder}/complete', [ReminderController::class, 'complete']);
+    Route::patch('/reminders/{reminder}/acknowledge', [ReminderController::class, 'acknowledge']);
     Route::patch('/reminders/{reminder}/snooze', [ReminderController::class, 'snooze']);
     Route::patch('/reminders/{reminder}/reschedule', [ReminderController::class, 'reschedule']);
     Route::patch('/reminders/{reminder}/cancel', [ReminderController::class, 'cancel']);
@@ -57,9 +58,7 @@ Route::middleware('auth.token')->group(function () {
     Route::get('/reminder-settings', [NotificationController::class, 'settings']);
     Route::put('/reminder-settings', [NotificationController::class, 'updateSettings']);
 
-    // Activity Log
+    // Activity Log (read-only audit trail — delete/clear disabled)
     Route::get('/activity-logs', [ActivityLogController::class, 'index']);
     Route::post('/activity-logs', [ActivityLogController::class, 'store']);
-    Route::delete('/activity-logs', [ActivityLogController::class, 'clearAll']);
-    Route::delete('/activity-logs/{activityLog}', [ActivityLogController::class, 'destroy']);
 });

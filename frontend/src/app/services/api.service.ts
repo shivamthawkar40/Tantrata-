@@ -153,6 +153,10 @@ export class ApiService {
     return this.http.patch(`${this.baseUrl}/reminders/${id}/complete`, {});
   }
 
+  acknowledgeReminder(id: number): Observable<any> {
+    return this.http.patch(`${this.baseUrl}/reminders/${id}/acknowledge`, {});
+  }
+
   snoozeReminder(id: number, snoozed_until: string): Observable<any> {
     return this.http.patch(`${this.baseUrl}/reminders/${id}/snooze`, { snoozed_until });
   }
@@ -205,19 +209,11 @@ export class ApiService {
     return this.http.put<any[]>(`${this.baseUrl}/reminder-settings`, { settings });
   }
 
-  // Activity Log
+  // Activity Log (read-only audit trail)
   getActivityLogs(params: Record<string, string> = {}): Observable<any[]> {
     const query = new URLSearchParams(params).toString();
     const url = query ? `${this.baseUrl}/activity-logs?${query}` : `${this.baseUrl}/activity-logs`;
     return this.http.get<any[]>(url);
-  }
-
-  deleteActivityLog(id: number): Observable<any> {
-    return this.http.delete(`${this.baseUrl}/activity-logs/${id}`);
-  }
-
-  clearActivityLogs(): Observable<any> {
-    return this.http.delete(`${this.baseUrl}/activity-logs`);
   }
 
   logActivity(entry: {
@@ -227,9 +223,23 @@ export class ApiService {
     actor?: string;
     meta?: any;
   }): void {
+    const user = this.auth.currentUser;
+    const roleLabel =
+      user?.role === 'super_admin'
+        ? 'Super Admin'
+        : user?.role === 'admin'
+        ? 'Admin'
+        : user?.role === 'staff'
+        ? 'Staff'
+        : '';
+    const defaultActor = user?.name
+      ? roleLabel
+        ? `${user.name} (${roleLabel})`
+        : user.name
+      : 'Admin';
     this.http
       .post(`${this.baseUrl}/activity-logs`, {
-        actor: this.auth.currentUser?.name || 'Admin',
+        actor: defaultActor,
         ...entry,
       })
       .subscribe({ error: () => {} });

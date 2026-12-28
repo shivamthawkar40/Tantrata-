@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Service;
+use App\Rules\StartsWithCapital;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,7 +19,7 @@ class ServiceController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => ['required', 'string', 'max:255', new StartsWithCapital('service name')],
             'description' => 'nullable|string',
             'default_price' => 'nullable|numeric|min:0',
             'billing_cycle' => 'nullable|in:one_time,monthly,yearly',
@@ -39,7 +40,7 @@ class ServiceController extends Controller
     public function update(Request $request, Service $service): JsonResponse
     {
         $validated = $request->validate([
-            'name' => 'sometimes|required|string|max:255',
+            'name' => ['sometimes', 'required', 'string', 'max:255', new StartsWithCapital('service name')],
             'description' => 'nullable|string',
             'default_price' => 'nullable|numeric|min:0',
             'billing_cycle' => 'nullable|in:one_time,monthly,yearly',

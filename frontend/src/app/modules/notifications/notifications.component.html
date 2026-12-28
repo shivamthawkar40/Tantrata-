@@ -42,7 +42,7 @@
     <div class="card">
       <h3>Today's Notifications</h3>
       <div *ngIf="!dashboardData.today_notifications?.length" class="empty-state">No reminders due today.</div>
-      <p-table *ngIf="dashboardData.today_notifications?.length" [value]="dashboardData.today_notifications" styleClass="p-datatable-sm p-datatable-striped">
+      <p-table *ngIf="dashboardData.today_notifications?.length" [value]="dashboardData.today_notifications" dataKey="id" styleClass="p-datatable-sm p-datatable-striped">
         <ng-template #header>
           <tr>
             <th>Client</th>
@@ -62,7 +62,7 @@
             <td><p-tag [value]="r.priority | uppercase" [severity]="r.priority === 'high' ? 'danger' : 'info'"></p-tag></td>
             <td>
               <div style="display: flex; gap: 0.25rem;">
-                <p-button icon="pi pi-check" severity="success" [text]="true" [rounded]="true" (onClick)="completeReminder(r.id)"></p-button>
+                <p-button icon="pi pi-check" severity="success" [text]="true" [rounded]="true" title="Acknowledge &amp; stop emails" (onClick)="completeReminder(r.id)"></p-button>
                 <p-button icon="pi pi-clock" severity="warn" [text]="true" [rounded]="true" (onClick)="openSnoozeModal(r)"></p-button>
               </div>
             </td>
@@ -85,17 +85,17 @@
 
     <div *ngIf="!reminders.length" class="empty-state">No reminders found.</div>
 
-    <p-table *ngIf="reminders.length" [value]="reminders" [paginator]="reminders.length > 10" [rows]="10" styleClass="p-datatable-sm p-datatable-striped">
+    <p-table *ngIf="reminders.length" [value]="reminders" dataKey="id" [paginator]="reminders.length > 10" [rows]="10" styleClass="p-datatable-sm p-datatable-striped">
       <ng-template #header>
         <tr>
-          <th>Client</th>
-          <th>Title</th>
-          <th>Category</th>
-          <th>Due Date</th>
-          <th>Reminder Date</th>
+          <th pSortableColumn="client.name">Client <p-sortIcon field="client.name"></p-sortIcon></th>
+          <th pSortableColumn="title">Title <p-sortIcon field="title"></p-sortIcon></th>
+          <th pSortableColumn="category">Category <p-sortIcon field="category"></p-sortIcon></th>
+          <th pSortableColumn="due_date">Due Date <p-sortIcon field="due_date"></p-sortIcon></th>
+          <th pSortableColumn="reminder_date">Reminder Date <p-sortIcon field="reminder_date"></p-sortIcon></th>
           <th>Remaining</th>
-          <th>Priority</th>
-          <th>Status</th>
+          <th pSortableColumn="priority">Priority <p-sortIcon field="priority"></p-sortIcon></th>
+          <th pSortableColumn="status">Status <p-sortIcon field="status"></p-sortIcon></th>
           <th style="width: 170px;">Actions</th>
         </tr>
       </ng-template>
@@ -112,7 +112,7 @@
           <td>
             <div style="display: flex; gap: 0.15rem;">
               <p-button icon="pi pi-pencil" severity="secondary" [text]="true" [rounded]="true" (onClick)="openEditModal(r)"></p-button>
-              <p-button *ngIf="r.status === 'active'" icon="pi pi-check" severity="success" [text]="true" [rounded]="true" (onClick)="completeReminder(r.id)"></p-button>
+              <p-button *ngIf="r.status === 'active'" icon="pi pi-check" severity="success" [text]="true" [rounded]="true" title="Acknowledge &amp; stop emails" (onClick)="completeReminder(r.id)"></p-button>
               <p-button *ngIf="r.status === 'active'" icon="pi pi-clock" severity="warn" [text]="true" [rounded]="true" (onClick)="openSnoozeModal(r)"></p-button>
               <p-button *ngIf="r.status === 'active'" icon="pi pi-times" severity="danger" [text]="true" [rounded]="true" (onClick)="cancelReminder(r.id)"></p-button>
             </div>
@@ -142,15 +142,15 @@
 
     <div *ngIf="!notificationLogs.length" class="empty-state">No notification logs yet.</div>
 
-    <p-table *ngIf="notificationLogs.length" [value]="notificationLogs" [paginator]="notificationLogs.length > 10" [rows]="10" styleClass="p-datatable-sm p-datatable-striped">
+    <p-table *ngIf="notificationLogs.length" [value]="notificationLogs" dataKey="id" [paginator]="notificationLogs.length > 10" [rows]="10" styleClass="p-datatable-sm p-datatable-striped">
       <ng-template #header>
         <tr>
-          <th>Client</th>
+          <th pSortableColumn="client.name">Client <p-sortIcon field="client.name"></p-sortIcon></th>
           <th>Reminder</th>
           <th class="whitespace-nowrap">Recipient</th>
           <th class="whitespace-nowrap">Stage</th>
-          <th class="whitespace-nowrap">Channel</th>
-          <th class="whitespace-nowrap">Sent At</th>
+          <th pSortableColumn="notification_type" class="whitespace-nowrap">Channel <p-sortIcon field="notification_type"></p-sortIcon></th>
+          <th pSortableColumn="sent_at" class="whitespace-nowrap">Sent At <p-sortIcon field="sent_at"></p-sortIcon></th>
           <th class="whitespace-nowrap">Delivery</th>
           <th class="whitespace-nowrap">Read Status</th>
           <th class="whitespace-nowrap">Action</th>
@@ -197,23 +197,27 @@
       <p-button label="Save Settings" icon="pi pi-save" size="small" (onClick)="saveSettings()"></p-button>
     </div>
 
-    <p-table [value]="settings" styleClass="p-datatable-sm">
+    <p-table [value]="settings" dataKey="billing_type" styleClass="p-datatable-sm">
       <ng-template #header>
         <tr>
           <th>Billing Type</th>
-          <th>Reminder Days Before</th>
+          <th>Days Before Due</th>
+          <th>Emails Per Day</th>
           <th>Auto Reminders</th>
           <th>Web App</th>
           <th>Email</th>
+          <th>Stop on Acknowledge</th>
         </tr>
       </ng-template>
       <ng-template #body let-st>
         <tr>
           <td style="font-weight: 600; text-transform: capitalize;">{{ st.billing_type }}</td>
-          <td><p-inputnumber [(ngModel)]="st.reminder_days" [min]="0" [max]="90"></p-inputnumber></td>
+          <td><p-inputnumber [(ngModel)]="st.reminder_days" [min]="0" [max]="365" [inputStyle]="{ width: '76px' }"></p-inputnumber></td>
+          <td><p-inputnumber [(ngModel)]="st.emails_per_day" [min]="1" [max]="24" [inputStyle]="{ width: '76px' }"></p-inputnumber></td>
           <td><input type="checkbox" [(ngModel)]="st.notification_enabled" /></td>
           <td><input type="checkbox" [(ngModel)]="st.in_app_enabled" /></td>
           <td><input type="checkbox" [(ngModel)]="st.email_enabled" /></td>
+          <td><input type="checkbox" [(ngModel)]="st.stop_on_acknowledge" /></td>
         </tr>
       </ng-template>
     </p-table>
@@ -224,6 +228,7 @@
     [header]="editingReminderId ? 'Edit Reminder' : 'Create Reminder'"
     [(visible)]="showReminderModal"
     [modal]="true"
+    appendTo="body"
     [style]="{ width: '58rem', maxWidth: '95vw' }"
     [contentStyle]="{ padding: '0' }"
     [draggable]="false"
@@ -274,8 +279,8 @@
           <div *ngIf="reminderModalStep === 1" style="display: flex; flex-direction: column; gap: 0.9rem;">
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-weight: 600; font-size: 0.82rem;">Client *</label>
-                <p-select [options]="clients" [(ngModel)]="newReminder.client_id" name="rClient" optionLabel="name" optionValue="id" placeholder="Select Client" [filter]="true" appendTo="body" [style]="{ width: '100%' }"></p-select>
+                <label style="font-weight: 600; font-size: 0.8rem;">Client <span class="req-star">*</span></label>
+                <p-select [options]="clients" [(ngModel)]="newReminder.client_id" name="rClient" optionLabel="name" optionValue="id" placeholder="Select Client" [filter]="true" (onChange)="onRelatedClientChange()" appendTo="body" [style]="{ width: '100%' }"></p-select>
               </div>
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
                 <label style="font-weight: 600; font-size: 0.82rem;">Related Module</label>
@@ -290,8 +295,18 @@
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-weight: 600; font-size: 0.82rem;">Title *</label>
-                <input pInputText [(ngModel)]="newReminder.title" name="rTitle" placeholder="Reminder title" required style="width: 100%;" />
+                <label style="font-weight: 600; font-size: 0.8rem;">Title <span class="req-star">*</span></label>
+                <input
+                  pInputText
+                  [(ngModel)]="newReminder.title"
+                  (ngModelChange)="reminderTitleError = ''"
+                  [class.input-invalid]="!!reminderTitleError"
+                  name="rTitle"
+                  placeholder="Reminder title"
+                  required
+                  style="width: 100%;"
+                />
+                <span *ngIf="reminderTitleError" class="field-error-msg">{{ reminderTitleError }}</span>
               </div>
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
                 <label style="font-weight: 600; font-size: 0.82rem;">Category</label>
@@ -309,16 +324,27 @@
           <div *ngIf="reminderModalStep === 2" style="display: flex; flex-direction: column; gap: 0.9rem;">
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-weight: 600; font-size: 0.82rem;">Due Date (DD/MM/YYYY) *</label>
+                <label style="font-weight: 600; font-size: 0.8rem;">Due Date (DD/MM/YYYY) <span class="req-star">*</span></label>
                 <app-date-input [(ngModel)]="newReminder.due_date" name="rDue" [required]="true"></app-date-input>
               </div>
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-weight: 600; font-size: 0.82rem;">Reminder Date (DD/MM/YYYY) *</label>
+                <label style="font-weight: 600; font-size: 0.8rem;">Reminder Date (DD/MM/YYYY) <span class="req-star">*</span></label>
                 <app-date-input [(ngModel)]="newReminder.reminder_date" name="rRem" [required]="true"></app-date-input>
               </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.75rem;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+              <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+                <label style="font-weight: 600; font-size: 0.82rem;">Days Before Due</label>
+                <p-inputnumber [(ngModel)]="newReminder.days_before_due" name="rDaysBefore" [min]="0" [max]="365" [style]="{ width: '100%' }" placeholder="e.g. 5"></p-inputnumber>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+                <label style="font-weight: 600; font-size: 0.82rem;">Emails Per Day</label>
+                <p-inputnumber [(ngModel)]="newReminder.emails_per_day" name="rEmailsPerDay" [min]="1" [max]="24" [style]="{ width: '100%' }" placeholder="1"></p-inputnumber>
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
                 <label style="font-weight: 600; font-size: 0.82rem;">Priority</label>
                 <p-select [options]="priorityOptions" [(ngModel)]="newReminder.priority" name="rPrio" optionLabel="label" optionValue="value" appendTo="body" [style]="{ width: '100%' }"></p-select>
@@ -327,11 +353,12 @@
                 <label style="font-weight: 600; font-size: 0.82rem;">Notification Type</label>
                 <p-select [options]="notificationTypeOptions" [(ngModel)]="newReminder.notification_type" name="rType" optionLabel="label" optionValue="value" appendTo="body" [style]="{ width: '100%' }"></p-select>
               </div>
-              <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-weight: 600; font-size: 0.82rem;">Repeat</label>
-                <p-select [options]="repeatOptions" [(ngModel)]="newReminder.repeat_frequency" name="rRep" optionLabel="label" optionValue="value" appendTo="body" [style]="{ width: '100%' }"></p-select>
-              </div>
             </div>
+
+            <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text-secondary); background: var(--teal-soft); border: 1px solid var(--teal-border); border-radius: 8px; padding: 0.55rem 0.75rem; cursor: pointer;">
+              <input type="checkbox" [(ngModel)]="newReminder.stop_on_acknowledge" name="rStopAck" />
+              <span>Keep sending daily reminders until ticked / acknowledged as done in the web app</span>
+            </label>
           </div>
         </div>
 
@@ -352,7 +379,7 @@
   </p-dialog>
 
   <!-- SNOOZE / RESCHEDULE DIALOG -->
-  <p-dialog header="Snooze / Reschedule Reminder" [(visible)]="showSnoozeModal" [modal]="true" [style]="{ width: '26rem' }" [draggable]="false">
+  <p-dialog header="Snooze / Reschedule Reminder" [(visible)]="showSnoozeModal" [modal]="true" appendTo="body" [style]="{ width: '26rem' }" [draggable]="false">
     <div style="display: flex; flex-direction: column; gap: 1rem; padding-top: 0.5rem;">
       <div style="display: flex; gap: 0.5rem;">
         <p-button label="+1 Day" size="small" severity="secondary" (onClick)="snoozeDays(1)"></p-button>

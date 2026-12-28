@@ -1,28 +1,28 @@
 <section>
   <div class="card">
-    <div class="card-header">
-      <div>
-        <h3>Billing &amp; Renewals</h3>
-        <p class="card-sub">Click any client block to view projects, paid amounts, pending balances, and payment history (DD/MM/YYYY)</p>
+    <div class="billing-toolbar">
+      <div class="search-input-wrap">
+        <i class="pi pi-search"></i>
+        <input pInputText [(ngModel)]="localSearch" (ngModelChange)="onFilterChange()" placeholder="Search client or project..." class="search-compact" />
       </div>
-      <div class="billing-toolbar-actions">
-        <div class="search-input-wrap">
-          <i class="pi pi-search"></i>
-          <input pInputText [(ngModel)]="localSearch" placeholder="Search client or project..." class="search-compact" />
-        </div>
-        <div class="freq-pills">
-          <button type="button" class="freq-pill" [class.active]="frequencyFilter === 'all'" (click)="frequencyFilter = 'all'">All</button>
-          <button type="button" class="freq-pill" [class.active]="frequencyFilter === 'monthly'" (click)="frequencyFilter = 'monthly'">Monthly</button>
-          <button type="button" class="freq-pill" [class.active]="frequencyFilter === 'yearly'" (click)="frequencyFilter = 'yearly'">Yearly</button>
-          <button type="button" class="freq-pill" [class.active]="frequencyFilter === 'one_time'" (click)="frequencyFilter = 'one_time'">One Time</button>
-          <button type="button" class="freq-pill" [class.active]="frequencyFilter === 'custom'" (click)="frequencyFilter = 'custom'">Custom</button>
-        </div>
+      <div class="billing-toolbar-right">
+        <p-select
+          [options]="frequencyOptions"
+          [(ngModel)]="frequencyFilter"
+          (onChange)="onFilterChange()"
+          optionLabel="label"
+          optionValue="value"
+          placeholder="Frequency"
+          [style]="{ minWidth: '155px' }"
+        ></p-select>
         <p-select
           [options]="filterOptions"
           [(ngModel)]="billingFilter"
           optionLabel="label"
           optionValue="value"
+          placeholder="Status"
           (onChange)="loadBillings()"
+          [style]="{ minWidth: '160px' }"
         ></p-select>
       </div>
     </div>
@@ -30,13 +30,12 @@
     <div *ngIf="!clientGroups.length" class="empty-state">No clients, projects, or billings found.</div>
 
     <div *ngIf="clientGroups.length" class="groups-list">
-      <div *ngFor="let g of clientGroups" class="group-card">
-        <!-- Clickable Client Block -->
+      <div *ngFor="let g of clientGroups; trackBy: trackByGroup" class="group-card">
         <div (click)="toggleClient(g.client.id)" class="group-head" [class.open]="expandedClientId === g.client.id">
           <div class="group-client">
             <div class="group-title-row">
               <span class="group-title">{{ g.client.name }}</span>
-              <p-tag [value]="g.overallStatus" [severity]="getStatusSeverity(g.overallStatus)"></p-tag>
+              <p-tag [value]="g.overallStatus" [severity]="g.overallSeverity"></p-tag>
             </div>
             <div class="group-meta">
               {{ g.projects.length }} Project{{ g.projects.length === 1 ? '' : 's' }}
@@ -48,35 +47,34 @@
           <div class="group-metrics">
             <div class="metric-box">
               <div class="metric-label">Total Quoted</div>
-              <div class="metric-val tabular-nums">&#8377;{{ g.totalQuoted | number:'1.2-2' }}</div>
+              <div class="metric-val tabular-nums">{{ g.totalQuoted | inr }}</div>
             </div>
             <div class="metric-box">
               <div class="metric-label">Paid</div>
-              <div class="metric-val success tabular-nums">&#8377;{{ g.totalPaid | number:'1.2-2' }}</div>
+              <div class="metric-val success tabular-nums">{{ g.totalPaid | inr }}</div>
             </div>
             <div class="metric-box">
               <div class="metric-label">Pending</div>
-              <div class="metric-val danger tabular-nums">&#8377;{{ g.totalPending | number:'1.2-2' }}</div>
+              <div class="metric-val danger tabular-nums">{{ g.totalPending | inr }}</div>
             </div>
             <i class="pi group-chevron" [ngClass]="expandedClientId === g.client.id ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
           </div>
         </div>
 
-        <!-- Expandable Client Projects & Billing History -->
         <div *ngIf="expandedClientId === g.client.id" class="group-body">
           <div>
             <h4 class="sub-heading">Projects &amp; Services</h4>
             <div *ngIf="!g.projects.length" class="sub-empty">No projects added for this client yet.</div>
-            <p-table *ngIf="g.projects.length" [value]="g.projects" styleClass="p-datatable-sm p-datatable-striped">
+            <p-table *ngIf="g.projects.length" [value]="g.projects" dataKey="id" styleClass="p-datatable-sm p-datatable-striped">
               <ng-template #header>
                 <tr>
-                  <th>Project</th>
+                  <th pSortableColumn="project_name">Project <p-sortIcon field="project_name"></p-sortIcon></th>
                   <th>Service</th>
-                  <th class="whitespace-nowrap">Start Date</th>
-                  <th class="whitespace-nowrap">Due Date</th>
-                  <th class="text-right whitespace-nowrap">Total Quoted</th>
-                  <th class="text-right whitespace-nowrap">Paid</th>
-                  <th class="text-right whitespace-nowrap">Pending</th>
+                  <th pSortableColumn="start_date" class="whitespace-nowrap">Start Date <p-sortIcon field="start_date"></p-sortIcon></th>
+                  <th pSortableColumn="end_date" class="whitespace-nowrap">Due Date <p-sortIcon field="end_date"></p-sortIcon></th>
+                  <th pSortableColumn="_quoted" class="text-right whitespace-nowrap">Total Quoted <p-sortIcon field="_quoted"></p-sortIcon></th>
+                  <th pSortableColumn="_paid" class="text-right whitespace-nowrap">Paid <p-sortIcon field="_paid"></p-sortIcon></th>
+                  <th pSortableColumn="_pending" class="text-right whitespace-nowrap">Pending <p-sortIcon field="_pending"></p-sortIcon></th>
                   <th class="text-right whitespace-nowrap">Status</th>
                 </tr>
               </ng-template>
@@ -86,11 +84,11 @@
                   <td><span class="service-pill">{{ p.service?.name || '-' }}</span></td>
                   <td class="whitespace-nowrap tabular-nums">{{ p.start_date | ddmmyyyy }}</td>
                   <td class="whitespace-nowrap tabular-nums">{{ p.end_date | ddmmyyyy }}</td>
-                  <td class="text-right whitespace-nowrap tabular-nums cell-strong">&#8377;{{ p._quoted | number:'1.2-2' }}</td>
-                  <td class="text-right whitespace-nowrap tabular-nums text-success-ink" style="font-weight: 700;">&#8377;{{ p._paid | number:'1.2-2' }}</td>
-                  <td class="text-right whitespace-nowrap tabular-nums text-danger-ink" style="font-weight: 700;">&#8377;{{ p._pending | number:'1.2-2' }}</td>
+                  <td class="text-right whitespace-nowrap tabular-nums cell-strong">{{ p._quoted | inr }}</td>
+                  <td class="text-right whitespace-nowrap tabular-nums text-success-ink" style="font-weight: 700;">{{ p._paid | inr }}</td>
+                  <td class="text-right whitespace-nowrap tabular-nums text-danger-ink" style="font-weight: 700;">{{ p._pending | inr }}</td>
                   <td class="text-right whitespace-nowrap">
-                    <p-tag [value]="p._status" [severity]="getStatusSeverity(p._status)"></p-tag>
+                    <p-tag [value]="p._status" [severity]="p._severity"></p-tag>
                   </td>
                 </tr>
               </ng-template>
@@ -100,14 +98,14 @@
           <div>
             <h4 class="sub-heading">Billing &amp; Renewal History</h4>
             <div *ngIf="!g.billings.length" class="sub-empty">No separate billing records yet for this client.</div>
-            <p-table *ngIf="g.billings.length" [value]="g.billings" styleClass="p-datatable-sm p-datatable-striped">
+            <p-table *ngIf="g.billings.length" [value]="g.billings" dataKey="id" styleClass="p-datatable-sm p-datatable-striped">
               <ng-template #header>
                 <tr>
                   <th>Service</th>
                   <th>Domain / Project</th>
-                  <th class="whitespace-nowrap">Bill Date</th>
-                  <th class="whitespace-nowrap">Renewal Date</th>
-                  <th class="text-right whitespace-nowrap col-gap-r">Amount</th>
+                  <th pSortableColumn="billing_date" class="whitespace-nowrap">Bill Date <p-sortIcon field="billing_date"></p-sortIcon></th>
+                  <th pSortableColumn="renewal_date" class="whitespace-nowrap">Renewal Date <p-sortIcon field="renewal_date"></p-sortIcon></th>
+                  <th pSortableColumn="amount" class="text-right whitespace-nowrap">Amount <p-sortIcon field="amount"></p-sortIcon></th>
                   <th class="text-right whitespace-nowrap">Status</th>
                 </tr>
               </ng-template>
@@ -117,7 +115,7 @@
                   <td>{{ b.domain_or_project || '-' }}</td>
                   <td class="whitespace-nowrap tabular-nums">{{ b.billing_date | ddmmyyyy }}</td>
                   <td class="whitespace-nowrap tabular-nums">{{ b.renewal_date | ddmmyyyy }}</td>
-                  <td class="text-right whitespace-nowrap tabular-nums cell-strong col-gap-r">&#8377;{{ b.amount | number:'1.2-2' }}</td>
+                  <td class="text-right whitespace-nowrap tabular-nums cell-strong">{{ b.amount | inr }}</td>
                   <td class="text-right whitespace-nowrap">
                     <p-tag *ngIf="b.status === 'paid'" value="PAID" severity="success"></p-tag>
                     <p-button *ngIf="b.status !== 'paid'" label="Mark Paid" icon="pi pi-check" size="small" (onClick)="markPaid(b.id)"></p-button>

@@ -4,12 +4,21 @@ import { forkJoin } from 'rxjs';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ApiService } from '../../services/api.service';
-import { DdmmyyyyPipe, DdmmyyyyTimePipe } from '../../shared/date-format';
+import { DdmmyyyyPipe } from '../../shared/date-format';
+import { InrPipe } from '../../shared/currency-format';
+
+interface ChartBar {
+  key: 'quoted' | 'paid' | 'pending' | 'bills';
+  label: string;
+  value: number;
+  displayValue: string;
+  heightPct: number;
+}
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, TableModule, TagModule, DdmmyyyyPipe, DdmmyyyyTimePipe],
+  imports: [CommonModule, TableModule, TagModule, DdmmyyyyPipe, InrPipe],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })
@@ -19,8 +28,9 @@ export class DashboardComponent implements OnInit {
 
   dashboard: any = null;
   pendingPayments: any[] = [];
-  recentActivities: any[] = [];
   allBillings: any[] = [];
+  collectionPercent = 0;
+  revenueChartBars: ChartBar[] = [];
   isLoading = true;
 
   ngOnInit(): void {
@@ -32,15 +42,14 @@ export class DashboardComponent implements OnInit {
     forkJoin({
       dash: this.api.getDashboard(),
       billings: this.api.getBillings(),
-      notifications: this.api.getNotifications(6),
     }).subscribe({
-      next: ({ dash, billings, notifications }: any) => {
+      next: ({ dash, billings }: any) => {
         this.dashboard = dash || {};
         this.allBillings = Array.isArray(billings) ? billings : (billings?.data || []);
         this.pendingPayments = this.allBillings
           .filter((b: any) => ['pending', 'partial', 'overdue'].includes((b.status || '').toLowerCase()))
-          .slice(0, 6);
-        this.recentActivities = notifications?.notifications || [];
+          .slice(0, 8);
+        this.recomputeMetrics();
         this.isLoading = false;
         this.cdr.markForCheck();
       },
@@ -48,6 +57,7 @@ export class DashboardComponent implements OnInit {
         this.api.getDashboard().subscribe({
           next: (res) => {
             this.dashboard = res || {};
+            this.recomputeMetrics();
             this.isLoading = false;
             this.cdr.markForCheck();
           },
@@ -60,54 +70,50 @@ export class DashboardComponent implements OnInit {
     });
   }
 
-  get collectionPercent(): number {
-    const quoted = Number(this.dashboard?.total_quoted || 0);
-    const collected = Number(this.dashboard?.total_collected || 0);
-    if (quoted <= 0) return 0;
-    return Math.min(100, Math.round((collected / quoted) * 100));
+  trackByBarKey(_index: number, bar: ChartBar): string {
+    return bar.key;
   }
 
-  /**
-   * Builds a clean 6-bar monthly revenue chart alternating #232321 and #C8A97E bars.
-   */
-  get revenueChartBars(): Array<{ label: string; value: number; heightPct: number; accent: boolean }> {
+  private recomputeMetrics(): void {
     const quoted = Number(this.dashboard?.total_quoted || 0);
     const collected = Number(this.dashboard?.total_collected || 0);
+    this.collectionPercent = quoted <= 0 ? 0 : Math.min(100, Math.round((collected / quoted) * 100));
+
     const pending = Number(this.dashboard?.total_payable ?? this.dashboard?.pending_amount ?? 0);
-    const monthly = new Map<string, number>();
+    const billsCount = Number(this.dashboard?.pending_bills_count ?? this.pendingPayments.length ?? 0);
+    const billsAmount = Number(this.dashboard?.pending_amount ?? pending);
 
-    for (const b of this.allBillings) {
-      const ds = (b.billing_date || '').toString().slice(0, 7);
-      if (/^\d{4}-\d{2}$/.test(ds)) {
-        monthly.set(ds, (monthly.get(ds) || 0) + (Number(b.amount) || 0));
-      }
-    }
+    const raw: Array<{ key: ChartBar['key']; label: string; value: number; displayValue: string }> = [
+      {
+        key: 'quoted',
+        label: 'Quoted',
+        value: quoted,
+        displayValue: '₹' + quoted.toLocaleString('en-IN', { maximumFractionDigits: 0 }),
+      },
+      {
+        key: 'paid',
+        label: 'Paid',
+        value: collected,
+        displayValue: '₹' + collected.toLocaleString('en-IN', { maximumFractionDigits: 0 }),
+      },
+      {
+        key: 'pending',
+        label: 'Pending',
+        value: pending,
+        displayValue: '₹' + pending.toLocaleString('en-IN', { maximumFractionDigits: 0 }),
+      },
+      {
+        key: 'bills',
+        label: `Bills (${billsCount})`,
+        value: billsAmount > 0 ? billsAmount : billsCount * 1000,
+        displayValue: billsCount > 0 ? `${billsCount} Open` : '0 Open',
+      },
+    ];
 
-    let entries: Array<{ label: string; value: number }> = [];
-    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    if (monthly.size >= 3) {
-      entries = Array.from(monthly.entries())
-        .sort(([a], [b]) => a.localeCompare(b))
-        .slice(-6)
-        .map(([ym, val]) => {
-          const [, m] = ym.split('-').map(Number);
-          return { label: monthNames[m - 1] || ym, value: val };
-        });
-    } else {
-      entries = [
-        { label: 'Quoted', value: quoted },
-        { label: 'Paid', value: collected },
-        { label: 'Pending', value: pending },
-        { label: 'Bills', value: Number(this.dashboard?.pending_bills_count || 0) * 10000 + collected * 0.15 },
-      ];
-    }
-
-    const maxVal = Math.max(...entries.map((e) => e.value), 1);
-    return entries.map((e, i) => ({
-      label: e.label,
-      value: e.value,
-      heightPct: Math.max(12, Math.round((e.value / maxVal) * 100)),
-      accent: i % 2 === 1,
+    const maxVal = Math.max(...raw.map((e) => e.value), 1);
+    this.revenueChartBars = raw.map((e) => ({
+      ...e,
+      heightPct: e.value <= 0 ? 6 : Math.max(14, Math.round((e.value / maxVal) * 100)),
     }));
   }
 }

@@ -22,7 +22,7 @@ Artisan::command('reminders:sync', function (ReminderService $reminderService) {
 })->purpose('Generate and dispatch automatic reminders from active billings and renewals');
 
 Schedule::command('reminders:sync')
-    ->dailyAt('09:00')
+    ->hourly()
     ->timezone('Asia/Kolkata')
     ->withoutOverlapping();
 

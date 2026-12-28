@@ -20,11 +20,12 @@ class ReminderService
 {
     public function ensureDefaultSettings(): void
     {
+        ReminderSetting::where('billing_type', 'biennial')->delete();
+
         $defaults = [
-            ['billing_type' => 'monthly', 'reminder_days' => 5, 'stages' => [5, 1, 0]],
-            ['billing_type' => 'yearly', 'reminder_days' => 10, 'stages' => [10, 5, 1, 0]],
-            ['billing_type' => 'biennial', 'reminder_days' => 10, 'stages' => [10, 5, 1, 0]],
-            ['billing_type' => 'custom', 'reminder_days' => 5, 'stages' => [5, 1, 0]],
+            ['billing_type' => 'monthly', 'reminder_days' => 5, 'emails_per_day' => 1, 'stages' => [5, 1, 0]],
+            ['billing_type' => 'yearly', 'reminder_days' => 10, 'emails_per_day' => 1, 'stages' => [10, 5, 1, 0]],
+            ['billing_type' => 'custom', 'reminder_days' => 5, 'emails_per_day' => 1, 'stages' => [5, 1, 0]],
         ];
 
         foreach ($defaults as $row) {
@@ -32,14 +33,31 @@ class ReminderService
                 ['billing_type' => $row['billing_type']],
                 [
                     'reminder_days' => $row['reminder_days'],
+                    'emails_per_day' => $row['emails_per_day'],
                     'stages' => $row['stages'],
                     'notification_enabled' => true,
                     'in_app_enabled' => true,
                     'email_enabled' => true,
                     'repeat_enabled' => true,
+                    'stop_on_acknowledge' => true,
                 ]
             );
         }
+    }
+
+    public function formatActor(?User $user = null): string
+    {
+        $u = $user ?? Auth::user();
+        if (!$u instanceof User) {
+            return 'System';
+        }
+        $role = match ($u->role) {
+            'super_admin' => 'Super Admin',
+            'admin' => 'Admin',
+            'staff' => 'Staff',
+            default => ucfirst(str_replace('_', ' ', (string) ($u->role ?: 'User'))),
+        };
+        return "{$u->name} ({$role})";
     }
 
     public function resolveRelatedType(?string $module): ?string
@@ -131,13 +149,30 @@ class ReminderService
         if (!$data['related_type']) {
             $data['related_id'] = null;
         }
+        $data['days_before_due'] = isset($data['days_before_due']) ? max(0, (int) $data['days_before_due']) : 5;
+        $data['emails_per_day'] = isset($data['emails_per_day']) ? max(1, (int) $data['emails_per_day']) : 1;
+        $data['stop_on_acknowledge'] = $data['stop_on_acknowledge'] ?? true;
+        $data['repeat_frequency'] = $data['repeat_frequency'] ?? 'one_time';
+        if (empty($data['reminder_date']) && !empty($data['due_date'])) {
+            $data['reminder_date'] = Carbon::parse($data['due_date'], 'Asia/Kolkata')
+                ->subDays($data['days_before_due'])
+                ->toDateString();
+        }
         $data['created_by'] = Auth::id();
         $data['notification_type'] = $data['notification_type'] ?? 'both';
 
         $reminder = Reminder::create($data);
         $this->dispatchLog($reminder, 'manual');
 
-        return $reminder->load(['client', 'related']);
+        ActivityLog::create([
+            'module' => 'notifications',
+            'action_type' => 'Reminder Created',
+            'actor' => $this->formatActor(),
+            'description' => "Created reminder \"{$reminder->title}\" ({$reminder->days_before_due}d before due, {$reminder->emails_per_day} email/day)",
+            'meta' => ['reminder_id' => $reminder->id],
+        ]);
+
+        return $reminder->load(['client', 'related', 'acknowledgedBy']);
     }
 
     public function update(Reminder $reminder, array $data): Reminder
@@ -148,20 +183,55 @@ class ReminderService
                 $data['related_id'] = null;
             }
         }
+        if (array_key_exists('days_before_due', $data)) {
+            $data['days_before_due'] = max(0, (int) $data['days_before_due']);
+        }
+        if (array_key_exists('emails_per_day', $data)) {
+            $data['emails_per_day'] = max(1, (int) $data['emails_per_day']);
+        }
+        if (array_key_exists('repeat_frequency', $data) && $data['repeat_frequency'] === null) {
+            $data['repeat_frequency'] = 'one_time';
+        }
+        if (empty($data['reminder_date']) && (isset($data['due_date']) || isset($data['days_before_due']))) {
+            $due = $data['due_date'] ?? $reminder->due_date?->toDateString();
+            $days = $data['days_before_due'] ?? ($reminder->days_before_due ?? 5);
+            if ($due) {
+                $data['reminder_date'] = Carbon::parse($due, 'Asia/Kolkata')->subDays((int) $days)->toDateString();
+            }
+        }
 
         $reminder->update($data);
 
-        return $reminder->load(['client', 'related']);
+        ActivityLog::create([
+            'module' => 'notifications',
+            'action_type' => 'Reminder Updated',
+            'actor' => $this->formatActor(),
+            'description' => "Updated reminder \"{$reminder->title}\"",
+            'meta' => ['reminder_id' => $reminder->id],
+        ]);
+
+        return $reminder->load(['client', 'related', 'acknowledgedBy']);
     }
 
     public function complete(Reminder $reminder): Reminder
     {
+        $now = now();
         $reminder->update([
             'status' => 'completed',
-            'completed_at' => now(),
+            'completed_at' => $now,
+            'acknowledged_at' => $now,
+            'acknowledged_by' => Auth::id(),
         ]);
 
-        return $reminder->load(['client', 'related']);
+        ActivityLog::create([
+            'module' => 'notifications',
+            'action_type' => 'Reminder Acknowledged',
+            'actor' => $this->formatActor(),
+            'description' => "Acknowledged & stopped emails for reminder \"{$reminder->title}\"",
+            'meta' => ['reminder_id' => $reminder->id],
+        ]);
+
+        return $reminder->load(['client', 'related', 'acknowledgedBy']);
     }
 
     public function snooze(Reminder $reminder, string $untilDate): Reminder
@@ -229,7 +299,7 @@ class ReminderService
 
             $dueDate = Carbon::parse($dueDateRaw, 'Asia/Kolkata')->startOfDay();
             $cycle = $billing->service?->billing_cycle ?? 'yearly';
-            $settingKey = in_array($cycle, ['monthly', 'yearly', 'biennial'], true) ? $cycle : 'custom';
+            $settingKey = in_array($cycle, ['monthly', 'yearly'], true) ? $cycle : 'custom';
             $setting = $settings->get($settingKey);
 
             if ($setting && !$setting->notification_enabled) {
@@ -237,6 +307,8 @@ class ReminderService
             }
 
             $daysBefore = $setting?->reminder_days ?? ($settingKey === 'monthly' ? 5 : 10);
+            $emailsPerDay = max(1, (int) ($setting?->emails_per_day ?? 1));
+            $stopOnAck = $setting?->stop_on_acknowledge ?? true;
             $reminderDate = $dueDate->copy()->subDays($daysBefore);
 
             $existing = Reminder::where('related_type', Billing::class)
@@ -249,6 +321,9 @@ class ReminderService
                     $existing->update([
                         'due_date' => $dueDate->toDateString(),
                         'reminder_date' => $reminderDate->toDateString(),
+                        'days_before_due' => $daysBefore,
+                        'emails_per_day' => $emailsPerDay,
+                        'stop_on_acknowledge' => $stopOnAck,
                     ]);
                     $updated++;
                 }
@@ -265,6 +340,9 @@ class ReminderService
                     'category' => $category,
                     'due_date' => $dueDate->toDateString(),
                     'reminder_date' => $reminderDate->toDateString(),
+                    'days_before_due' => $daysBefore,
+                    'emails_per_day' => $emailsPerDay,
+                    'stop_on_acknowledge' => $stopOnAck,
                     'priority' => $dueDate->isPast() ? 'high' : 'medium',
                     'notification_type' => 'both',
                     'repeat_frequency' => $cycle === 'monthly' ? 'monthly' : ($cycle === 'yearly' ? 'yearly' : 'one_time'),
@@ -278,21 +356,94 @@ class ReminderService
             if ($reminder->status !== 'active') {
                 continue;
             }
+            if ($reminder->stop_on_acknowledge && $reminder->acknowledged_at) {
+                continue;
+            }
 
-            $stages = $setting?->stages ?? ($settingKey === 'monthly' ? [5, 1, 0] : [10, 5, 1, 0]);
+            $reminderDaysBefore = $reminder->days_before_due ?? $daysBefore;
             $daysRemaining = $today->diffInDays($dueDate, false);
-
-            foreach ($stages as $stageDays) {
-                if ($daysRemaining <= (int) $stageDays) {
-                    $stageName = (int) $stageDays === 0 ? 'due_date' : "{$stageDays}_days_before";
-                    if ($this->dispatchLog($reminder, $stageName, $setting)) {
-                        $logsCreated++;
-                    }
+            if ($daysRemaining <= (int) $reminderDaysBefore) {
+                if ($this->dispatchDailyWindowReminder($reminder, $setting)) {
+                    $logsCreated++;
                 }
             }
         }
 
+        // Also dispatch any active custom/project reminders currently inside their due window
+        $logsCreated += $this->dispatchActiveWindowReminders();
+
         return compact('created', 'updated', 'completed', 'logsCreated');
+    }
+
+    public function dispatchActiveWindowReminders(): int
+    {
+        $sent = 0;
+        $today = Carbon::today('Asia/Kolkata');
+
+        $reminders = Reminder::with('client')
+            ->where('status', 'active')
+            ->get();
+
+        foreach ($reminders as $reminder) {
+            if ($reminder->stop_on_acknowledge && $reminder->acknowledged_at) {
+                continue;
+            }
+            if ($reminder->snoozed_until && Carbon::parse($reminder->snoozed_until, 'Asia/Kolkata')->gt($today)) {
+                continue;
+            }
+            $dueDate = Carbon::parse($reminder->due_date, 'Asia/Kolkata')->startOfDay();
+            $daysBefore = max(0, (int) ($reminder->days_before_due ?? 5));
+            $windowStart = $dueDate->copy()->subDays($daysBefore);
+
+            if ($today->gte($windowStart)) {
+                if ($this->dispatchDailyWindowReminder($reminder)) {
+                    $sent++;
+                }
+            }
+        }
+
+        return $sent;
+    }
+
+    public function dispatchDailyWindowReminder(Reminder $reminder, ?ReminderSetting $setting = null): bool
+    {
+        if ($reminder->status !== 'active') {
+            return false;
+        }
+        if (($reminder->stop_on_acknowledge ?? true) && $reminder->acknowledged_at) {
+            return false;
+        }
+
+        $now = now('Asia/Kolkata');
+        $todayStr = $now->toDateString();
+        $emailsPerDay = max(1, (int) ($reminder->emails_per_day ?? $setting?->emails_per_day ?? 1));
+        $lastDate = $reminder->last_email_sent_date?->toDateString();
+        $sentToday = ($lastDate === $todayStr) ? (int) ($reminder->emails_sent_today ?? 0) : 0;
+
+        if ($sentToday >= $emailsPerDay) {
+            return false;
+        }
+
+        if ($sentToday > 0 && $reminder->last_email_sent_at) {
+            $minGapMinutes = (int) max(30, floor((24 * 60) / $emailsPerDay));
+            if (Carbon::parse($reminder->last_email_sent_at)->diffInMinutes($now) < $minGapMinutes) {
+                return false;
+            }
+        }
+
+        $seq = $sentToday + 1;
+        $stage = "daily_{$todayStr}_#{$seq}";
+        $dispatched = $this->dispatchLog($reminder, $stage, $setting);
+
+        if ($dispatched) {
+            $reminder->update([
+                'emails_sent_today' => $seq,
+                'last_email_sent_date' => $todayStr,
+                'last_email_sent_at' => $now,
+            ]);
+        }
+
+        return $dispatched;
     }
 
     /**
@@ -402,7 +553,7 @@ class ReminderService
             ActivityLog::create([
                 'module' => 'notifications',
                 'action_type' => 'Reminder Sent',
-                'actor' => Auth::user()?->name ?? 'System',
+                'actor' => $this->formatActor(),
                 'description' => "Sent reminder \"{$reminder->title}\" ({$stage}) via {$channelList}",
                 'meta' => [
                     'reminder_id' => $reminder->id,

@@ -9,9 +9,10 @@ import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
 import { SearchService } from '../../services/search.service';
+import { getCapitalizationError } from '../../shared/validation';
 
 @Component({
   selector: 'app-services',
@@ -35,21 +36,37 @@ export class ServicesComponent implements OnInit, OnDestroy {
   private searchService = inject(SearchService);
   private cdr = inject(ChangeDetectorRef);
   private messageService = inject(MessageService);
+  private confirmationService = inject(ConfirmationService);
   private searchSub?: Subscription;
 
   @Input() searchQuery = '';
   localSearch = '';
+  statusFilter: boolean | null = null;
   services: any[] = [];
+  filteredServices: any[] = [];
 
-  get filteredServices(): any[] {
+  statusFilterOptions = [
+    { label: 'All Statuses', value: null },
+    { label: 'Active', value: true },
+    { label: 'Inactive', value: false },
+  ];
+
+  updateFilteredServices(): void {
     const q = (this.localSearch || this.searchQuery).trim().toLowerCase();
-    if (!q) return this.services;
-    return this.services.filter((s) =>
-      [s.name, s.billing_cycle].some((v) => (v || '').toString().toLowerCase().includes(q))
-    );
+    this.filteredServices = this.services.filter((s) => {
+      if (this.statusFilter !== null) {
+        const isActive = s.is_active !== false;
+        if (isActive !== this.statusFilter) return false;
+      }
+      if (!q) return true;
+      return [s.name, s.billing_cycle].some((v) => (v || '').toString().toLowerCase().includes(q));
+    });
   }
+
   showServiceModal = false;
   isSubmitting = false;
+  serviceNameError = '';
+  formError = '';
   editingServiceId: number | null = null;
   newService = { name: '', default_price: 0, billing_cycle: 'yearly', is_active: true };
   cycleOptions = [
@@ -65,6 +82,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.searchSub = this.searchService.query$.subscribe((q) => {
       this.searchQuery = q;
+      this.updateFilteredServices();
       this.cdr.markForCheck();
     });
     this.loadServices();
@@ -77,7 +95,8 @@ export class ServicesComponent implements OnInit, OnDestroy {
   loadServices(): void {
     this.api.getServices().subscribe({
       next: (res) => {
-        this.services = res;
+        this.services = Array.isArray(res) ? res : [];
+        this.updateFilteredServices();
         this.cdr.markForCheck();
       },
     });
@@ -85,12 +104,16 @@ export class ServicesComponent implements OnInit, OnDestroy {
 
   openServiceModal(): void {
     this.editingServiceId = null;
+    this.serviceNameError = '';
+    this.formError = '';
     this.newService = { name: '', default_price: 0, billing_cycle: 'yearly', is_active: true };
     this.showServiceModal = true;
   }
 
   openViewEditService(s: any): void {
     this.editingServiceId = s.id;
+    this.serviceNameError = '';
+    this.formError = '';
     this.newService = {
       name: s.name || '',
       default_price: Number(s.default_price) || 0,
@@ -101,11 +124,25 @@ export class ServicesComponent implements OnInit, OnDestroy {
   }
 
   saveService(): void {
-    if (this.isSubmitting || !this.newService.name.trim()) return;
+    this.serviceNameError = '';
+    this.formError = '';
+    const sname = this.newService.name.trim();
+    if (!sname) {
+      this.serviceNameError = 'Service name is required.';
+      return;
+    }
+    const capErr = getCapitalizationError(sname, 'Service name');
+    if (capErr) {
+      this.serviceNameError = capErr;
+      return;
+    }
+    if (this.isSubmitting) return;
+
     this.isSubmitting = true;
+    const payload = { ...this.newService, name: sname };
     const req$ = this.editingServiceId
-      ? this.api.updateService(this.editingServiceId, this.newService)
-      : this.api.createService(this.newService);
+      ? this.api.updateService(this.editingServiceId, payload)
+      : this.api.createService(payload);
 
     req$.subscribe({
       next: () => {
@@ -114,35 +151,48 @@ export class ServicesComponent implements OnInit, OnDestroy {
         this.api.logActivity({
           module: 'services',
           action_type: this.editingServiceId ? 'Service Updated' : 'Service Added',
-          description: `${this.editingServiceId ? 'Updated' : 'Added'} service "${this.newService.name}"`,
+          description: `${this.editingServiceId ? 'Updated' : 'Added'} service "${payload.name}"`,
         });
-        this.messageService.add({ severity: 'success', summary: 'Saved', detail: this.editingServiceId ? 'Service updated' : 'Service created' });
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Saved',
+          detail: this.editingServiceId ? 'Service updated' : 'Service created',
+        });
         this.loadServices();
       },
-      error: () => (this.isSubmitting = false),
+      error: (err) => {
+        this.isSubmitting = false;
+        const errors = err?.error?.errors;
+        if (errors?.name?.[0]) {
+          this.serviceNameError = errors.name[0];
+        }
+        this.formError = err?.error?.message || 'Could not save service.';
+        this.cdr.markForCheck();
+      },
     });
   }
 
   deleteService(id: number): void {
     const target = this.services?.find((s: any) => s.id === id);
     const label = target?.name ? `"${target.name}"` : 'this service';
-    if (!confirm(`Are you sure you want to delete ${label}?`)) {
-      return;
-    }
-    this.confirmDeleteService(id);
-  }
-
-  private confirmDeleteService(id: number): void {
-    const target = this.services?.find((s: any) => s.id === id);
-    this.api.deleteService(id).subscribe({
-      next: () => {
-        this.api.logActivity({
-          module: 'services',
-          action_type: 'Service Deleted',
-          description: `Deleted service "${target?.name || '#' + id}"`,
+    this.confirmationService.confirm({
+      header: 'Delete Service',
+      message: `Are you sure you want to delete ${label}?`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      accept: () => {
+        this.api.deleteService(id).subscribe({
+          next: () => {
+            this.api.logActivity({
+              module: 'services',
+              action_type: 'Service Deleted',
+              description: `Deleted service ${label}`,
+            });
+            this.messageService.add({ severity: 'info', summary: 'Deleted', detail: 'Service deleted' });
+            this.loadServices();
+          },
         });
-        this.messageService.add({ severity: 'info', summary: 'Deleted', detail: 'Service deleted' });
-        this.loadServices();
       },
     });
   }

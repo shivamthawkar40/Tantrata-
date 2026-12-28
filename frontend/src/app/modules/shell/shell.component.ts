@@ -1,19 +1,25 @@
-import { Component, OnInit, inject, ChangeDetectorRef, HostListener, ElementRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, ChangeDetectorRef, HostListener, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, NavigationEnd, RouterOutlet } from '@angular/router';
-import { filter } from 'rxjs';
+import { Router, NavigationEnd, RouterOutlet, RouterLink } from '@angular/router';
+import { Subscription, filter } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
-import { MenuModule } from 'primeng/menu';
+import { InputMaskModule } from 'primeng/inputmask';
 import { BadgeModule } from 'primeng/badge';
 import { PopoverModule } from 'primeng/popover';
 import { DialogModule } from 'primeng/dialog';
-import { MenuItem, MessageService } from 'primeng/api';
+import { TooltipModule } from 'primeng/tooltip';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
 import { AuthService, AuthUser } from '../../services/auth.service';
 import { SearchService } from '../../services/search.service';
 import { DdmmyyyyTimePipe } from '../../shared/date-format';
+import {
+  extractIndianPhoneDigits,
+  formatPhoneForMask,
+  getCapitalizationError,
+} from '../../shared/validation';
 
 interface NavEntry {
   label: string;
@@ -29,42 +35,56 @@ interface NavEntry {
     CommonModule,
     FormsModule,
     RouterOutlet,
+    RouterLink,
     ButtonModule,
     InputTextModule,
-    MenuModule,
+    InputMaskModule,
     BadgeModule,
     PopoverModule,
     DialogModule,
+    TooltipModule,
     DdmmyyyyTimePipe,
   ],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
 })
-export class ShellComponent implements OnInit {
+export class ShellComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private auth = inject(AuthService);
   private searchService = inject(SearchService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private messageService = inject(MessageService);
+  private confirmationService = inject(ConfirmationService);
   private elRef = inject(ElementRef);
+  private subs = new Subscription();
+  private lastSearchIndexFetch = 0;
+  private isRefreshingSearch = false;
 
   sidebarCollapsed = false;
-  mobileDrawerOpen = false;
+  mobileExpanded = false;
+  mobileMoreOpen = false;
+  isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+  showRailTooltips = false;
   searchQuery = '';
   searchFocused = false;
   allClientsCache: any[] = [];
   allProjectsCache: any[] = [];
+  matchingClients: any[] = [];
+  matchingProjects: any[] = [];
 
   unreadCount = 0;
   recentNotifications: any[] = [];
   currentUser: AuthUser | null = null;
+  userInitials = 'AD';
   activeRoute = '/dashboard';
+  activeEntry: NavEntry;
 
   // Admin Profile Modal
   showProfileModal = false;
   isSavingProfile = false;
   profileError = '';
+  profileNameError = '';
   profileSuccess = '';
   profileWarning = '';
   profileForm = {
@@ -81,52 +101,84 @@ export class ShellComponent implements OnInit {
     { label: 'Projects', icon: 'pi pi-folder', route: '/projects', subtitle: 'Track client projects, assigned staff, and payment progress.' },
     { label: 'Staff', icon: 'pi pi-id-card', route: '/staff', subtitle: 'Manage team members, roles, and project assignees.' },
     { label: 'Billing & Renewals', icon: 'pi pi-receipt', route: '/billings', subtitle: 'Monitor client balances, invoices, and upcoming renewals.' },
-    { label: 'Notifications & Reminders', icon: 'pi pi-bell', route: '/notifications', subtitle: '' },
-    { label: 'Activity Log', icon: 'pi pi-history', route: '/activity-log', subtitle: 'Complete audit trail of CRM, billing, auth, and alert events.' },
+    { label: 'Notifications & Reminders', icon: 'pi pi-bell', route: '/notifications', subtitle: 'Schedule reminders, alerts, and review sent email history.' },
+    { label: 'Activity Log', icon: 'pi pi-history', route: '/activity-log', subtitle: 'Audit trail of CRM, billing, auth, and alert events.' },
   ];
 
-  sidebarItems: MenuItem[] = [];
+  readonly mobileBottomTabs = [
+    { label: 'Dashboard', icon: 'pi pi-home', route: '/dashboard' },
+    { label: 'Clients', icon: 'pi pi-users', route: '/clients' },
+    { label: 'Billing', icon: 'pi pi-receipt', route: '/billings' },
+    { label: 'Services', icon: 'pi pi-briefcase', route: '/services' },
+  ];
+
+  readonly mobileMoreEntries = [
+    { label: 'Projects', icon: 'pi pi-folder', route: '/projects' },
+    { label: 'Staff', icon: 'pi pi-id-card', route: '/staff' },
+    { label: 'Notifications & Reminders', icon: 'pi pi-bell', route: '/notifications' },
+    { label: 'Activity Log', icon: 'pi pi-history', route: '/activity-log' },
+  ];
+
+  constructor() {
+    this.activeEntry = this.navEntries[0];
+    this.updateRailTooltips();
+  }
+
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    const mobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    if (mobile !== this.isMobile) {
+      this.isMobile = mobile;
+      this.updateRailTooltips();
+      this.cdr.markForCheck();
+    }
+  }
 
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
+    if (!this.searchFocused) return;
     const searchBox = this.elRef.nativeElement.querySelector('.global-search-wrap');
     if (searchBox && !searchBox.contains(event.target as Node)) {
       this.searchFocused = false;
+      this.cdr.markForCheck();
     }
   }
 
-  get activeEntry(): NavEntry {
-    return (
+  private updateActiveEntry(): void {
+    this.activeEntry =
       this.navEntries.find((n) => this.activeRoute.startsWith(n.route)) ||
-      this.navEntries[0]
-    );
+      this.navEntries[0];
   }
 
-  get userInitials(): string {
+  private updateRailTooltips(): void {
+    this.showRailTooltips = !this.mobileExpanded && (this.sidebarCollapsed || this.isMobile);
+  }
+
+  private updateUserInitials(): void {
     const name = (this.currentUser?.name || 'Admin').trim();
     const parts = name.split(/\s+/);
     if (parts.length >= 2) {
-      return (parts[0][0] + parts[1][0]).toUpperCase();
+      this.userInitials = (parts[0][0] + parts[1][0]).toUpperCase();
+    } else {
+      this.userInitials = name.slice(0, 2).toUpperCase();
     }
-    return name.slice(0, 2).toUpperCase();
   }
 
-  get matchingClients(): any[] {
+  private updateSearchMatches(): void {
     const q = this.searchQuery.trim().toLowerCase();
-    if (!q) return [];
-    return this.allClientsCache
+    if (!q) {
+      this.matchingClients = [];
+      this.matchingProjects = [];
+      return;
+    }
+    this.matchingClients = this.allClientsCache
       .filter((c) =>
         [c.name, c.company_name, c.phone, c.email].some((v) =>
           (v || '').toString().toLowerCase().includes(q)
         )
       )
       .slice(0, 6);
-  }
-
-  get matchingProjects(): any[] {
-    const q = this.searchQuery.trim().toLowerCase();
-    if (!q) return [];
-    return this.allProjectsCache
+    this.matchingProjects = this.allProjectsCache
       .filter((p) =>
         [p.project_name, p.client?.name, p.service?.name].some((v) =>
           (v || '').toString().toLowerCase().includes(q)
@@ -135,45 +187,82 @@ export class ShellComponent implements OnInit {
       .slice(0, 5);
   }
 
+  get badgeCount(): number {
+    return this.unreadCount;
+  }
+
   get showSearchDropdown(): boolean {
     return this.searchFocused && this.searchQuery.trim().length > 0;
   }
 
-  ngOnInit(): void {
-    this.activeRoute = this.router.url || '/dashboard';
-    this.buildSidebarMenu();
-
-    this.router.events
-      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
-      .subscribe((e) => {
-        this.activeRoute = e.urlAfterRedirects || e.url;
-        this.mobileDrawerOpen = false;
-        this.buildSidebarMenu();
-        this.cdr.markForCheck();
-      });
-
-    this.auth.currentUser$.subscribe((u) => {
-      this.currentUser = u;
-      this.cdr.markForCheck();
-    });
-
-    this.auth.refreshMe().subscribe();
-    this.loadNotifications();
-    this.refreshSearchIndex();
-    this.api.notificationsChanged$.subscribe(() => this.loadNotifications());
+  trackByRoute(_index: number, item: { route: string }): string {
+    return item.route;
   }
 
-  refreshSearchIndex(): void {
+  trackById(_index: number, item: any): any {
+    return item?.id ?? _index;
+  }
+
+  ngOnInit(): void {
+    this.activeRoute = this.router.url || '/dashboard';
+    this.updateActiveEntry();
+    this.updateRailTooltips();
+
+    this.subs.add(
+      this.router.events
+        .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+        .subscribe((e) => {
+          this.activeRoute = e.urlAfterRedirects || e.url;
+          this.mobileExpanded = false;
+          this.mobileMoreOpen = false;
+          this.updateActiveEntry();
+          this.updateRailTooltips();
+          this.cdr.markForCheck();
+        })
+    );
+
+    this.subs.add(
+      this.auth.currentUser$.subscribe((u) => {
+        this.currentUser = u;
+        this.updateUserInitials();
+        this.cdr.markForCheck();
+      })
+    );
+
+    if (!this.auth.currentUser) {
+      this.auth.refreshMe().subscribe();
+    }
+    this.loadNotifications();
+    this.refreshSearchIndex(true);
+    this.subs.add(this.api.notificationsChanged$.subscribe(() => this.loadNotifications()));
+  }
+
+  ngOnDestroy(): void {
+    this.subs.unsubscribe();
+  }
+
+  refreshSearchIndex(force = false): void {
+    const now = Date.now();
+    if (!force && (this.isRefreshingSearch || (this.lastSearchIndexFetch > 0 && now - this.lastSearchIndexFetch < 60000))) {
+      return;
+    }
+    this.isRefreshingSearch = true;
+    this.lastSearchIndexFetch = now;
     this.api.getClients().subscribe({
       next: (res) => {
         this.allClientsCache = Array.isArray(res) ? res : [];
+        this.updateSearchMatches();
+        this.isRefreshingSearch = false;
         this.cdr.markForCheck();
       },
-      error: () => {},
+      error: () => {
+        this.isRefreshingSearch = false;
+      },
     });
     this.api.getProjects().subscribe({
       next: (res: any) => {
         this.allProjectsCache = Array.isArray(res) ? res : (res?.data || []);
+        this.updateSearchMatches();
         this.cdr.markForCheck();
       },
       error: () => {},
@@ -181,41 +270,65 @@ export class ShellComponent implements OnInit {
   }
 
   toggleSidebar(): void {
-    this.sidebarCollapsed = !this.sidebarCollapsed;
+    if (this.isMobile) {
+      this.mobileExpanded = !this.mobileExpanded;
+    } else {
+      this.sidebarCollapsed = !this.sidebarCollapsed;
+    }
+    this.updateRailTooltips();
   }
 
-  buildSidebarMenu(): void {
-    this.sidebarItems = this.navEntries.map((entry) => ({
-      label: entry.label,
-      icon: entry.icon,
-      title: entry.label,
-      styleClass: this.activeRoute.startsWith(entry.route) ? 'active-nav' : '',
-      command: () => {
-        this.mobileDrawerOpen = false;
-        this.router.navigate([entry.route]);
-      },
-    }));
+  isRouteActive(route: string): boolean {
+    return this.activeRoute.startsWith(route);
+  }
+
+  isMoreRouteActive(): boolean {
+    return this.mobileMoreEntries.some((m) => this.activeRoute.startsWith(m.route));
+  }
+
+  toggleMobileMore(): void {
+    this.mobileMoreOpen = !this.mobileMoreOpen;
+  }
+
+  closeMobileMore(): void {
+    this.mobileMoreOpen = false;
+  }
+
+  onMobileFilterClick(): void {
+    if (this.activeRoute.startsWith('/dashboard') || this.activeRoute.startsWith('/notifications')) {
+      this.router.navigate(['/clients']);
+      return;
+    }
+    this.mobileMoreOpen = false;
+    this.searchFocused = true;
+    const input = this.elRef.nativeElement.querySelector('.top-search') as HTMLInputElement | null;
+    input?.focus();
   }
 
   navigate(route: string): void {
-    this.mobileDrawerOpen = false;
+    this.mobileExpanded = false;
+    this.mobileMoreOpen = false;
+    this.updateRailTooltips();
     this.router.navigate([route]);
   }
 
   onSearchFocus(): void {
     this.searchFocused = true;
-    this.refreshSearchIndex();
+    this.refreshSearchIndex(false);
   }
 
   onSearchChange(val: string): void {
     this.searchQuery = val;
     this.searchFocused = true;
+    this.updateSearchMatches();
     this.searchService.setQuery(val);
   }
 
   clearSearch(): void {
     this.searchQuery = '';
     this.searchFocused = false;
+    this.matchingClients = [];
+    this.matchingProjects = [];
     this.searchService.clear();
   }
 
@@ -225,7 +338,7 @@ export class ShellComponent implements OnInit {
     this.searchFocused = false;
     this.searchService.setQuery(q);
     if (this.activeRoute.startsWith('/dashboard') || this.activeRoute.startsWith('/notifications')) {
-      this.router.navigate(['/clients'], { queryParams: { q } });
+      this.router.navigate(['/clients']);
     }
   }
 
@@ -233,21 +346,24 @@ export class ShellComponent implements OnInit {
     this.searchFocused = false;
     this.searchQuery = c.name;
     this.searchService.setQuery(c.name);
-    this.router.navigate(['/clients'], { queryParams: { q: c.name, clientId: c.id } });
+    this.router.navigate(['/clients'], { queryParams: { clientId: c.id } });
   }
 
   selectSearchProject(p: any): void {
     this.searchFocused = false;
     this.searchQuery = p.project_name || '';
     this.searchService.setQuery(p.project_name || '');
-    this.router.navigate(['/projects'], { queryParams: { q: p.project_name || '' } });
+    this.router.navigate(['/projects']);
   }
 
   loadNotifications(): void {
-    this.api.getNotifications(8).subscribe({
+    this.api.getNotifications(10).subscribe({
       next: (res) => {
-        this.unreadCount = res?.unread_count || 0;
-        this.recentNotifications = res?.notifications || [];
+        const unread = Number(res?.unread_count || 0);
+        const list = res?.notifications || [];
+        // Show unread count when available; otherwise show recent sent email count badge if unread exists
+        this.unreadCount = unread > 0 ? unread : list.filter((n: any) => !n.read_at).length;
+        this.recentNotifications = list;
         this.cdr.markForCheck();
       },
       error: () => {},
@@ -260,15 +376,53 @@ export class ShellComponent implements OnInit {
     });
   }
 
+  openNotificationTarget(n: any, popover: any): void {
+    popover?.hide?.();
+    if (n?.id && !n.read_at) {
+      this.api.markNotificationRead(n.id).subscribe({
+        next: () => this.loadNotifications(),
+      });
+    }
+
+    const clientId = n?.client_id ?? n?.client?.id ?? n?.reminder?.client_id ?? n?.reminder?.client?.id;
+    const relType = String(n?.reminder?.related_type || '');
+    const relId = n?.reminder?.related_id ?? null;
+
+    if (clientId) {
+      const queryParams: any = { clientId };
+      if (relType.includes('Project') && relId) {
+        queryParams.tab = 'projects';
+        queryParams.projectId = relId;
+      } else if (relType.includes('Billing')) {
+        queryParams.tab = 'billing';
+        if (n?.reminder?.related?.project_id) {
+          queryParams.projectId = n.reminder.related.project_id;
+        }
+      } else {
+        queryParams.tab = 'projects';
+      }
+      this.router.navigate(['/clients'], { queryParams });
+      return;
+    }
+
+    if (relType.includes('Project')) {
+      this.router.navigate(['/projects']);
+      return;
+    }
+
+    this.router.navigate(['/notifications']);
+  }
+
   openProfileModal(): void {
     this.profileError = '';
+    this.profileNameError = '';
     this.profileSuccess = '';
     this.profileWarning = '';
     const u = this.currentUser;
     this.profileForm = {
       name: u?.name || '',
       email: u?.email || '',
-      phone: (u?.phone || '').replace(/^\+91\s*/, ''),
+      phone: formatPhoneForMask(u?.phone),
       email_notifications_enabled: u?.email_notifications_enabled ?? true,
     };
     this.showProfileModal = true;
@@ -276,14 +430,22 @@ export class ShellComponent implements OnInit {
 
   saveProfile(): void {
     this.profileError = '';
+    this.profileNameError = '';
     this.profileSuccess = '';
     this.profileWarning = '';
     const name = this.profileForm.name.trim();
     const email = this.profileForm.email.trim();
-    const digits = this.profileForm.phone.replace(/\D/g, '').slice(0, 10);
+    const digits = extractIndianPhoneDigits(this.profileForm.phone);
 
     if (!name) {
+      this.profileNameError = 'Admin name is required.';
       this.profileError = 'Admin name is required.';
+      return;
+    }
+    const capErr = getCapitalizationError(name, 'Admin name');
+    if (capErr) {
+      this.profileNameError = capErr;
+      this.profileError = capErr;
       return;
     }
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -306,7 +468,6 @@ export class ShellComponent implements OnInit {
       .subscribe({
         next: () => {
           this.isSavingProfile = false;
-          this.profileSuccess = '';
           this.showProfileModal = false;
           this.messageService.add({ severity: 'success', summary: 'Updated', detail: 'Admin profile saved.' });
           this.cdr.markForCheck();
@@ -320,6 +481,18 @@ export class ShellComponent implements OnInit {
   }
 
   logout(): void {
-    this.auth.logout();
+    this.confirmationService.confirm({
+      header: 'Confirm Logout',
+      message: 'Are you sure you want to log out of Tantrata CRM?',
+      icon: 'pi pi-sign-out',
+      acceptLabel: 'Yes, Logout',
+      rejectLabel: 'Cancel',
+      acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
+      defaultFocus: 'reject',
+      accept: () => {
+        this.auth.logout();
+      },
+    });
   }
 }

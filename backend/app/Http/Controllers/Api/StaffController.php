@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Rules\StartsWithCapital;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -17,7 +18,7 @@ class StaffController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => ['required', 'string', 'max:255', new StartsWithCapital('staff name')],
             'phone' => ['nullable', 'string', 'max:14', 'regex:/^(\+91[\-\s]?)?[6-9]\d{9}$/'],
             'email' => 'nullable|email|max:255',
             'role' => 'sometimes|in:super_admin,admin,staff',
@@ -38,7 +39,7 @@ class StaffController extends Controller
     public function update(Request $request, User $staff): JsonResponse
     {
         $validated = $request->validate([
-            'name' => 'sometimes|required|string|max:255',
+            'name' => ['sometimes', 'required', 'string', 'max:255', new StartsWithCapital('staff name')],
             'phone' => ['nullable', 'string', 'max:14', 'regex:/^(\+91[\-\s]?)?[6-9]\d{9}$/'],
             'email' => 'nullable|email|max:255',
             'role' => 'sometimes|in:super_admin,admin,staff',

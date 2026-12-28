@@ -7,14 +7,20 @@ import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { InputTextModule } from 'primeng/inputtext';
+import { InputMaskModule } from 'primeng/inputmask';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { DatePickerModule } from 'primeng/datepicker';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
 import { SearchService } from '../../services/search.service';
 import { DdmmyyyyPipe, DdmmyyyyTimePipe } from '../../shared/date-format';
+import { InrPipe } from '../../shared/currency-format';
+import {
+  extractIndianPhoneDigits,
+  getCapitalizationError,
+} from '../../shared/validation';
 import { DateInputComponent } from '../../shared/date-input.component';
 
 @Component({
@@ -28,12 +34,14 @@ import { DateInputComponent } from '../../shared/date-input.component';
     SelectModule,
     MultiSelectModule,
     InputTextModule,
+    InputMaskModule,
     InputNumberModule,
     TableModule,
     TagModule,
     DatePickerModule,
     DdmmyyyyPipe,
     DdmmyyyyTimePipe,
+    InrPipe,
     DateInputComponent,
   ],
   templateUrl: './projects.component.html',
@@ -44,26 +52,114 @@ export class ProjectsComponent implements OnInit, OnDestroy {
   private searchService = inject(SearchService);
   private cdr = inject(ChangeDetectorRef);
   private messageService = inject(MessageService);
+  private confirmationService = inject(ConfirmationService);
   private searchSub?: Subscription;
 
   @Input() searchQuery = '';
   localSearch = '';
+  serviceFilterId: number | null = null;
+  projectNameError = '';
+  quickClientNameError = '';
+  quickServiceNameError = '';
+  serviceNameError = '';
+  reminderTitleError = '';
 
   projects: any[] = [];
+  filteredProjects: any[] = [];
+  serviceFilterOptions: any[] = [{ id: null, name: 'All Services' }];
+  allProjectsTotal = 0;
+  allProjectsCollected = 0;
+  allProjectsOutstanding = 0;
 
-  get filteredProjects(): any[] {
-    const q = (this.localSearch || this.searchQuery).trim().toLowerCase();
-    if (!q) return this.projects;
-    return this.projects.filter((p) =>
-      [p.project_name, p.client?.name, p.client?.company_name, p.service?.name, p.staff?.name].some((v) =>
-        (v || '').toString().toLowerCase().includes(q)
-      )
-    );
-  }
   clients: any[] = [];
   services: any[] = [];
   staff: any[] = [];
   billings: any[] = [];
+
+  trackById(_index: number, item: any): any {
+    return item?.id ?? _index;
+  }
+
+  trackByIndex(index: number): number {
+    return index;
+  }
+
+  rebuildDerived(): void {
+    this.serviceFilterOptions = [{ id: null, name: 'All Services' }, ...this.services];
+
+    const paidStatuses = new Set(['paid', 'full paid', 'partial paid', 'advance']);
+    const paidByProjectId = new Map<number, number>();
+    const paidByClientService = new Map<string, number>();
+
+    for (const b of this.billings) {
+      const isPaid = paidStatuses.has((b.status || '').toString().trim().toLowerCase());
+      if (!isPaid) continue;
+      const amt = Number(b.amount) || 0;
+      if (b.project_id != null) {
+        const pid = Number(b.project_id);
+        paidByProjectId.set(pid, (paidByProjectId.get(pid) || 0) + amt);
+      } else {
+        const key = `${Number(b.client_id)}::${Number(b.service_id)}::${(b.domain_or_project || '').toString().trim().toLowerCase()}`;
+        paidByClientService.set(key, (paidByClientService.get(key) || 0) + amt);
+        const fallbackKey = `${Number(b.client_id)}::${Number(b.service_id)}::`;
+        paidByClientService.set(fallbackKey, (paidByClientService.get(fallbackKey) || 0) + amt);
+      }
+    }
+
+    let total = 0;
+    let collectedTotal = 0;
+    let outstandingTotal = 0;
+
+    const enriched = this.projects.map((p) => {
+      const quoted = this.getProjectQuoted(p);
+      let billingSum = 0;
+      if (p.id != null && paidByProjectId.has(Number(p.id))) {
+        billingSum = paidByProjectId.get(Number(p.id)) || 0;
+      } else {
+        const exactKey = `${Number(p.client_id)}::${Number(p.service_id)}::${(p.project_name || '').toString().trim().toLowerCase()}`;
+        const fallbackKey = `${Number(p.client_id)}::${Number(p.service_id)}::`;
+        billingSum = paidByClientService.get(exactKey) ?? paidByClientService.get(fallbackKey) ?? 0;
+      }
+      const serviceSum = Array.isArray(p?.project_services)
+        ? p.project_services.reduce((sum: number, ps: any) => sum + (Number(ps?.payment_summary?.total_amount_received) || 0), 0)
+        : 0;
+      const collected =
+        billingSum > 0 || serviceSum > 0
+          ? Math.max(billingSum, serviceSum)
+          : Number(p?.paid_amount ?? p?.price ?? 0) || 0;
+      const outstanding = Math.max(0, quoted - collected);
+
+      total += quoted;
+      collectedTotal += collected;
+      outstandingTotal += outstanding;
+
+      return {
+        ...p,
+        _quoted: quoted,
+        _collected: collected,
+        _outstanding: outstanding,
+      };
+    });
+
+    this.allProjectsTotal = total;
+    this.allProjectsCollected = collectedTotal;
+    this.allProjectsOutstanding = outstandingTotal;
+
+    const q = (this.localSearch || this.searchQuery).trim().toLowerCase();
+    this.filteredProjects = enriched.filter((p) => {
+      if (this.serviceFilterId != null) {
+        const matchesPrimary = Number(p.service_id || p.service?.id) === Number(this.serviceFilterId);
+        const matchesMulti =
+          Array.isArray(p.project_services) &&
+          p.project_services.some((ps: any) => Number(ps.service_id) === Number(this.serviceFilterId));
+        if (!matchesPrimary && !matchesMulti) return false;
+      }
+      if (!q) return true;
+      return [p.project_name, p.client?.name, p.client?.company_name, p.service?.name, p.staff?.name].some((v) =>
+        (v || '').toString().toLowerCase().includes(q)
+      );
+    });
+  }
 
   showProjectModal = false;
   editingProjectId: number | null = null;
@@ -146,9 +242,11 @@ export class ProjectsComponent implements OnInit, OnDestroy {
     category: 'Project Payment',
     due_date: new Date().toISOString().slice(0, 10),
     reminder_date: new Date().toISOString().slice(0, 10),
+    days_before_due: 5,
+    emails_per_day: 1,
+    stop_on_acknowledge: true,
     priority: 'medium',
-    notification_type: 'in_app',
-    repeat_frequency: 'one_time',
+    notification_type: 'both',
     status: 'active',
   };
   priorityOptions = [
@@ -206,6 +304,7 @@ export class ProjectsComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.searchSub = this.searchService.query$.subscribe((q) => {
       this.searchQuery = q;
+      this.rebuildDerived();
       this.cdr.markForCheck();
     });
     this.loadAll();
@@ -216,33 +315,23 @@ export class ProjectsComponent implements OnInit, OnDestroy {
   }
 
   loadAll(): void {
-    this.api.getProjects().subscribe({
-      next: (res) => {
-        this.projects = Array.isArray(res) ? res : (res?.data ?? []);
+    forkJoin({
+      projects: this.api.getProjects(),
+      clients: this.api.getClients(),
+      services: this.api.getServices(),
+      staff: this.api.getStaff(),
+      billings: this.api.getBillings(),
+    }).subscribe({
+      next: ({ projects, clients, services, staff, billings }: any) => {
+        this.projects = Array.isArray(projects) ? projects : (projects?.data ?? []);
+        this.clients = Array.isArray(clients) ? clients : (clients?.data ?? []);
+        this.services = Array.isArray(services) ? services : (services?.data ?? []);
+        this.staff = Array.isArray(staff) ? staff : (staff?.data ?? []);
+        this.billings = Array.isArray(billings) ? billings : (billings?.data ?? []);
+        this.rebuildDerived();
         this.cdr.markForCheck();
       },
-    });
-    this.api.getClients().subscribe({
-      next: (res) => {
-        this.clients = res;
-        this.cdr.markForCheck();
-      },
-    });
-    this.api.getServices().subscribe({
-      next: (res) => {
-        this.services = res;
-        this.cdr.markForCheck();
-      },
-    });
-    this.api.getStaff().subscribe({
-      next: (res) => {
-        this.staff = res;
-        this.cdr.markForCheck();
-      },
-    });
-    this.api.getBillings().subscribe({
-      next: (res: any) => {
-        this.billings = Array.isArray(res) ? res : (res?.data ?? []);
+      error: () => {
         this.cdr.markForCheck();
       },
     });
@@ -281,18 +370,6 @@ export class ProjectsComponent implements OnInit, OnDestroy {
 
   getProjectOutstanding(p: any): number {
     return Math.max(0, this.getProjectQuoted(p) - this.getProjectCollected(p));
-  }
-
-  get allProjectsTotal(): number {
-    return this.projects.reduce((sum, p) => sum + this.getProjectQuoted(p), 0);
-  }
-
-  get allProjectsCollected(): number {
-    return this.projects.reduce((sum, p) => sum + this.getProjectCollected(p), 0);
-  }
-
-  get allProjectsOutstanding(): number {
-    return this.projects.reduce((sum, p) => sum + this.getProjectOutstanding(p), 0);
   }
 
   get projectGivenAmount(): number {
@@ -515,7 +592,18 @@ export class ProjectsComponent implements OnInit, OnDestroy {
   }
 
   saveProject(): void {
+    this.projectNameError = '';
     if (this.isSubmitting || !this.newProject.client_id || !this.newProject.service_id) return;
+    const pname = (this.newProject.project_name || '').trim();
+    if (pname) {
+      const capErr = getCapitalizationError(pname, 'Project name');
+      if (capErr) {
+        this.projectNameError = capErr;
+        this.projectModalStep = 1;
+        this.messageService.add({ severity: 'error', summary: 'Validation Error', detail: capErr });
+        return;
+      }
+    }
     this.isSubmitting = true;
     const payload = {
       ...this.newProject,
@@ -613,15 +701,25 @@ export class ProjectsComponent implements OnInit, OnDestroy {
 
   deleteProject(id: number): void {
     const target = this.projects?.find((p: any) => p.id === id);
-    this.api.deleteProject(id).subscribe({
-      next: () => {
-        this.api.logActivity({
-          module: 'projects',
-          action_type: 'Project Deleted',
-          description: `Deleted project "${target?.project_name || '#' + id}"`,
+    const label = target?.project_name ? `"${target.project_name}"` : `Project #${id}`;
+    this.confirmationService.confirm({
+      header: 'Delete Project',
+      message: `Are you sure you want to delete ${label}?`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      accept: () => {
+        this.api.deleteProject(id).subscribe({
+          next: () => {
+            this.api.logActivity({
+              module: 'projects',
+              action_type: 'Project Deleted',
+              description: `Deleted project ${label}`,
+            });
+            this.messageService.add({ severity: 'info', summary: 'Deleted', detail: 'Project deleted' });
+            this.loadAll();
+          },
         });
-        this.messageService.add({ severity: 'info', summary: 'Deleted', detail: 'Project deleted' });
-        this.loadAll();
       },
     });
   }
@@ -638,16 +736,30 @@ export class ProjectsComponent implements OnInit, OnDestroy {
       category: 'Project Payment',
       due_date: today,
       reminder_date: today,
+      days_before_due: 5,
+      emails_per_day: 1,
+      stop_on_acknowledge: true,
       priority: 'medium',
-      notification_type: 'in_app',
-      repeat_frequency: p.payment_plan === 'monthly' ? 'monthly' : p.payment_plan === 'yearly' ? 'yearly' : 'one_time',
+      notification_type: 'both',
       status: 'active',
     };
     this.showReminderModal = true;
   }
 
   saveProjectReminder(): void {
-    if (this.isSubmitting || !this.projectReminder.title.trim()) return;
+    this.reminderTitleError = '';
+    if (this.isSubmitting || !this.projectReminder.title.trim()) {
+      this.reminderTitleError = 'Reminder title is required.';
+      this.reminderModalStep = 1;
+      return;
+    }
+    const capErr = getCapitalizationError(this.projectReminder.title, 'Reminder title');
+    if (capErr) {
+      this.reminderTitleError = capErr;
+      this.reminderModalStep = 1;
+      this.messageService.add({ severity: 'error', summary: 'Validation Error', detail: capErr });
+      return;
+    }
     this.isSubmitting = true;
     this.api.createReminder(this.projectReminder).subscribe({
       next: () => {
@@ -663,11 +775,22 @@ export class ProjectsComponent implements OnInit, OnDestroy {
   }
 
   saveQuickClient(): void {
-    if (this.isSubmitting || !this.quickClient.name.trim()) return;
+    this.quickClientNameError = '';
+    const cname = this.quickClient.name.trim();
+    if (this.isSubmitting || !cname) {
+      this.quickClientNameError = 'Client name is required.';
+      return;
+    }
+    const capErr = getCapitalizationError(cname, 'Client name');
+    if (capErr) {
+      this.quickClientNameError = capErr;
+      return;
+    }
+    const phoneDigits = extractIndianPhoneDigits(this.quickClient.phone);
     this.isSubmitting = true;
     this.api.createClient({
-      name: this.quickClient.name.trim(),
-      phone: this.quickClient.phone ? `+91${this.quickClient.phone}` : null,
+      name: cname,
+      phone: phoneDigits ? `+91${phoneDigits}` : null,
       email: this.quickClient.email || null,
     }).subscribe({
       next: (created) => {
@@ -683,10 +806,20 @@ export class ProjectsComponent implements OnInit, OnDestroy {
   }
 
   saveQuickService(): void {
-    if (this.isSubmitting || !this.quickService.name.trim()) return;
+    this.quickServiceNameError = '';
+    const sname = this.quickService.name.trim();
+    if (this.isSubmitting || !sname) {
+      this.quickServiceNameError = 'Service name is required.';
+      return;
+    }
+    const capErr = getCapitalizationError(sname, 'Service name');
+    if (capErr) {
+      this.quickServiceNameError = capErr;
+      return;
+    }
     this.isSubmitting = true;
     this.api.createService({
-      name: this.quickService.name.trim(),
+      name: sname,
       default_price: 0,
       billing_cycle: 'yearly',
       is_active: true,
@@ -694,6 +827,7 @@ export class ProjectsComponent implements OnInit, OnDestroy {
       next: (created) => {
         this.isSubmitting = false;
         this.services = [created, ...this.services];
+        this.rebuildDerived();
         this.newProject.selected_service_ids = [...(this.newProject.selected_service_ids || []), created.id];
         this.onProjectServiceChange();
         this.buildStep2Services();
@@ -809,7 +943,19 @@ export class ProjectsComponent implements OnInit, OnDestroy {
   }
 
   saveProjectService(): void {
-    if (this.isSubmitting || !this.selectedProjectForServices || !this.serviceForm.service_name.trim()) return;
+    this.serviceNameError = '';
+    if (this.isSubmitting || !this.selectedProjectForServices || !this.serviceForm.service_name.trim()) {
+      this.serviceNameError = 'Service name is required.';
+      this.serviceModalStep = 1;
+      return;
+    }
+    const capErr = getCapitalizationError(this.serviceForm.service_name, 'Service name');
+    if (capErr) {
+      this.serviceNameError = capErr;
+      this.serviceModalStep = 1;
+      this.messageService.add({ severity: 'error', summary: 'Validation Error', detail: capErr });
+      return;
+    }
     this.isSubmitting = true;
     const req$ = this.editingProjectServiceId
       ? this.api.updateProjectService(this.editingProjectServiceId, this.serviceForm)
@@ -830,9 +976,17 @@ export class ProjectsComponent implements OnInit, OnDestroy {
   }
 
   deleteProjectService(id: number): void {
-    if (!confirm('Delete this service and its payment history?')) return;
-    this.api.deleteProjectService(id).subscribe({
-      next: () => this.loadProjectServices(),
+    this.confirmationService.confirm({
+      header: 'Delete Service',
+      message: 'Delete this service and its payment history?',
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      accept: () => {
+        this.api.deleteProjectService(id).subscribe({
+          next: () => this.loadProjectServices(),
+        });
+      },
     });
   }
 

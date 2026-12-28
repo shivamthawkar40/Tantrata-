@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\StartsWithCapital;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreProjectRequest extends FormRequest
@@ -17,7 +18,7 @@ class StoreProjectRequest extends FormRequest
             'client_id' => 'required|exists:clients,id',
             'service_id' => 'required|exists:services,id',
             'staff_id' => 'nullable|exists:users,id',
-            'project_name' => 'nullable|string|max:255',
+            'project_name' => ['nullable', 'string', 'max:255', new StartsWithCapital('project name')],
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
             'domain_name' => 'nullable|string|max:255',

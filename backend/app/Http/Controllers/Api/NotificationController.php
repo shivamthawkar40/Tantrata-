@@ -18,7 +18,7 @@ class NotificationController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $logs = NotificationLog::with(['reminder', 'client', 'user'])
+        $logs = NotificationLog::with(['reminder.related', 'reminder.client', 'client', 'user'])
             ->latest('sent_at')
             ->latest('id')
             ->limit((int) $request->input('limit', 80))
@@ -73,36 +73,46 @@ class NotificationController extends Controller
     {
         $this->reminderService->ensureDefaultSettings();
 
-        return response()->json(ReminderSetting::all());
+        return response()->json(
+            ReminderSetting::where('billing_type', '!=', 'biennial')->get()
+        );
     }
 
     public function updateSettings(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'settings' => 'required|array',
-            'settings.*.billing_type' => 'required|string',
-            'settings.*.reminder_days' => 'required|integer|min:0|max:90',
+            'settings.*.billing_type' => 'required|string|in:monthly,yearly,custom',
+            'settings.*.reminder_days' => 'required|integer|min:0|max:365',
+            'settings.*.emails_per_day' => 'sometimes|integer|min:1|max:24',
             'settings.*.stages' => 'nullable|array',
             'settings.*.notification_enabled' => 'required|boolean',
             'settings.*.in_app_enabled' => 'required|boolean',
             'settings.*.email_enabled' => 'required|boolean',
-            'settings.*.repeat_enabled' => 'required|boolean',
+            'settings.*.repeat_enabled' => 'sometimes|boolean',
+            'settings.*.stop_on_acknowledge' => 'sometimes|boolean',
         ]);
+
+        ReminderSetting::where('billing_type', 'biennial')->delete();
 
         foreach ($validated['settings'] as $item) {
             ReminderSetting::updateOrCreate(
                 ['billing_type' => $item['billing_type']],
                 [
                     'reminder_days' => $item['reminder_days'],
+                    'emails_per_day' => max(1, (int) ($item['emails_per_day'] ?? 1)),
                     'stages' => $item['stages'] ?? [$item['reminder_days'], 1, 0],
                     'notification_enabled' => $item['notification_enabled'],
                     'in_app_enabled' => $item['in_app_enabled'],
                     'email_enabled' => $item['email_enabled'],
-                    'repeat_enabled' => $item['repeat_enabled'],
+                    'repeat_enabled' => $item['repeat_enabled'] ?? true,
+                    'stop_on_acknowledge' => $item['stop_on_acknowledge'] ?? true,
                 ]
             );
         }
 
-        return response()->json(ReminderSetting::all());
+        return response()->json(
+            ReminderSetting::where('billing_type', '!=', 'biennial')->get()
+        );
     }
 }

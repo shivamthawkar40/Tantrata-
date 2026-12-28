@@ -8,9 +8,11 @@ import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
 import { DdmmyyyyPipe, DdmmyyyyTimePipe, parseDDMMYYYYToISO } from '../../shared/date-format';
+import { formatINR } from '../../shared/currency-format';
+import { getCapitalizationError } from '../../shared/validation';
 import { DateInputComponent } from '../../shared/date-input.component';
 
 @Component({
@@ -36,6 +38,7 @@ import { DateInputComponent } from '../../shared/date-input.component';
 export class NotificationsComponent implements OnInit {
   private api = inject(ApiService);
   private messageService = inject(MessageService);
+  private confirmationService = inject(ConfirmationService);
   private cdr = inject(ChangeDetectorRef);
 
   subTab: 'dashboard' | 'all' | 'upcoming' | 'overdue' | 'history' | 'settings' = 'dashboard';
@@ -48,6 +51,7 @@ export class NotificationsComponent implements OnInit {
   services: any[] = [];
   projects: any[] = [];
   billings: any[] = [];
+  relatedRecordOptions: any[] = [];
 
   searchQuery = '';
   statusFilter = '';
@@ -58,6 +62,7 @@ export class NotificationsComponent implements OnInit {
   showReminderModal = false;
   reminderModalStep = 1;
   reminderFormError = '';
+  reminderTitleError = '';
   editingReminderId: number | null = null;
   newReminder: any = this.emptyReminder();
 
@@ -123,9 +128,11 @@ export class NotificationsComponent implements OnInit {
       category: 'Custom Reminder',
       due_date: today,
       reminder_date: today,
+      days_before_due: 5,
+      emails_per_day: 1,
+      stop_on_acknowledge: true,
       priority: 'medium',
       notification_type: 'both',
-      repeat_frequency: 'one_time',
       status: 'active',
     };
   }
@@ -146,14 +153,20 @@ export class NotificationsComponent implements OnInit {
     });
     this.api.getReminderSettings().subscribe({
       next: (res) => {
-        this.settings = res;
+        this.settings = (Array.isArray(res) ? res : [])
+          .filter((s: any) => (s.billing_type || '').toLowerCase() !== 'biennial')
+          .map((s: any) => ({
+            ...s,
+            emails_per_day: s.emails_per_day ?? 1,
+            stop_on_acknowledge: s.stop_on_acknowledge ?? true,
+          }));
         this.cdr.markForCheck();
       },
     });
     this.api.getClients().subscribe({ next: (res: any) => { this.clients = Array.isArray(res) ? res : (res?.data ?? []); this.cdr.markForCheck(); } });
-    this.api.getServices().subscribe({ next: (res: any) => { this.services = Array.isArray(res) ? res : (res?.data ?? []); this.cdr.markForCheck(); } });
-    this.api.getProjects().subscribe({ next: (res: any) => { this.projects = Array.isArray(res) ? res : (res?.data ?? []); this.cdr.markForCheck(); } });
-    this.api.getBillings().subscribe({ next: (res: any) => { this.billings = Array.isArray(res) ? res : (res?.data ?? []); this.cdr.markForCheck(); } });
+    this.api.getServices().subscribe({ next: (res: any) => { this.services = Array.isArray(res) ? res : (res?.data ?? []); this.rebuildRelatedRecordOptions(); this.cdr.markForCheck(); } });
+    this.api.getProjects().subscribe({ next: (res: any) => { this.projects = Array.isArray(res) ? res : (res?.data ?? []); this.rebuildRelatedRecordOptions(); this.cdr.markForCheck(); } });
+    this.api.getBillings().subscribe({ next: (res: any) => { this.billings = Array.isArray(res) ? res : (res?.data ?? []); this.rebuildRelatedRecordOptions(); this.cdr.markForCheck(); } });
   }
 
   loadReminders(): void {
@@ -177,27 +190,65 @@ export class NotificationsComponent implements OnInit {
     this.loadReminders();
   }
 
-  onRelatedModuleChange(): void {
+  onRelatedClientChange(): void {
     this.newReminder.related_id = null;
+    this.rebuildRelatedRecordOptions();
   }
 
-  get relatedRecordOptions(): any[] {
+  onRelatedModuleChange(): void {
+    this.newReminder.related_id = null;
+    this.rebuildRelatedRecordOptions();
+  }
+
+  rebuildRelatedRecordOptions(): void {
+    const cid = Number(this.newReminder.client_id || 0);
+
     if (this.newReminder.related_type === 'billings') {
-      return this.billings.map((b) => ({
+      const filteredBillings = cid
+        ? this.billings.filter((b) => Number(b.client_id || b.client?.id) === cid)
+        : this.billings;
+      this.relatedRecordOptions = filteredBillings.map((b) => ({
         label: b.domain_or_project
-          ? `${b.domain_or_project} — ₹${Number(b.amount || 0).toLocaleString('en-IN')}`
-          : `#${b.id} - ${b.service?.name || 'Bill'} (₹${b.amount})`,
+          ? `${b.domain_or_project} — ${formatINR(b.amount || 0, 0)}`
+          : `#${b.id} - ${b.service?.name || 'Bill'} (${formatINR(b.amount || 0, 0)})`,
         value: b.id,
       }));
+      return;
     }
+
     if (this.newReminder.related_type === 'services') {
-      return this.services.map((s) => ({
+      let filteredServices = this.services;
+      if (cid) {
+        const clientServiceIds = new Set<number>();
+        for (const p of this.projects) {
+          if (Number(p.client_id || p.client?.id) !== cid) continue;
+          if (p.service_id != null) clientServiceIds.add(Number(p.service_id));
+          if (p.service?.id != null) clientServiceIds.add(Number(p.service.id));
+          if (Array.isArray(p.project_services)) {
+            for (const ps of p.project_services) {
+              if (ps.service_id != null) clientServiceIds.add(Number(ps.service_id));
+            }
+          }
+        }
+        for (const b of this.billings) {
+          if (Number(b.client_id || b.client?.id) !== cid) continue;
+          if (b.service_id != null) clientServiceIds.add(Number(b.service_id));
+          if (b.service?.id != null) clientServiceIds.add(Number(b.service.id));
+        }
+        filteredServices = this.services.filter((s) => clientServiceIds.has(Number(s.id)));
+      }
+      this.relatedRecordOptions = filteredServices.map((s) => ({
         label: s.name || s.service_name || `Service #${s.id}`,
         value: s.id,
       }));
+      return;
     }
+
     if (this.newReminder.related_type === 'projects') {
-      return this.projects.map((p) => {
+      const filteredProjects = cid
+        ? this.projects.filter((p) => Number(p.client_id || p.client?.id) === cid)
+        : this.projects;
+      this.relatedRecordOptions = filteredProjects.map((p) => {
         const projName = (p.project_name || '').trim() || `Project #${p.id}`;
         const clientName = p.client?.name ? ` (${p.client.name})` : '';
         return {
@@ -205,18 +256,22 @@ export class NotificationsComponent implements OnInit {
           value: p.id,
         };
       });
+      return;
     }
-    return [];
+
+    this.relatedRecordOptions = [];
   }
 
   openCreateModal(): void {
     this.editingReminderId = null;
     this.reminderModalStep = 1;
     this.reminderFormError = '';
+    this.reminderTitleError = '';
     this.newReminder = this.emptyReminder();
     if (this.clients.length) {
       this.newReminder.client_id = this.clients[0].id;
     }
+    this.rebuildRelatedRecordOptions();
     this.showReminderModal = true;
   }
 
@@ -224,6 +279,7 @@ export class NotificationsComponent implements OnInit {
     this.editingReminderId = r.id;
     this.reminderModalStep = 1;
     this.reminderFormError = '';
+    this.reminderTitleError = '';
     const relType = r.related_type?.includes('Billing')
       ? 'billings'
       : r.related_type?.includes('Service')
@@ -240,11 +296,14 @@ export class NotificationsComponent implements OnInit {
       category: r.category,
       due_date: r.due_date ? String(r.due_date).slice(0, 10) : '',
       reminder_date: r.reminder_date ? String(r.reminder_date).slice(0, 10) : '',
+      days_before_due: r.days_before_due ?? 5,
+      emails_per_day: r.emails_per_day ?? 1,
+      stop_on_acknowledge: r.stop_on_acknowledge ?? true,
       priority: r.priority,
       notification_type: r.notification_type || 'both',
-      repeat_frequency: r.repeat_frequency || 'one_time',
       status: r.status || 'active',
     };
+    this.rebuildRelatedRecordOptions();
     this.showReminderModal = true;
   }
 
@@ -258,11 +317,11 @@ export class NotificationsComponent implements OnInit {
   saveReminder(): void {
     if (this.isSubmitting) return;
     this.reminderFormError = '';
+    this.reminderTitleError = '';
 
     const clientId = Number(this.newReminder.client_id || 0);
     const title = (this.newReminder.title || '').trim();
     const dueDate = this.normalizeIsoDate(this.newReminder.due_date);
-    const reminderDate = this.normalizeIsoDate(this.newReminder.reminder_date);
 
     if (!clientId) {
       this.reminderModalStep = 1;
@@ -272,10 +331,29 @@ export class NotificationsComponent implements OnInit {
     }
     if (!title) {
       this.reminderModalStep = 1;
+      this.reminderTitleError = 'Reminder title is required.';
       this.reminderFormError = 'Reminder title is required.';
       this.messageService.add({ severity: 'warn', summary: 'Required', detail: 'Please enter a reminder title in Step 1.' });
       return;
     }
+    const capErr = getCapitalizationError(title, 'Reminder title');
+    if (capErr) {
+      this.reminderModalStep = 1;
+      this.reminderTitleError = capErr;
+      this.reminderFormError = capErr;
+      this.messageService.add({ severity: 'error', summary: 'Validation Error', detail: capErr });
+      return;
+    }
+
+    const daysBefore = Math.max(0, Number(this.newReminder.days_before_due ?? 5));
+    const emailsPerDay = Math.max(1, Number(this.newReminder.emails_per_day ?? 1));
+    let reminderDate = this.normalizeIsoDate(this.newReminder.reminder_date);
+    if (!reminderDate && dueDate) {
+      const d = new Date(dueDate + 'T00:00:00');
+      d.setDate(d.getDate() - daysBefore);
+      reminderDate = d.toISOString().slice(0, 10);
+    }
+
     if (!dueDate) {
       this.reminderFormError = 'Please enter a valid Due Date (DD/MM/YYYY).';
       this.messageService.add({ severity: 'warn', summary: 'Invalid Date', detail: 'Please enter a valid Due Date (DD/MM/YYYY).' });
@@ -296,9 +374,11 @@ export class NotificationsComponent implements OnInit {
       category: this.newReminder.category || 'Custom Reminder',
       due_date: dueDate,
       reminder_date: reminderDate,
+      days_before_due: daysBefore,
+      emails_per_day: emailsPerDay,
+      stop_on_acknowledge: this.newReminder.stop_on_acknowledge ?? true,
       priority: this.newReminder.priority || 'medium',
       notification_type: this.newReminder.notification_type || 'both',
-      repeat_frequency: this.newReminder.repeat_frequency || 'one_time',
       status: this.newReminder.status || 'active',
     };
 
@@ -338,7 +418,16 @@ export class NotificationsComponent implements OnInit {
   }
 
   completeReminder(id: number): void {
-    this.api.completeReminder(id).subscribe({ next: () => this.loadAll() });
+    this.api.acknowledgeReminder(id).subscribe({
+      next: () => {
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Acknowledged',
+          detail: 'Reminder marked done — further daily emails stopped.',
+        });
+        this.loadAll();
+      },
+    });
   }
 
   cancelReminder(id: number): void {
@@ -374,10 +463,23 @@ export class NotificationsComponent implements OnInit {
   }
 
   saveSettings(): void {
-    this.api.updateReminderSettings(this.settings).subscribe({
+    const clean = this.settings
+      .filter((s: any) => (s.billing_type || '').toLowerCase() !== 'biennial')
+      .map((s: any) => ({
+        billing_type: s.billing_type,
+        reminder_days: Math.max(0, Number(s.reminder_days ?? 5)),
+        emails_per_day: Math.max(1, Number(s.emails_per_day ?? 1)),
+        notification_enabled: !!s.notification_enabled,
+        in_app_enabled: !!s.in_app_enabled,
+        email_enabled: !!s.email_enabled,
+        stop_on_acknowledge: s.stop_on_acknowledge !== false,
+      }));
+    this.api.updateReminderSettings(clean).subscribe({
       next: (res) => {
-        this.settings = res;
-        this.messageService.add({ severity: 'success', summary: 'Saved', detail: 'Multi-channel reminder settings updated.' });
+        this.settings = (Array.isArray(res) ? res : []).filter(
+          (s: any) => (s.billing_type || '').toLowerCase() !== 'biennial'
+        );
+        this.messageService.add({ severity: 'success', summary: 'Saved', detail: 'Reminder settings updated.' });
         this.cdr.markForCheck();
       },
     });
@@ -392,34 +494,50 @@ export class NotificationsComponent implements OnInit {
   }
 
   deleteLog(log: any): void {
-    if (!confirm('Delete this notification history item?')) return;
-    this.api.deleteNotification(log.id).subscribe({
-      next: () => {
-        this.notificationLogs = this.notificationLogs.filter((n) => n.id !== log.id);
-        this.messageService.add({ severity: 'success', summary: 'Deleted', detail: 'Notification history item deleted.' });
-        this.cdr.markForCheck();
-      },
-      error: (err) => {
-        this.messageService.add({ severity: 'error', summary: 'Failed', detail: err?.error?.message || 'Could not delete history item.' });
+    this.confirmationService.confirm({
+      header: 'Delete Notification',
+      message: 'Delete this notification history item?',
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      accept: () => {
+        this.api.deleteNotification(log.id).subscribe({
+          next: () => {
+            this.notificationLogs = this.notificationLogs.filter((n) => n.id !== log.id);
+            this.messageService.add({ severity: 'success', summary: 'Deleted', detail: 'Notification history item deleted.' });
+            this.cdr.markForCheck();
+          },
+          error: (err) => {
+            this.messageService.add({ severity: 'error', summary: 'Failed', detail: err?.error?.message || 'Could not delete history item.' });
+          },
+        });
       },
     });
   }
 
   clearAllHistory(): void {
     if (!this.notificationLogs.length || this.isClearingLogs) return;
-    if (!confirm('Are you sure you want to clear all notification history?')) return;
-    this.isClearingLogs = true;
-    this.api.clearNotifications().subscribe({
-      next: () => {
-        this.isClearingLogs = false;
-        this.notificationLogs = [];
-        this.messageService.add({ severity: 'success', summary: 'Cleared', detail: 'All notification history cleared.' });
-        this.cdr.markForCheck();
-      },
-      error: (err) => {
-        this.isClearingLogs = false;
-        this.messageService.add({ severity: 'error', summary: 'Failed', detail: err?.error?.message || 'Could not clear notification history.' });
-        this.cdr.markForCheck();
+    this.confirmationService.confirm({
+      header: 'Clear All History',
+      message: 'Are you sure you want to clear all notification history?',
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Clear All',
+      rejectLabel: 'Cancel',
+      accept: () => {
+        this.isClearingLogs = true;
+        this.api.clearNotifications().subscribe({
+          next: () => {
+            this.isClearingLogs = false;
+            this.notificationLogs = [];
+            this.messageService.add({ severity: 'success', summary: 'Cleared', detail: 'All notification history cleared.' });
+            this.cdr.markForCheck();
+          },
+          error: (err) => {
+            this.isClearingLogs = false;
+            this.messageService.add({ severity: 'error', summary: 'Failed', detail: err?.error?.message || 'Could not clear notification history.' });
+            this.cdr.markForCheck();
+          },
+        });
       },
     });
   }

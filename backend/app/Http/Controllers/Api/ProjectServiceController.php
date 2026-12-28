@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\ProjectServiceItem;
+use App\Rules\StartsWithCapital;
 use App\Services\ProjectServiceManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,7 +33,7 @@ class ProjectServiceController extends Controller
         $validated = $request->validate([
             'service_id' => 'nullable|exists:services,id',
             'staff_id' => 'nullable|exists:users,id',
-            'service_name' => 'required|string|max:255',
+            'service_name' => ['required', 'string', 'max:255', new StartsWithCapital('service name')],
             'description' => 'nullable|string',
             'start_date' => 'required|date',
             'renewal_date' => 'required|date|after_or_equal:start_date',
@@ -59,7 +60,7 @@ class ProjectServiceController extends Controller
         $validated = $request->validate([
             'service_id' => 'nullable|exists:services,id',
             'staff_id' => 'nullable|exists:users,id',
-            'service_name' => 'sometimes|required|string|max:255',
+            'service_name' => ['sometimes', 'required', 'string', 'max:255', new StartsWithCapital('service name')],
             'description' => 'nullable|string',
             'start_date' => 'sometimes|required|date',
             'renewal_date' => 'sometimes|required|date',

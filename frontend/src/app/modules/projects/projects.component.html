@@ -3,7 +3,7 @@
     <div class="proj-stat-card primary">
       <div>
         <div class="proj-stat-label">Total Quoted</div>
-        <div class="proj-stat-value">₹{{ allProjectsTotal | number:'1.2-2' }}</div>
+        <div class="proj-stat-value tabular-nums">{{ allProjectsTotal | inr }}</div>
       </div>
       <span class="proj-stat-icon">
         <i class="pi pi-wallet"></i>
@@ -13,7 +13,7 @@
     <div class="proj-stat-card success">
       <div>
         <div class="proj-stat-label">Collected</div>
-        <div class="proj-stat-value">₹{{ allProjectsCollected | number:'1.2-2' }}</div>
+        <div class="proj-stat-value tabular-nums">{{ allProjectsCollected | inr }}</div>
       </div>
       <span class="proj-stat-icon">
         <i class="pi pi-check-circle"></i>
@@ -23,7 +23,7 @@
     <div class="proj-stat-card danger">
       <div>
         <div class="proj-stat-label">Outstanding</div>
-        <div class="proj-stat-value">₹{{ allProjectsOutstanding | number:'1.2-2' }}</div>
+        <div class="proj-stat-value tabular-nums">{{ allProjectsOutstanding | inr }}</div>
       </div>
       <span class="proj-stat-icon">
         <i class="pi pi-exclamation-circle"></i>
@@ -32,18 +32,23 @@
   </div>
 
   <div class="card">
-    <div class="card-header">
-      <div>
-        <h3>All Projects</h3>
-        <p class="card-sub">Track client projects, assigned staff, and payment progress</p>
-      </div>
-      <div class="proj-header-toolbar">
+    <div class="proj-toolbar">
+      <div class="proj-toolbar-left">
         <div class="proj-search-wrap">
           <i class="pi pi-search"></i>
-          <input pInputText [(ngModel)]="localSearch" placeholder="Search projects, clients..." class="proj-search-input" />
+          <input pInputText [(ngModel)]="localSearch" (ngModelChange)="rebuildDerived()" placeholder="Search projects, clients..." class="proj-search-input" />
         </div>
-        <p-button label="Add Project" icon="pi pi-plus" (onClick)="openProjectModal()"></p-button>
+        <p-select
+          [options]="serviceFilterOptions"
+          [(ngModel)]="serviceFilterId"
+          (onChange)="rebuildDerived()"
+          optionLabel="name"
+          optionValue="id"
+          placeholder="Filter by Service"
+          [style]="{ minWidth: '170px' }"
+        ></p-select>
       </div>
+      <p-button label="Add Project" icon="pi pi-plus" size="small" (onClick)="openProjectModal()"></p-button>
     </div>
 
     <div *ngIf="!filteredProjects.length" class="empty-state">
@@ -53,26 +58,24 @@
     <p-table
       *ngIf="filteredProjects.length"
       [value]="filteredProjects"
+      dataKey="id"
       [paginator]="filteredProjects.length > 10"
       [rows]="10"
       [scrollable]="true"
-      [tableStyle]="{ 'min-width': '70rem' }"
+      [tableStyle]="{ 'min-width': '58rem' }"
       styleClass="p-datatable-sm p-datatable-striped"
     >
       <ng-template #header>
         <tr>
-          <th>Project Name</th>
-          <th>Client</th>
+          <th pSortableColumn="project_name">Project Name <p-sortIcon field="project_name"></p-sortIcon></th>
+          <th pSortableColumn="client.name">Client <p-sortIcon field="client.name"></p-sortIcon></th>
           <th>Company</th>
           <th>Service</th>
-          <th>Assigned To</th>
-          <th>Payment Plan</th>
-          <th>Total</th>
-          <th>Collected</th>
-          <th>Outstanding</th>
-          <th>Payment Type</th>
-          <th>Payment Mode</th>
-          <th pFrozenColumn alignFrozen="right" style="width: 130px;">Actions</th>
+          <th pSortableColumn="staff.name">Assigned To <p-sortIcon field="staff.name"></p-sortIcon></th>
+          <th pSortableColumn="_quoted" class="text-right">Total <p-sortIcon field="_quoted"></p-sortIcon></th>
+          <th pSortableColumn="_collected" class="text-right">Collected <p-sortIcon field="_collected"></p-sortIcon></th>
+          <th pSortableColumn="_outstanding" class="text-right">Outstanding <p-sortIcon field="_outstanding"></p-sortIcon></th>
+          <th pFrozenColumn alignFrozen="right" style="width: 96px; text-align: right;">Actions</th>
         </tr>
       </ng-template>
       <ng-template #body let-p>
@@ -81,51 +84,43 @@
           <td>{{ p.client?.name || ('Client #' + p.client_id) }}</td>
           <td>{{ p.client?.company_name || '-' }}</td>
           <td>
-            <div style="display: flex; flex-wrap: wrap; gap: 0.25rem; max-width: 240px;">
+            <div style="display: flex; flex-wrap: wrap; gap: 0.2rem; max-width: 220px;">
               <p-tag
-                *ngFor="let ps of p.project_services"
+                *ngFor="let ps of p.project_services; trackBy: trackById"
                 [value]="ps.service_name"
                 severity="info"
                 [rounded]="true"
-                [style]="{ 'font-size': '0.7rem', 'padding': '0.15rem 0.45rem' }"
+                [style]="{ 'font-size': '0.66rem', 'padding': '0.12rem 0.42rem' }"
               ></p-tag>
               <p-tag
                 *ngIf="!p.project_services?.length && p.service?.name"
                 [value]="p.service.name"
                 severity="info"
                 [rounded]="true"
-                [style]="{ 'font-size': '0.7rem', 'padding': '0.15rem 0.45rem' }"
+                [style]="{ 'font-size': '0.66rem', 'padding': '0.12rem 0.42rem' }"
               ></p-tag>
             </div>
           </td>
           <td>{{ p.staff?.name || '-' }}</td>
-          <td><p-tag [value]="p.payment_plan" severity="info" [rounded]="true"></p-tag></td>
-          <td style="font-weight: 700;" class="text-primary-ink">₹{{ getProjectQuoted(p) | number:'1.2-2' }}</td>
-          <td style="font-weight: 700;" class="text-success-ink">₹{{ getProjectCollected(p) | number:'1.2-2' }}</td>
-          <td style="font-weight: 700;" class="text-danger-ink">₹{{ getProjectOutstanding(p) | number:'1.2-2' }}</td>
-          <td>{{ p.payment_type || '-' }}</td>
-          <td>{{ p.payment_mode || '-' }}</td>
-          <td pFrozenColumn alignFrozen="right">
-            <div style="display: flex; gap: 0.25rem;">
+          <td style="font-weight: 700; text-align: right;" class="text-primary-ink tabular-nums">{{ p._quoted | inr }}</td>
+          <td style="font-weight: 700; text-align: right;" class="text-success-ink tabular-nums">{{ p._collected | inr }}</td>
+          <td style="font-weight: 700; text-align: right;" class="text-danger-ink tabular-nums">{{ p._outstanding | inr }}</td>
+          <td pFrozenColumn alignFrozen="right" style="text-align: right;">
+            <div style="display: inline-flex; gap: 0.2rem;">
               <p-button
                 icon="pi pi-bell"
                 severity="warn"
                 [text]="true"
                 [rounded]="true"
+                title="Set Reminder"
                 (onClick)="openProjectReminder(p)"
-              ></p-button>
-              <p-button
-                icon="pi pi-pencil"
-                severity="secondary"
-                [text]="true"
-                [rounded]="true"
-                (onClick)="openEditProject(p)"
               ></p-button>
               <p-button
                 icon="pi pi-trash"
                 severity="danger"
                 [text]="true"
                 [rounded]="true"
+                title="Delete Project"
                 (onClick)="deleteProject(p.id)"
               ></p-button>
             </div>
@@ -139,6 +134,7 @@
     [header]="editingProjectId ? 'Edit Project' : 'Add Project'"
     [(visible)]="showProjectModal"
     [modal]="true"
+    appendTo="body"
     [style]="{ width: '86rem', maxWidth: '98vw' }"
     [contentStyle]="{ padding: '0' }"
     [draggable]="false"
@@ -153,15 +149,15 @@
         <div class="proj-metric-chips">
           <div class="metric-chip primary">
             <span style="font-size: 0.68rem; font-weight: 600; color: var(--text-muted);">Total: </span>
-            <span style="font-size: 0.8rem; font-weight: 700; color: var(--text-primary);">₹{{ newProject.total_price_quoted | number:'1.0-0' }}</span>
+            <span style="font-size: 0.8rem; font-weight: 700; color: var(--text-primary);">{{ newProject.total_price_quoted | inr:0 }}</span>
           </div>
           <div class="metric-chip success">
             <span style="font-size: 0.68rem; font-weight: 600; color: var(--color-success);">Collected: </span>
-            <span style="font-size: 0.8rem; font-weight: 700; color: var(--color-success-text);">₹{{ projectGivenAmount | number:'1.0-0' }}</span>
+            <span style="font-size: 0.8rem; font-weight: 700; color: var(--color-success-text);">{{ projectGivenAmount | inr:0 }}</span>
           </div>
           <div class="metric-chip danger">
             <span style="font-size: 0.68rem; font-weight: 600; color: var(--color-danger);">Outstanding: </span>
-            <span style="font-size: 0.8rem; font-weight: 700; color: var(--color-danger-hover);">₹{{ projectDueAmount | number:'1.0-0' }}</span>
+            <span style="font-size: 0.8rem; font-weight: 700; color: var(--color-danger-hover);">{{ projectDueAmount | inr:0 }}</span>
           </div>
         </div>
       </div>
@@ -173,7 +169,8 @@
             <div class="proj-form-strip">
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
                 <label for="projName" class="proj-field-label">Project Name</label>
-                <input pInputText id="projName" [(ngModel)]="newProject.project_name" name="projName" placeholder="e.g. E-commerce Site" style="width: 100%;" />
+                <input pInputText id="projName" [(ngModel)]="newProject.project_name" (ngModelChange)="projectNameError = ''" [class.input-invalid]="!!projectNameError" name="projName" placeholder="e.g. E-commerce Site" style="width: 100%;" />
+                <span *ngIf="projectNameError" class="field-error-msg">{{ projectNameError }}</span>
               </div>
 
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
@@ -243,7 +240,7 @@
               No services selected in Step 1.
             </div>
 
-            <p-table *ngIf="step2Services.length" [value]="step2Services" styleClass="p-datatable-sm">
+            <p-table *ngIf="step2Services.length" [value]="step2Services" dataKey="service_id" styleClass="p-datatable-sm">
               <ng-template #header>
                 <tr>
                   <th style="width: 36px;"></th>
@@ -261,9 +258,9 @@
                   <td><i [class]="expandedServiceIndex === i ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" style="font-size: 0.75rem;"></i></td>
                   <td style="font-weight: 600;">{{ item.service_name }}</td>
                   <td><p-tag [value]="item.billing_frequency" severity="secondary" [rounded]="true"></p-tag></td>
-                  <td class="text-primary-ink" style="font-weight: 700;">₹{{ item.total_cost | number:'1.0-0' }}</td>
-                  <td class="text-success-ink" style="font-weight: 700;">₹{{ (item.payment_summary?.total_amount_received || 0) | number:'1.0-0' }}</td>
-                  <td class="text-danger-ink" style="font-weight: 700;">₹{{ (item.payment_summary?.outstanding_amount || 0) | number:'1.0-0' }}</td>
+                  <td class="text-primary-ink tabular-nums" style="font-weight: 700;">{{ item.total_cost | inr:0 }}</td>
+                  <td class="text-success-ink tabular-nums" style="font-weight: 700;">{{ (item.payment_summary?.total_amount_received || 0) | inr:0 }}</td>
+                  <td class="text-danger-ink tabular-nums" style="font-weight: 700;">{{ (item.payment_summary?.outstanding_amount || 0) | inr:0 }}</td>
                   <td [style.color]="item.payment_summary?.payment_status === 'Fully Paid' ? 'var(--color-success-text)' : item.payment_summary?.payment_status === 'Partially Paid' ? 'var(--color-warning-text)' : 'var(--color-danger)'" style="font-weight: 700;">
                     {{ item.payment_summary?.payment_status || 'Unpaid' }}
                   </td>
@@ -371,13 +368,13 @@
                         <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.4rem;">Payment History (By Cycle)</div>
                         <div *ngIf="!item.payments?.length && !item.periods?.length" style="font-size: 0.74rem; color: var(--text-subtle); padding: 0.5rem 0;">No payments recorded yet.</div>
                         <div *ngIf="item.periods?.length; else flatPayments" style="display: flex; flex-direction: column; gap: 0.45rem;">
-                          <div *ngFor="let per of item.periods" style="border: 1px solid var(--border-color); border-radius: 7px; padding: 0.35rem 0.45rem; background: var(--bg-hover);">
+                          <div *ngFor="let per of item.periods; trackBy: trackById" style="border: 1px solid var(--border-color); border-radius: 7px; padding: 0.35rem 0.45rem; background: var(--bg-hover);">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
                               <span style="font-size: 0.68rem; font-weight: 700; color: var(--text-primary);" class="tabular-nums">Cycle #{{ per.period_number }} ({{ per.start_date | ddmmyyyy }} → {{ per.renewal_date | ddmmyyyy }})</span>
-                              <span style="font-size: 0.64rem; font-weight: 600; color: var(--text-muted);">₹{{ per.total_cost | number:'1.0-0' }}</span>
+                              <span style="font-size: 0.64rem; font-weight: 600; color: var(--text-muted);">{{ per.total_cost | inr:0 }}</span>
                             </div>
                             <div *ngIf="!getPeriodPayments(item, per.id).length" style="font-size: 0.68rem; color: var(--text-subtle);">No payments in this cycle.</div>
-                            <div *ngFor="let pay of getPeriodPayments(item, per.id)" style="display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; padding: 0.25rem 0.35rem; background: var(--bg-surface); border-radius: 5px; font-size: 0.72rem; margin-top: 0.2rem;">
+                            <div *ngFor="let pay of getPeriodPayments(item, per.id); trackBy: trackById" style="display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; padding: 0.25rem 0.35rem; background: var(--bg-surface); border-radius: 5px; font-size: 0.72rem; margin-top: 0.2rem;">
                               <div style="display: flex; align-items: center; gap: 0.4rem; min-width: 0;">
                                 <span style="color: var(--text-muted); font-size: 0.68rem; white-space: nowrap;" class="tabular-nums">{{ pay.payment_date | ddmmyyyy }}</span>
                                 <span style="background: var(--bg-active); color: var(--text-primary); font-size: 0.62rem; font-weight: 600; padding: 0.08rem 0.35rem; border-radius: 999px; white-space: nowrap;">
@@ -386,13 +383,13 @@
                                 <span style="color: var(--text-secondary); font-size: 0.68rem; white-space: nowrap;">{{ pay.payment_method }}</span>
                                 <span *ngIf="pay.notes" style="color: var(--text-subtle); font-size: 0.68rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">· {{ pay.notes }}</span>
                               </div>
-                              <span style="font-weight: 700; color: var(--color-success-text); white-space: nowrap;">₹{{ pay.amount | number:'1.0-2' }}</span>
+                              <span style="font-weight: 700; color: var(--color-success-text); white-space: nowrap;">{{ pay.amount | inr }}</span>
                             </div>
                           </div>
                         </div>
                         <ng-template #flatPayments>
                           <div *ngIf="item.payments?.length" style="display: flex; flex-direction: column; gap: 0.35rem;">
-                            <div *ngFor="let pay of item.payments" style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.35rem 0.45rem; background: var(--bg-hover); border-radius: 6px; font-size: 0.74rem;">
+                            <div *ngFor="let pay of item.payments; trackBy: trackById" style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.35rem 0.45rem; background: var(--bg-hover); border-radius: 6px; font-size: 0.74rem;">
                               <div style="display: flex; align-items: center; gap: 0.45rem; min-width: 0;">
                                 <span style="color: var(--text-muted); font-size: 0.7rem; white-space: nowrap;" class="tabular-nums">{{ pay.payment_date | ddmmyyyy }}</span>
                                 <span style="background: var(--bg-active); color: var(--text-primary); font-size: 0.64rem; font-weight: 600; padding: 0.1rem 0.4rem; border-radius: 999px; white-space: nowrap;">
@@ -401,7 +398,7 @@
                                 <span style="color: var(--text-secondary); font-size: 0.7rem; white-space: nowrap;">{{ pay.payment_method }}</span>
                                 <span *ngIf="pay.notes" style="color: var(--text-subtle); font-size: 0.7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">· {{ pay.notes }}</span>
                               </div>
-                              <span style="font-weight: 700; color: var(--color-success-text); white-space: nowrap;">₹{{ pay.amount | number:'1.0-2' }}</span>
+                              <span style="font-weight: 700; color: var(--color-success-text); white-space: nowrap;">{{ pay.amount | inr }}</span>
                             </div>
                           </div>
                         </ng-template>
@@ -412,7 +409,7 @@
                         <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.4rem;">Activity &amp; Renewals</div>
                         <div *ngIf="!item.histories?.length" style="font-size: 0.74rem; color: var(--text-subtle); padding: 0.5rem 0;">No activity recorded yet.</div>
                         <div *ngIf="item.histories?.length" style="display: flex; flex-direction: column; gap: 0.3rem; border-left: 2px solid var(--border-color); margin-left: 0.35rem; padding-left: 0.6rem;">
-                          <ng-container *ngFor="let h of item.histories">
+                          <ng-container *ngFor="let h of item.histories; trackBy: trackById">
                             <div *ngIf="h.event_type === 'service_renewed' || h.title?.toLowerCase()?.includes('renew')"
                                  style="position: relative; display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; font-size: 0.72rem; padding: 0.3rem 0.5rem; background: var(--color-info-bg); border: 1px solid var(--color-info-border); border-radius: 6px;">
                               <div style="display: flex; align-items: center; gap: 0.35rem; min-width: 0;">
@@ -498,7 +495,7 @@
               No previous billing or payment history for this client.
             </div>
 
-            <p-table *ngIf="projectClientBillings.length" [value]="projectClientBillings" styleClass="p-datatable-sm p-datatable-striped">
+            <p-table *ngIf="projectClientBillings.length" [value]="projectClientBillings" dataKey="id" styleClass="p-datatable-sm p-datatable-striped">
               <ng-template #header>
                 <tr>
                   <th>Date &amp; Time</th>
@@ -511,7 +508,7 @@
                 <tr>
                   <td style="font-size: 0.8rem;" class="whitespace-nowrap tabular-nums">{{ (b.paid_at || b.created_at) | ddmmyyyyTime }}</td>
                   <td style="font-size: 0.8rem;">{{ b.notes || b.domain_or_project || '-' }}</td>
-                  <td style="font-weight: 700;" class="text-success-ink">₹{{ b.amount }}</td>
+                  <td style="font-weight: 700;" class="text-success-ink tabular-nums">{{ b.amount | inr }}</td>
                   <td><p-tag value="PAID" severity="success"></p-tag></td>
                 </tr>
               </ng-template>
@@ -536,6 +533,7 @@
     header="Set Project Reminder"
     [(visible)]="showReminderModal"
     [modal]="true"
+    appendTo="body"
     [style]="{ width: '54rem', maxWidth: '95vw' }"
     [contentStyle]="{ padding: '0' }"
     [draggable]="false"
@@ -570,8 +568,9 @@
 
           <div *ngIf="reminderModalStep === 1" style="display: flex; flex-direction: column; gap: 0.9rem;">
             <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-              <label style="font-weight: 600; font-size: 0.82rem;">Title *</label>
-              <input pInputText [(ngModel)]="projectReminder.title" name="prTitle" style="width: 100%;" />
+              <label style="font-weight: 600; font-size: 0.82rem;">Title <span class="req-star">*</span></label>
+              <input pInputText [(ngModel)]="projectReminder.title" (ngModelChange)="reminderTitleError = ''" [class.input-invalid]="!!reminderTitleError" name="prTitle" style="width: 100%;" />
+              <span *ngIf="reminderTitleError" class="field-error-msg">{{ reminderTitleError }}</span>
             </div>
             <div style="display: flex; flex-direction: column; gap: 0.25rem;">
               <label style="font-weight: 600; font-size: 0.82rem;">Description</label>
@@ -582,15 +581,25 @@
           <div *ngIf="reminderModalStep === 2" style="display: flex; flex-direction: column; gap: 0.9rem;">
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-weight: 600; font-size: 0.82rem;">Due Date (DD/MM/YYYY) *</label>
+                <label style="font-weight: 600; font-size: 0.82rem;">Due Date (DD/MM/YYYY) <span class="req-star">*</span></label>
                 <app-date-input [(ngModel)]="projectReminder.due_date" name="prDue" [required]="true"></app-date-input>
               </div>
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-weight: 600; font-size: 0.82rem;">Reminder Date (DD/MM/YYYY) *</label>
+                <label style="font-weight: 600; font-size: 0.82rem;">Reminder Date (DD/MM/YYYY) <span class="req-star">*</span></label>
                 <app-date-input [(ngModel)]="projectReminder.reminder_date" name="prRem" [required]="true"></app-date-input>
               </div>
             </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.75rem;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+              <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+                <label style="font-weight: 600; font-size: 0.82rem;">Days Before Due</label>
+                <p-inputnumber [(ngModel)]="projectReminder.days_before_due" name="prDaysBefore" [min]="0" [max]="365" [style]="{ width: '100%' }"></p-inputnumber>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+                <label style="font-weight: 600; font-size: 0.82rem;">Emails Per Day</label>
+                <p-inputnumber [(ngModel)]="projectReminder.emails_per_day" name="prEmailsPerDay" [min]="1" [max]="24" [style]="{ width: '100%' }"></p-inputnumber>
+              </div>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
                 <label style="font-weight: 600; font-size: 0.82rem;">Priority</label>
                 <p-select [options]="priorityOptions" [(ngModel)]="projectReminder.priority" name="prPrio" optionLabel="label" optionValue="value" appendTo="body" [style]="{ width: '100%' }"></p-select>
@@ -599,11 +608,11 @@
                 <label style="font-weight: 600; font-size: 0.82rem;">Type</label>
                 <p-select [options]="notificationTypeOptions" [(ngModel)]="projectReminder.notification_type" name="prType" optionLabel="label" optionValue="value" appendTo="body" [style]="{ width: '100%' }"></p-select>
               </div>
-              <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-weight: 600; font-size: 0.82rem;">Repeat</label>
-                <p-select [options]="paymentPlanOptions" [(ngModel)]="projectReminder.repeat_frequency" name="prRep" optionLabel="label" optionValue="value" appendTo="body" [style]="{ width: '100%' }"></p-select>
-              </div>
             </div>
+            <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text-secondary); background: var(--teal-soft); border: 1px solid var(--teal-border); border-radius: 8px; padding: 0.5rem 0.7rem; cursor: pointer;">
+              <input type="checkbox" [(ngModel)]="projectReminder.stop_on_acknowledge" name="prStopAck" />
+              <span>Keep sending daily reminders until acknowledged as done</span>
+            </label>
           </div>
         </div>
 
@@ -628,6 +637,7 @@
     [header]="(selectedProjectForServices?.project_name || 'Project') + ' — Services & Renewals'"
     [(visible)]="showProjectServicesModal"
     [modal]="true"
+    appendTo="body"
     [style]="{ width: '86rem', maxWidth: '98vw' }"
     [draggable]="false"
     [resizable]="false"
@@ -647,6 +657,7 @@
       <p-table
         *ngIf="projectServicesList.length"
         [value]="projectServicesList"
+        dataKey="id"
         [scrollable]="true"
         [tableStyle]="{ 'min-width': '62rem' }"
         styleClass="p-datatable-sm p-datatable-striped"
@@ -675,10 +686,10 @@
             </td>
             <td>{{ item.duration_label || '-' }}</td>
             <td><p-tag [value]="item.billing_frequency" severity="secondary" [rounded]="true"></p-tag></td>
-            <td style="font-weight: 700;" class="text-primary-ink">₹{{ item.total_cost | number:'1.2-2' }}</td>
+            <td style="font-weight: 700;" class="text-primary-ink tabular-nums">{{ item.total_cost | inr }}</td>
             <td>{{ item.payment_type === 'pre_payment' ? 'Pre-Payment' : item.payment_type === 'hybrid' ? 'Hybrid (50/50)' : 'Post-Payment' }}</td>
-            <td style="font-weight: 700;" class="text-success-ink">₹{{ (item.payment_summary?.total_amount_received || 0) | number:'1.2-2' }}</td>
-            <td style="font-weight: 700;" class="text-danger-ink">₹{{ (item.payment_summary?.outstanding_amount || 0) | number:'1.2-2' }}</td>
+            <td style="font-weight: 700;" class="text-success-ink tabular-nums">{{ (item.payment_summary?.total_amount_received || 0) | inr }}</td>
+            <td style="font-weight: 700;" class="text-danger-ink tabular-nums">{{ (item.payment_summary?.outstanding_amount || 0) | inr }}</td>
             <td>
               <p-tag
                 [value]="item.payment_summary?.payment_status || 'Unpaid'"
@@ -706,6 +717,7 @@
     [header]="editingProjectServiceId ? 'Edit Project Service' : 'Add Service to Project'"
     [(visible)]="showServiceFormModal"
     [modal]="true"
+    appendTo="body"
     [style]="{ width: '86rem', maxWidth: '98vw' }"
     [contentStyle]="{ padding: '0' }"
     [draggable]="false"
@@ -729,15 +741,15 @@
         <div class="preview-box" style="padding: 0.65rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.35rem;">
           <div class="metric-chip primary" style="padding: 0.35rem 0.25rem; border-radius: 6px;">
             <div style="font-size: 0.62rem; font-weight: 600; color: var(--text-muted);">Total</div>
-            <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-primary);">₹{{ (serviceForm.total_cost || 0) | number:'1.0-0' }}</div>
+            <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-primary);">{{ (serviceForm.total_cost || 0) | inr:0 }}</div>
           </div>
           <div class="metric-chip success" style="padding: 0.35rem 0.25rem; border-radius: 6px;">
             <div style="font-size: 0.62rem; font-weight: 600; color: var(--color-success);">Advance</div>
-            <div style="font-size: 0.72rem; font-weight: 700; color: var(--color-success-text);">₹{{ previewAdvanceAmount | number:'1.0-0' }}</div>
+            <div style="font-size: 0.72rem; font-weight: 700; color: var(--color-success-text);">{{ previewAdvanceAmount | inr:0 }}</div>
           </div>
           <div class="metric-chip danger" style="padding: 0.35rem 0.25rem; border-radius: 6px;">
             <div style="font-size: 0.62rem; font-weight: 600; color: var(--color-danger);">Post</div>
-            <div style="font-size: 0.72rem; font-weight: 700; color: var(--color-danger-hover);">₹{{ previewPostAmount | number:'1.0-0' }}</div>
+            <div style="font-size: 0.72rem; font-weight: 700; color: var(--color-danger-hover);">{{ previewPostAmount | inr:0 }}</div>
           </div>
         </div>
       </div>
@@ -758,8 +770,9 @@
                 <p-select [options]="services" [(ngModel)]="serviceForm.service_id" name="sfSvc" optionLabel="name" optionValue="id" placeholder="Custom Service" [showClear]="true" [filter]="true" appendTo="body" (onChange)="onMasterServiceSelect()" [style]="{ width: '100%' }"></p-select>
               </div>
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-weight: 600; font-size: 0.82rem;">Service Name *</label>
-                <input pInputText [(ngModel)]="serviceForm.service_name" name="sfName" placeholder="e.g. Domain Renewal" required style="width: 100%;" />
+                <label style="font-weight: 600; font-size: 0.82rem;">Service Name <span class="req-star">*</span></label>
+                <input pInputText [(ngModel)]="serviceForm.service_name" (ngModelChange)="serviceNameError = ''" [class.input-invalid]="!!serviceNameError" name="sfName" placeholder="e.g. Domain Renewal" required style="width: 100%;" />
+                <span *ngIf="serviceNameError" class="field-error-msg">{{ serviceNameError }}</span>
               </div>
             </div>
 
@@ -776,11 +789,11 @@
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-weight: 600; font-size: 0.82rem;">Start Date (DD/MM/YYYY) *</label>
+                <label style="font-weight: 600; font-size: 0.82rem;">Start Date (DD/MM/YYYY) <span class="req-star">*</span></label>
                 <app-date-input [(ngModel)]="serviceForm.start_date" name="sfStart" (ngModelChange)="recalculateRenewalDate()" [required]="true"></app-date-input>
               </div>
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-weight: 600; font-size: 0.82rem;">Renewal Date (DD/MM/YYYY) * ({{ calculatedDuration }})</label>
+                <label style="font-weight: 600; font-size: 0.82rem;">Renewal Date (DD/MM/YYYY) <span class="req-star">*</span> ({{ calculatedDuration }})</label>
                 <app-date-input [(ngModel)]="serviceForm.renewal_date" name="sfRenew" [required]="true"></app-date-input>
               </div>
             </div>
@@ -789,7 +802,7 @@
           <!-- STEP 2 -->
           <div *ngIf="serviceModalStep === 2" style="display: flex; flex-direction: column; gap: 1rem;">
             <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-              <label style="font-weight: 600; font-size: 0.82rem;">Total Service Cost (₹) *</label>
+              <label style="font-weight: 600; font-size: 0.82rem;">Total Service Cost (₹) <span class="req-star">*</span></label>
               <p-inputnumber [(ngModel)]="serviceForm.total_cost" name="sfCost" mode="currency" currency="INR" locale="en-IN" [min]="0" [style]="{ width: '100%' }"></p-inputnumber>
             </div>
 
@@ -849,15 +862,16 @@
     [header]="'Payments — ' + (selectedServiceForPayment?.service_name || '')"
     [(visible)]="showRecordPaymentModal"
     [modal]="true"
+    appendTo="body"
     [style]="{ width: '48rem', maxWidth: '95vw' }"
     [draggable]="false"
     [resizable]="false"
   >
     <div *ngIf="selectedServiceForPayment" style="display: flex; flex-direction: column; gap: 1rem;">
       <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; background: var(--bg-hover); border: 1px solid var(--border-color); border-radius: 10px; padding: 0.75rem;">
-        <div><span style="font-size: 0.72rem; color: var(--text-muted);">Total</span><div style="font-weight: 700;" class="text-primary-ink">₹{{ selectedServiceForPayment.payment_summary?.total_service_amount | number:'1.2-2' }}</div></div>
-        <div><span style="font-size: 0.72rem; color: var(--text-muted);">Received</span><div style="font-weight: 700;" class="text-success-ink">₹{{ selectedServiceForPayment.payment_summary?.total_amount_received | number:'1.2-2' }}</div></div>
-        <div><span style="font-size: 0.72rem; color: var(--text-muted);">Outstanding</span><div style="font-weight: 700;" class="text-danger-ink">₹{{ selectedServiceForPayment.payment_summary?.outstanding_amount | number:'1.2-2' }}</div></div>
+        <div><span style="font-size: 0.72rem; color: var(--text-muted);">Total</span><div style="font-weight: 700;" class="text-primary-ink tabular-nums">{{ selectedServiceForPayment.payment_summary?.total_service_amount | inr }}</div></div>
+        <div><span style="font-size: 0.72rem; color: var(--text-muted);">Received</span><div style="font-weight: 700;" class="text-success-ink tabular-nums">{{ selectedServiceForPayment.payment_summary?.total_amount_received | inr }}</div></div>
+        <div><span style="font-size: 0.72rem; color: var(--text-muted);">Outstanding</span><div style="font-weight: 700;" class="text-danger-ink tabular-nums">{{ selectedServiceForPayment.payment_summary?.outstanding_amount | inr }}</div></div>
       </div>
 
       <form (ngSubmit)="submitServicePayment()" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.75rem; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 10px; padding: 0.85rem;">
@@ -886,7 +900,7 @@
         </div>
       </form>
 
-      <p-table *ngIf="selectedServiceForPayment.payments?.length" [value]="selectedServiceForPayment.payments" styleClass="p-datatable-sm p-datatable-striped">
+      <p-table *ngIf="selectedServiceForPayment.payments?.length" [value]="selectedServiceForPayment.payments" dataKey="id" styleClass="p-datatable-sm p-datatable-striped">
         <ng-template #header>
           <tr>
             <th>Date</th>
@@ -902,43 +916,48 @@
             <td><p-tag [value]="pay.payment_stage" severity="info"></p-tag></td>
             <td>{{ pay.payment_method }}</td>
             <td>{{ pay.transaction_reference || '-' }}</td>
-            <td style="font-weight: 700;" class="text-success-ink">₹{{ pay.amount | number:'1.2-2' }}</td>
+            <td style="font-weight: 700;" class="text-success-ink tabular-nums">{{ pay.amount | inr }}</td>
           </tr>
         </ng-template>
       </p-table>
     </div>
   </p-dialog>
   <!-- QUICK ADD CLIENT MODAL -->
-  <p-dialog header="Quick Add Client" [(visible)]="showQuickClientModal" [modal]="true" [style]="{ width: '26rem' }" [draggable]="false">
-    <form (ngSubmit)="saveQuickClient()" style="display: flex; flex-direction: column; gap: 0.85rem; padding-top: 0.5rem;">
+  <p-dialog header="Quick Add Client" [(visible)]="showQuickClientModal" [modal]="true" appendTo="body" [style]="{ width: '26rem' }" [draggable]="false">
+    <form (ngSubmit)="saveQuickClient()" style="display: flex; flex-direction: column; gap: 0.8rem; padding-top: 0.4rem;" novalidate>
       <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-        <label style="font-size: 0.82rem; font-weight: 600;">Client Name *</label>
-        <input pInputText [(ngModel)]="quickClient.name" name="qcName" placeholder="e.g. Rahul Sharma" required style="width: 100%;" />
+        <label style="font-size: 0.8rem; font-weight: 600;">Client Name <span class="req-star">*</span></label>
+        <input pInputText [(ngModel)]="quickClient.name" (ngModelChange)="quickClientNameError = ''" [class.input-invalid]="!!quickClientNameError" name="qcName" placeholder="e.g. Rahul Sharma" required style="width: 100%;" />
+        <span *ngIf="quickClientNameError" class="field-error-msg">{{ quickClientNameError }}</span>
       </div>
       <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-        <label style="font-size: 0.82rem; font-weight: 600;">Phone (10 digits)</label>
-        <input pInputText [(ngModel)]="quickClient.phone" (input)="quickClient.phone = quickClient.phone.replace(/[^0-9]/g, '').slice(0, 10)" name="qcPhone" maxlength="10" placeholder="9876543210" style="width: 100%;" />
+        <label style="font-size: 0.8rem; font-weight: 600;">Phone (India +91)</label>
+        <div class="phone-input-group">
+          <span class="phone-prefix">+91</span>
+          <p-inputmask [(ngModel)]="quickClient.phone" name="qcPhone" mask="99999 99999" placeholder="98765 43210" [autoClear]="false" [style]="{ width: '100%' }"></p-inputmask>
+        </div>
       </div>
       <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-        <label style="font-size: 0.82rem; font-weight: 600;">Email</label>
+        <label style="font-size: 0.8rem; font-weight: 600;">Email</label>
         <input pInputText type="email" [(ngModel)]="quickClient.email" name="qcEmail" placeholder="rahul@example.com" style="width: 100%;" />
       </div>
-      <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
-        <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="showQuickClientModal = false"></p-button>
+      <div style="display: flex; justify-content: flex-end; gap: 0.45rem;">
+        <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="showQuickClientModal = false"></p-button>
         <p-button type="submit" label="Save Client" icon="pi pi-check" [disabled]="isSubmitting" [loading]="isSubmitting"></p-button>
       </div>
     </form>
   </p-dialog>
 
   <!-- QUICK ADD SERVICE MODAL -->
-  <p-dialog header="Quick Add Service" [(visible)]="showQuickServiceModal" [modal]="true" [style]="{ width: '24rem' }" [draggable]="false">
-    <form (ngSubmit)="saveQuickService()" style="display: flex; flex-direction: column; gap: 0.85rem; padding-top: 0.5rem;">
+  <p-dialog header="Quick Add Service" [(visible)]="showQuickServiceModal" [modal]="true" appendTo="body" [style]="{ width: '24rem' }" [draggable]="false">
+    <form (ngSubmit)="saveQuickService()" style="display: flex; flex-direction: column; gap: 0.8rem; padding-top: 0.4rem;" novalidate>
       <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-        <label style="font-size: 0.82rem; font-weight: 600;">Service Name *</label>
-        <input pInputText [(ngModel)]="quickService.name" name="qsName" placeholder="e.g. SSL Certificate" required style="width: 100%;" />
+        <label style="font-size: 0.8rem; font-weight: 600;">Service Name <span class="req-star">*</span></label>
+        <input pInputText [(ngModel)]="quickService.name" (ngModelChange)="quickServiceNameError = ''" [class.input-invalid]="!!quickServiceNameError" name="qsName" placeholder="e.g. SSL Certificate" required style="width: 100%;" />
+        <span *ngIf="quickServiceNameError" class="field-error-msg">{{ quickServiceNameError }}</span>
       </div>
-      <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
-        <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="showQuickServiceModal = false"></p-button>
+      <div style="display: flex; justify-content: flex-end; gap: 0.45rem;">
+        <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="showQuickServiceModal = false"></p-button>
         <p-button type="submit" label="Save Service" icon="pi pi-check" [disabled]="isSubmitting" [loading]="isSubmitting"></p-button>
       </div>
     </form>

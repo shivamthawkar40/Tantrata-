@@ -1,36 +1,46 @@
 <section>
   <div class="card">
-    <div class="card-header">
-      <div>
-        <h3>Services</h3>
-        <p class="card-sub">Manage service categories and status</p>
-      </div>
-      <div class="module-toolbar">
+    <div class="module-toolbar-row">
+      <div class="module-toolbar-left">
         <div class="module-search-wrap">
           <i class="pi pi-search"></i>
-          <input pInputText [(ngModel)]="localSearch" placeholder="Search services..." class="module-search-input" />
+          <input pInputText [(ngModel)]="localSearch" (ngModelChange)="updateFilteredServices()" placeholder="Search services..." class="module-search-input" />
         </div>
-        <p-button label="Add Service" icon="pi pi-plus" (onClick)="openServiceModal()"></p-button>
+        <p-select
+          [options]="statusFilterOptions"
+          [(ngModel)]="statusFilter"
+          (onChange)="updateFilteredServices()"
+          optionLabel="label"
+          optionValue="value"
+          placeholder="All Statuses"
+          [style]="{ minWidth: '145px' }"
+        ></p-select>
       </div>
+      <p-button label="Add Service" icon="pi pi-plus" size="small" (onClick)="openServiceModal()"></p-button>
     </div>
 
     <div *ngIf="!filteredServices.length" class="empty-state">No services found.</div>
 
-    <p-table *ngIf="filteredServices.length" [value]="filteredServices" styleClass="p-datatable-sm p-datatable-striped">
+    <p-table
+      *ngIf="filteredServices.length"
+      [value]="filteredServices"
+      dataKey="id"
+      [paginator]="filteredServices.length > 10"
+      [rows]="10"
+      styleClass="p-datatable-sm p-datatable-striped"
+    >
       <ng-template #header>
         <tr>
-          <th>Service Name</th>
-          <th>Status</th>
-          <th style="width: 110px; text-align: right;">Actions</th>
+          <th pSortableColumn="name">Service Name <p-sortIcon field="name"></p-sortIcon></th>
+          <th pSortableColumn="billing_cycle">Billing Cycle <p-sortIcon field="billing_cycle"></p-sortIcon></th>
+          <th pSortableColumn="is_active">Status <p-sortIcon field="is_active"></p-sortIcon></th>
+          <th style="width: 100px; text-align: right;">Actions</th>
         </tr>
       </ng-template>
       <ng-template #body let-s>
         <tr>
-          <td>
-            <span class="service-pill">
-              {{ s.name }}
-            </span>
-          </td>
+          <td><span class="service-pill">{{ s.name }}</span></td>
+          <td>{{ s.billing_cycle === 'one_time' ? 'One Time' : (s.billing_cycle | titlecase) }}</td>
           <td>
             <p-tag
               [value]="s.is_active !== false ? 'Active' : 'Inactive'"
@@ -38,7 +48,7 @@
             ></p-tag>
           </td>
           <td style="text-align: right;">
-            <div style="display: inline-flex; gap: 0.25rem;">
+            <div style="display: inline-flex; gap: 0.2rem;">
               <p-button
                 icon="pi pi-pencil"
                 severity="secondary"
@@ -66,17 +76,30 @@
     [header]="editingServiceId ? 'Edit Service' : 'Add Service'"
     [(visible)]="showServiceModal"
     [modal]="true"
-    [style]="{ width: '28rem' }"
+    appendTo="body"
+    [style]="{ width: '27rem' }"
     [draggable]="false"
     [resizable]="false"
   >
-    <form (ngSubmit)="saveService()" style="display: flex; flex-direction: column; gap: 1rem; padding-top: 0.5rem;">
-      <div style="display: flex; flex-direction: column; gap: 0.35rem;">
-        <label for="sName" style="font-weight: 600; font-size: 0.875rem;">Service Name *</label>
-        <input pInputText id="sName" [(ngModel)]="newService.name" name="sName" placeholder="e.g. Domain &amp; Hosting" required style="width: 100%;" />
+    <form (ngSubmit)="saveService()" style="display: flex; flex-direction: column; gap: 0.85rem; padding-top: 0.35rem;" novalidate>
+      <div *ngIf="formError && !serviceNameError" class="form-error-banner">{{ formError }}</div>
+      <div style="display: flex; flex-direction: column; gap: 0.28rem;">
+        <label for="sName" style="font-weight: 600; font-size: 0.8rem;">Service Name <span class="req-star">*</span></label>
+        <input
+          pInputText
+          id="sName"
+          [(ngModel)]="newService.name"
+          (ngModelChange)="serviceNameError = ''"
+          [class.input-invalid]="!!serviceNameError"
+          name="sName"
+          placeholder="e.g. Domain &amp; Hosting"
+          required
+          style="width: 100%;"
+        />
+        <span *ngIf="serviceNameError" class="field-error-msg">{{ serviceNameError }}</span>
       </div>
-      <div style="display: flex; flex-direction: column; gap: 0.35rem;">
-        <label for="sCycle" style="font-weight: 600; font-size: 0.875rem;">Default Billing Cycle</label>
+      <div style="display: flex; flex-direction: column; gap: 0.28rem;">
+        <label for="sCycle" style="font-weight: 600; font-size: 0.8rem;">Default Billing Cycle</label>
         <p-select
           inputId="sCycle"
           [options]="cycleOptions"
@@ -88,8 +111,8 @@
           [style]="{ width: '100%' }"
         ></p-select>
       </div>
-      <div style="display: flex; flex-direction: column; gap: 0.35rem;">
-        <label for="sActive" style="font-weight: 600; font-size: 0.875rem;">Status</label>
+      <div style="display: flex; flex-direction: column; gap: 0.28rem;">
+        <label for="sActive" style="font-weight: 600; font-size: 0.8rem;">Status</label>
         <p-select
           inputId="sActive"
           [options]="statusOptions"
@@ -102,7 +125,7 @@
         ></p-select>
       </div>
       <div class="modal-actions">
-        <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="showServiceModal = false"></p-button>
+        <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="showServiceModal = false"></p-button>
         <p-button type="submit" [label]="editingServiceId ? 'Update Service' : 'Save Service'" icon="pi pi-check" [disabled]="isSubmitting" [loading]="isSubmitting"></p-button>
       </div>
     </form>

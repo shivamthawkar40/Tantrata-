@@ -6,12 +6,22 @@ import { forkJoin, Subscription } from 'rxjs';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
+import { InputMaskModule } from 'primeng/inputmask';
+import { InputNumberModule } from 'primeng/inputnumber';
+import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
 import { SearchService } from '../../services/search.service';
 import { formatDateDDMMYYYY } from '../../shared/date-format';
+import { InrPipe, formatINR } from '../../shared/currency-format';
+import {
+  extractIndianPhoneDigits,
+  formatIndianPhoneDisplay,
+  formatPhoneForMask,
+  getCapitalizationError,
+} from '../../shared/validation';
 import { DateInputComponent } from '../../shared/date-input.component';
 import { AutoSetBadgeComponent } from '../../shared/auto-set-badge.component';
 
@@ -24,8 +34,12 @@ import { AutoSetBadgeComponent } from '../../shared/auto-set-badge.component';
     DialogModule,
     ButtonModule,
     InputTextModule,
+    InputMaskModule,
+    InputNumberModule,
+    SelectModule,
     TableModule,
     TagModule,
+    InrPipe,
     DateInputComponent,
     AutoSetBadgeComponent,
   ],
@@ -38,22 +52,76 @@ export class ClientsComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private cdr = inject(ChangeDetectorRef);
   private messageService = inject(MessageService);
+  private confirmationService = inject(ConfirmationService);
   private searchSub?: Subscription;
   private querySub?: Subscription;
   private pendingSelectClientId: number | null = null;
+  private pendingSelectProjectId: number | null = null;
 
   @Input() searchQuery = '';
   localSearch = '';
 
+  // PrimeNG Toolbar Controls
+  dueFilter: 'all' | 'due' | 'clear' = 'all';
+  sortOption: 'pinned' | 'name_asc' | 'name_desc' | 'due_desc' | 'due_asc' = 'pinned';
+
+  dueFilterOptions = [
+    { label: 'All Clients', value: 'all' },
+    { label: 'With Due Balance', value: 'due' },
+    { label: 'No Due (₹0.00)', value: 'clear' },
+  ];
+
+  sortSelectOptions = [
+    { label: 'Default Order', value: 'pinned' },
+    { label: 'Name (A–Z)', value: 'name_asc' },
+    { label: 'Name (Z–A)', value: 'name_desc' },
+    { label: 'Due: High to Low', value: 'due_desc' },
+    { label: 'Due: Low to High', value: 'due_asc' },
+  ];
+
+  frequencyOptions = [
+    { label: 'All Frequencies', value: 'all' },
+    { label: 'Monthly', value: 'monthly' },
+    { label: 'Yearly', value: 'yearly' },
+    { label: 'One Time', value: 'one_time' },
+    { label: 'Custom', value: 'custom' },
+  ];
+
+  billingFrequencyOptions = [
+    { label: 'One Time', value: 'one_time' },
+    { label: 'Monthly', value: 'monthly' },
+    { label: 'Yearly', value: 'yearly' },
+    { label: 'Custom', value: 'custom' },
+  ];
+
+  billingStatusOptions = [
+    { label: 'Unpaid', value: 'Unpaid' },
+    { label: 'Partial Paid', value: 'Partial Paid' },
+    { label: 'Full Paid', value: 'Full Paid' },
+  ];
+
   clients: any[] = [];
   allProjects: any[] = [];
   allBillings: any[] = [];
+  displayedClients: any[] = [];
   isLoadingClients = false;
+
+  // Cached selected-client derived state (prevents lag on mousemove/hover)
+  clientTotalQuoted = 0;
+  clientTotalPaid = 0;
+  clientTotalDue = 0;
+  sortedClientProjects: any[] = [];
+  filteredBillingProjects: any[] = [];
+  staffSelectOptions: any[] = [{ id: null, name: 'Unassigned' }];
+  private projectHistoryMap = new Map<number, any[]>();
+  private projectMissedLabelsMap = new Map<number, string[]>();
+  private projectMetaMap = new Map<number, any>();
 
   // Add / Edit Client Modal
   showClientModal = false;
   editingClientId: number | null = null;
   formError = '';
+  clientNameError = '';
   isSubmitting = false;
   private nameRegex = /^[\p{L}\s.'-]+$/u;
   private emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -78,6 +146,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
   isEditingClientDetails = false;
   isSavingClientDetails = false;
   clientDetailsError = '';
+  clientDetailsNameError = '';
   clientDetailsForm: any = {
     name: '',
     contact_person: '',
@@ -93,10 +162,12 @@ export class ClientsComponent implements OnInit, OnDestroy {
   staffList: any[] = [];
   expandedProjectAccordionId: number | null = null;
   inlineEditingProjectId: number | null = null;
+  inlineProjectNameError = '';
   inlineProjectForm: any = {};
   showAddProjectModal = false;
   editingProjectId: number | null = null;
   projectFormError = '';
+  projectNameError = '';
   isSavingProject = false;
   projectForm: any = this.getEmptyProjectForm();
 
@@ -113,7 +184,6 @@ export class ClientsComponent implements OnInit, OnDestroy {
     renewal_date: '',
     notes: '',
   };
-  billingStatusOptions = ['Unpaid', 'Partial Paid', 'Full Paid'];
 
   editingPaymentEntry: any = null;
   paymentEntryForm: any = {
@@ -135,22 +205,34 @@ export class ClientsComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.searchSub = this.searchService.query$.subscribe((q) => {
       this.searchQuery = q;
+      this.rebuildDisplayedClients();
       this.cdr.markForCheck();
     });
     this.querySub = this.route.queryParams.subscribe((params) => {
-      if (params['q']) {
-        this.localSearch = params['q'];
+      // Do NOT filter out other clients when coming from global search; pin matches to top instead
+      const targetTab = params['tab'];
+      if (targetTab === 'details' || targetTab === 'projects' || targetTab === 'billing') {
+        this.activeDetailTab = targetTab;
       }
       if (params['clientId']) {
         const cid = Number(params['clientId']);
+        const pid = params['projectId'] ? Number(params['projectId']) : null;
         if (!isNaN(cid)) {
           this.pendingSelectClientId = cid;
+          this.pendingSelectProjectId = pid && !isNaN(pid) ? pid : null;
           if (this.clients.length) {
             const match = this.clients.find((c) => Number(c.id) === cid);
-            if (match && this.selectedClientId !== cid) {
-              this.selectedClientId = cid;
-              this.loadClientDetail(cid);
+            if (match) {
+              if (this.selectedClientId !== cid) {
+                this.selectedClientId = cid;
+                this.loadClientDetail(cid);
+              }
+              if (this.pendingSelectProjectId) {
+                this.expandedProjectAccordionId = this.pendingSelectProjectId;
+                this.expandedBillingProjectId = this.pendingSelectProjectId;
+              }
               this.pendingSelectClientId = null;
+              this.pendingSelectProjectId = null;
             }
           }
         }
@@ -166,6 +248,15 @@ export class ClientsComponent implements OnInit, OnDestroy {
     this.querySub?.unsubscribe();
   }
 
+  trackById(_index: number, item: any): any {
+    return item?.id ?? _index;
+  }
+
+  trackByHistoryRow(index: number, row: any): any {
+    if (row?.isMissedPlaceholder) return `missed-${row.expectedDueDate || index}`;
+    return row?.id ?? index;
+  }
+
   loadClients(): void {
     this.isLoadingClients = true;
     forkJoin({
@@ -177,11 +268,18 @@ export class ClientsComponent implements OnInit, OnDestroy {
         this.clients = Array.isArray(clients) ? clients : (clients?.data || []);
         this.allProjects = Array.isArray(projects) ? projects : (projects?.data || []);
         this.allBillings = Array.isArray(billings) ? billings : (billings?.data || []);
+        this.rebuildDisplayedClients();
         this.isLoadingClients = false;
         if (this.pendingSelectClientId) {
           const cid = this.pendingSelectClientId;
+          const pid = this.pendingSelectProjectId;
           this.pendingSelectClientId = null;
+          this.pendingSelectProjectId = null;
           this.selectedClientId = cid;
+          if (pid) {
+            this.expandedProjectAccordionId = pid;
+            this.expandedBillingProjectId = pid;
+          }
           this.loadClientDetail(cid);
         }
         this.cdr.markForCheck();
@@ -190,6 +288,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
         this.api.getClients().subscribe({
           next: (res) => {
             this.clients = Array.isArray(res) ? res : [];
+            this.rebuildDisplayedClients();
             this.isLoadingClients = false;
             this.cdr.markForCheck();
           },
@@ -202,14 +301,192 @@ export class ClientsComponent implements OnInit, OnDestroy {
     });
   }
 
-  get filteredClients(): any[] {
-    const q = (this.localSearch || this.searchQuery).trim().toLowerCase();
-    if (!q) return this.clients;
-    return this.clients.filter((c) =>
-      [c.name, c.company_name, c.phone, c.email, c.gst_number, c.gst, c.notes].some((v) =>
-        (v || '').toString().toLowerCase().includes(q)
-      )
+  private matchesQuery(c: any, q: string): boolean {
+    if (!q) return false;
+    return [c.name, c.company_name, c.phone, c.email, c.gst_number, c.gst, c.notes].some((v) =>
+      (v || '').toString().toLowerCase().includes(q)
     );
+  }
+
+  /**
+   * Cached computation of displayedClients so PrimeNG p-table receives a STABLE
+   * array reference across change-detection cycles (eliminates lag & missed clicks).
+   */
+  rebuildDisplayedClients(): void {
+    const globalQ = (this.searchQuery || '').trim().toLowerCase();
+    const localQ = (this.localSearch || '').trim().toLowerCase();
+
+    // O(N) lookup maps instead of O(N*M) nested filtering per client
+    const quotedByClient = new Map<number, number>();
+    for (const p of this.allProjects) {
+      const cid = Number(p.client_id || p.client?.id);
+      if (!cid) continue;
+      const amt = Number(p.total_price_quoted ?? p.total_cost ?? p.price ?? 0) || 0;
+      quotedByClient.set(cid, (quotedByClient.get(cid) || 0) + amt);
+    }
+
+    const paidByClient = new Map<number, number>();
+    const unpaidByClient = new Map<number, number>();
+    for (const b of this.allBillings) {
+      const cid = Number(b.client_id || b.client?.id);
+      if (!cid) continue;
+      if (this.isPaidBillingStatus(b.status)) {
+        paidByClient.set(cid, (paidByClient.get(cid) || 0) + (Number(b.amount) || 0));
+      } else {
+        unpaidByClient.set(cid, (unpaidByClient.get(cid) || 0) + (Number(b.balance_due ?? b.amount ?? 0) || 0));
+      }
+    }
+
+    let list = this.clients.map((c) => {
+      const cid = Number(c.id);
+      let due: number;
+      if (this.selectedClientHistory && Number(this.selectedClientHistory.id) === cid) {
+        due = this.clientTotalDue;
+      } else {
+        const totalQuoted = quotedByClient.get(cid) || 0;
+        const totalPaid = paidByClient.get(cid) || 0;
+        due = totalQuoted > 0 ? Math.max(0, totalQuoted - totalPaid) : Math.max(0, unpaidByClient.get(cid) || 0);
+      }
+      return {
+        ...c,
+        _dueAmount: due,
+        _isPinnedMatch: !!globalQ && this.matchesQuery(c, globalQ),
+        _initials: this.getClientInitials(c.name),
+        _formattedPhone: this.formatPhone(c.phone),
+      };
+    });
+
+    if (localQ) {
+      list = list.filter((c) => this.matchesQuery(c, localQ));
+    }
+
+    if (this.dueFilter === 'due') {
+      list = list.filter((c) => c._dueAmount > 0);
+    } else if (this.dueFilter === 'clear') {
+      list = list.filter((c) => c._dueAmount === 0);
+    }
+
+    list.sort((a, b) => {
+      if (globalQ && a._isPinnedMatch !== b._isPinnedMatch) {
+        return a._isPinnedMatch ? -1 : 1;
+      }
+      if (this.sortOption === 'name_asc') {
+        return String(a.name || '').localeCompare(String(b.name || ''));
+      }
+      if (this.sortOption === 'name_desc') {
+        return String(b.name || '').localeCompare(String(a.name || ''));
+      }
+      if (this.sortOption === 'due_desc') {
+        return b._dueAmount - a._dueAmount;
+      }
+      if (this.sortOption === 'due_asc') {
+        return a._dueAmount - b._dueAmount;
+      }
+      return 0;
+    });
+
+    this.displayedClients = list;
+  }
+
+  getCachedProjectMeta(p: any): any {
+    return this.projectMetaMap.get(Number(p?.id)) || {};
+  }
+
+  getCachedMissedLabels(p: any): string[] {
+    return this.projectMissedLabelsMap.get(Number(p?.id)) || [];
+  }
+
+  getCachedHistory(p: any): any[] {
+    return this.projectHistoryMap.get(Number(p?.id)) || [];
+  }
+
+  rebuildSelectedClientView(): void {
+    const rawProjects = this.selectedClientHistory?.projects || [];
+    const sorted = [...rawProjects].sort((a: any, b: any) => (b.id || 0) - (a.id || 0));
+
+    let totalQuoted = 0;
+    let totalPaid = 0;
+    this.projectHistoryMap.clear();
+    this.projectMissedLabelsMap.clear();
+    this.projectMetaMap.clear();
+
+    for (const p of sorted) {
+      const pid = Number(p.id);
+      const quoted = this.getProjectQuoted(p);
+      const paid = this.getProjectPaid(p);
+      const remaining = Math.max(0, quoted - paid);
+      const freq = this.normalizeFrequency(this.getProjectFrequency(p));
+      const freqLabel = this.getFrequencyLabel(freq);
+      const status = this.getProjectBillingStatus(p);
+      const historyRows = this.getPaymentHistoryWithMissed(p).map((row: any) => {
+        if (row.isMissedPlaceholder) {
+          return {
+            ...row,
+            _formattedDueDate: this.formatDateDDMMMYYYY(row.expectedDueDate),
+          };
+        }
+        return {
+          ...row,
+          _displayDate: this.formatDateDDMMMYYYY(row.paid_at || row.billing_date),
+          _autoDate: this.isPaymentAutoDate(row, p),
+          _freqLabel: this.getFrequencyLabel(row.frequency || freq),
+          _monthInfo: this.getPaymentMonthInfo(row, p),
+        };
+      });
+      const missedLabels = this.getMissedMonthlyLabels(p);
+      const realPaymentCount = historyRows.filter((r: any) => !r.isMissedPlaceholder).length;
+      const canAddPayment = freq !== 'one_time' || (paid <= 0 && realPaymentCount === 0);
+
+      this.projectHistoryMap.set(pid, historyRows);
+      this.projectMissedLabelsMap.set(pid, missedLabels);
+      this.projectMetaMap.set(pid, {
+        serviceType: this.getProjectServiceType(p),
+        staffName: this.getProjectStaffName(p),
+        startDateLabel: this.formatDateDDMMMYYYY(p.start_date),
+        dueDateLabel: this.formatDateDDMMMYYYY(p.end_date || p.due_date || p.renewal_date),
+        quoted,
+        paid,
+        remaining,
+        frequency: freq,
+        frequencyLabel: freqLabel,
+        billingStatus: status,
+        statusClass: this.getStatusBadgeClass(status),
+        autoStartDate: this.isProjectAutoStartDate(p),
+        autoDueDate: this.isProjectAutoDueDate(p),
+        canAddPayment,
+      });
+
+      totalQuoted += quoted;
+      totalPaid += paid;
+    }
+
+    this.clientTotalQuoted = totalQuoted;
+    this.clientTotalPaid = totalPaid;
+    this.clientTotalDue = Math.max(0, totalQuoted - totalPaid);
+    this.sortedClientProjects = sorted;
+    this.rebuildFilteredBillingProjects();
+    this.rebuildDisplayedClients();
+  }
+
+  rebuildFilteredBillingProjects(): void {
+    const q = (this.billingSearch || '').trim().toLowerCase();
+    this.filteredBillingProjects = this.sortedClientProjects.filter((p: any) => {
+      const meta = this.projectMetaMap.get(Number(p.id)) || {};
+      if (this.billingFrequencyFilter !== 'all' && meta.frequency !== this.billingFrequencyFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        (p.project_name || '').toLowerCase().includes(q) ||
+        (meta.serviceType || '').toLowerCase().includes(q) ||
+        (meta.frequencyLabel || '').toLowerCase().includes(q) ||
+        (meta.billingStatus || '').toLowerCase().includes(q)
+      );
+    });
+  }
+
+  formatPhone(raw: string | null | undefined): string {
+    return formatIndianPhoneDisplay(raw);
   }
 
   getClientInitials(name: string): string {
@@ -244,7 +521,8 @@ export class ClientsComponent implements OnInit, OnDestroy {
     return Math.max(0, unpaidBills);
   }
 
-  selectClientRow(client: any): void {
+  selectClientRow(client: any, event?: Event): void {
+    event?.stopPropagation();
     if (this.selectedClientId === client.id) {
       this.closeClientDetail();
       return;
@@ -261,6 +539,14 @@ export class ClientsComponent implements OnInit, OnDestroy {
   closeClientDetail(): void {
     this.selectedClientId = null;
     this.selectedClientHistory = null;
+    this.sortedClientProjects = [];
+    this.filteredBillingProjects = [];
+    this.projectHistoryMap.clear();
+    this.projectMissedLabelsMap.clear();
+    this.projectMetaMap.clear();
+    this.clientTotalQuoted = 0;
+    this.clientTotalPaid = 0;
+    this.clientTotalDue = 0;
     this.isEditingClientDetails = false;
     this.inlineEditingProjectId = null;
   }
@@ -273,6 +559,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
         this.selectedClientHistory = res;
         this.isLoadingDetail = false;
         this.syncClientDetailsForm();
+        this.rebuildSelectedClientView();
         this.cdr.markForCheck();
       },
       error: () => {
@@ -289,7 +576,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
       name: c.name || '',
       contact_person: c.contact_person || c.name || '',
       company_name: c.company_name || '',
-      phone: (c.phone || '').replace(/^\+91\s*/, ''),
+      phone: formatPhoneForMask(c.phone),
       email: c.email || '',
       gst_number: c.gst_number || c.gst || '',
       notes: c.notes || '',
@@ -298,12 +585,14 @@ export class ClientsComponent implements OnInit, OnDestroy {
 
   startEditClientDetails(): void {
     this.clientDetailsError = '';
+    this.clientDetailsNameError = '';
     this.syncClientDetailsForm();
     this.isEditingClientDetails = true;
   }
 
   cancelEditClientDetails(): void {
     this.clientDetailsError = '';
+    this.clientDetailsNameError = '';
     this.isEditingClientDetails = false;
     this.syncClientDetailsForm();
   }
@@ -311,13 +600,21 @@ export class ClientsComponent implements OnInit, OnDestroy {
   saveClientDetails(): void {
     if (!this.selectedClientHistory?.id || this.isSavingClientDetails) return;
     this.clientDetailsError = '';
+    this.clientDetailsNameError = '';
 
     const name = (this.clientDetailsForm.name || '').trim();
     const email = (this.clientDetailsForm.email || '').trim();
-    const phoneDigits = String(this.clientDetailsForm.phone || '').replace(/[^0-9]/g, '');
+    const phoneDigits = extractIndianPhoneDigits(this.clientDetailsForm.phone);
 
     if (!name || !this.nameRegex.test(name)) {
-      this.clientDetailsError = 'Client name can only contain letters and spaces.';
+      this.clientDetailsNameError = 'Client name can only contain letters and spaces.';
+      this.clientDetailsError = this.clientDetailsNameError;
+      return;
+    }
+    const capErr = getCapitalizationError(name, 'Client name');
+    if (capErr) {
+      this.clientDetailsNameError = capErr;
+      this.clientDetailsError = capErr;
       return;
     }
     if (phoneDigits && !/^[6-9]\d{9}$/.test(phoneDigits)) {
@@ -349,6 +646,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
         };
         this.syncClientDetailsForm();
         this.clients = this.clients.map((c) => (c.id === res.id ? { ...c, ...res } : c));
+        this.rebuildDisplayedClients();
         this.api.logActivity({
           module: 'clients',
           action_type: 'Client Updated',
@@ -372,6 +670,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
   openClientModal(): void {
     this.editingClientId = null;
     this.formError = '';
+    this.clientNameError = '';
     this.newClient = { name: '', contact_person: '', company_name: '', phone: '', email: '', gst: '', notes: '' };
     this.showClientModal = true;
   }
@@ -379,12 +678,12 @@ export class ClientsComponent implements OnInit, OnDestroy {
   openEditClient(client: any): void {
     this.editingClientId = client.id;
     this.formError = '';
-    const rawPhone = (client.phone || '').replace(/^\+91\s*/, '');
+    this.clientNameError = '';
     this.newClient = {
       name: client.name || '',
       contact_person: client.contact_person || client.name || '',
       company_name: client.company_name || '',
-      phone: rawPhone,
+      phone: formatPhoneForMask(client.phone),
       email: client.email || '',
       gst: client.gst_number || client.gst || '',
       notes: client.notes || '',
@@ -393,7 +692,27 @@ export class ClientsComponent implements OnInit, OnDestroy {
   }
 
   saveClient(): void {
+    this.formError = '';
+    this.clientNameError = '';
+    const name = (this.newClient.name || '').trim();
     const emailVal = (this.newClient.email || '').trim();
+    const phoneDigits = extractIndianPhoneDigits(this.newClient.phone);
+
+    if (!name || !this.nameRegex.test(name)) {
+      this.clientNameError = 'Client name can only contain letters and spaces.';
+      this.formError = this.clientNameError;
+      return;
+    }
+    const capErr = getCapitalizationError(name, 'Client name');
+    if (capErr) {
+      this.clientNameError = capErr;
+      this.formError = capErr;
+      return;
+    }
+    if (phoneDigits && !/^[6-9]\d{9}$/.test(phoneDigits)) {
+      this.formError = 'Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.';
+      return;
+    }
     if (emailVal) {
       if (!this.emailRegex.test(emailVal)) {
         this.formError = 'Please enter a valid email address (e.g. name@gmail.com).';
@@ -406,20 +725,11 @@ export class ClientsComponent implements OnInit, OnDestroy {
       this.newClient.email = emailVal;
     }
 
-    this.formError = '';
-    const name = (this.newClient.name || '').trim();
-    const email = (this.newClient.email || '').trim();
-
-    if (!name || !this.nameRegex.test(name)) {
-      this.formError = 'Client name can only contain letters and spaces.';
-      return;
-    }
-
     const payload = {
       name,
       company_name: this.newClient.company_name?.trim() || null,
-      phone: this.newClient.phone ? `+91${String(this.newClient.phone).replace(/^\+91\s*/, '')}` : null,
-      email: email || null,
+      phone: phoneDigits ? `+91${phoneDigits}` : null,
+      email: emailVal || null,
       gst_number: (this.newClient.gst || '').trim().toUpperCase() || null,
       notes: this.newClient.notes?.trim() || null,
     };
@@ -458,21 +768,27 @@ export class ClientsComponent implements OnInit, OnDestroy {
     event?.stopPropagation();
     const target = this.clients?.find((c: any) => c.id === id);
     const label = target?.name ? `"${target.name}"` : 'this client';
-    if (!confirm(`Are you sure you want to delete ${label}?`)) {
-      return;
-    }
-    this.api.deleteClient(id).subscribe({
-      next: () => {
-        this.api.logActivity({
-          module: 'clients',
-          action_type: 'Client Deleted',
-          description: `Deleted client ${label}`,
+    this.confirmationService.confirm({
+      header: 'Delete Client',
+      message: `Are you sure you want to delete ${label}? This action cannot be undone.`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      accept: () => {
+        this.api.deleteClient(id).subscribe({
+          next: () => {
+            this.api.logActivity({
+              module: 'clients',
+              action_type: 'Client Deleted',
+              description: `Deleted client ${label}`,
+            });
+            this.messageService.add({ severity: 'info', summary: 'Deleted', detail: 'Client deleted' });
+            if (this.selectedClientId === id) {
+              this.closeClientDetail();
+            }
+            this.loadClients();
+          },
         });
-        this.messageService.add({ severity: 'info', summary: 'Deleted', detail: 'Client deleted' });
-        if (this.selectedClientId === id) {
-          this.closeClientDetail();
-        }
-        this.loadClients();
       },
     });
   }
@@ -489,26 +805,8 @@ export class ClientsComponent implements OnInit, OnDestroy {
   }
 
   // =========================================================
-  // Client 360 Totals & Formatting
+  // Client 360 Totals & Formatting (cached via rebuildSelectedClientView)
   // =========================================================
-  get clientTotalQuoted(): number {
-    return (this.selectedClientHistory?.projects || []).reduce(
-      (sum: number, p: any) => sum + this.getProjectQuoted(p),
-      0
-    );
-  }
-
-  get clientTotalPaid(): number {
-    return (this.selectedClientHistory?.projects || []).reduce(
-      (sum: number, p: any) => sum + this.getProjectPaid(p),
-      0
-    );
-  }
-
-  get clientTotalDue(): number {
-    return Math.max(0, this.clientTotalQuoted - this.clientTotalPaid);
-  }
-
   formatDateDDMMMYYYY(dateStr: any): string {
     return formatDateDDMMYYYY(dateStr);
   }
@@ -521,6 +819,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
       this.api.getServices().subscribe({
         next: (res: any) => {
           this.servicesList = Array.isArray(res) ? res : (res?.data || []);
+          if (this.selectedClientHistory) this.rebuildSelectedClientView();
           this.cdr.markForCheck();
         },
       });
@@ -529,15 +828,12 @@ export class ClientsComponent implements OnInit, OnDestroy {
       this.api.getStaff().subscribe({
         next: (res: any) => {
           this.staffList = Array.isArray(res) ? res : (res?.data || []);
+          this.staffSelectOptions = [{ id: null, name: 'Unassigned' }, ...this.staffList];
+          if (this.selectedClientHistory) this.rebuildSelectedClientView();
           this.cdr.markForCheck();
         },
       });
     }
-  }
-
-  get sortedClientProjects(): any[] {
-    const list = this.selectedClientHistory?.projects || [];
-    return [...list].sort((a: any, b: any) => (b.id || 0) - (a.id || 0));
   }
 
   toggleProjectAccordion(p: any): void {
@@ -554,6 +850,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
   startInlineEditProject(p: any, event?: Event): void {
     event?.stopPropagation();
     this.ensureProjectDropdownsLoaded();
+    this.inlineProjectNameError = '';
     this.expandedProjectAccordionId = p.id;
     this.inlineEditingProjectId = p.id;
     this.inlineProjectForm = {
@@ -567,13 +864,23 @@ export class ClientsComponent implements OnInit, OnDestroy {
   }
 
   cancelInlineEditProject(): void {
+    this.inlineProjectNameError = '';
     this.inlineEditingProjectId = null;
   }
 
   saveInlineProject(p: any): void {
     if (!this.selectedClientHistory?.id || this.isSavingProject) return;
-    if (!this.inlineProjectForm.project_name?.trim()) {
+    this.inlineProjectNameError = '';
+    const pname = (this.inlineProjectForm.project_name || '').trim();
+    if (!pname) {
+      this.inlineProjectNameError = 'Project name is required.';
       this.messageService.add({ severity: 'warn', summary: 'Required', detail: 'Project name is required.' });
+      return;
+    }
+    const capErr = getCapitalizationError(pname, 'Project name');
+    if (capErr) {
+      this.inlineProjectNameError = capErr;
+      this.messageService.add({ severity: 'error', summary: 'Validation Error', detail: capErr });
       return;
     }
     if (!this.inlineProjectForm.service_id) {
@@ -591,7 +898,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
 
     const payload = {
       client_id: this.selectedClientHistory.id,
-      project_name: this.inlineProjectForm.project_name.trim(),
+      project_name: pname,
       service_id: Number(this.inlineProjectForm.service_id),
       staff_id: this.inlineProjectForm.staff_id ? Number(this.inlineProjectForm.staff_id) : null,
       start_date: this.inlineProjectForm.start_date || null,
@@ -609,6 +916,8 @@ export class ClientsComponent implements OnInit, OnDestroy {
         this.selectedClientHistory.projects = this.selectedClientHistory.projects.map((x: any) =>
           x.id === p.id ? merged : x
         );
+        this.allProjects = this.allProjects.map((x: any) => (x.id === p.id ? { ...x, ...merged } : x));
+        this.rebuildSelectedClientView();
         this.isSavingProject = false;
         this.inlineEditingProjectId = null;
         this.api.logActivity({
@@ -621,7 +930,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
       },
       error: (err: any) => {
         this.isSavingProject = false;
-        this.messageService.add({ severity: 'error', summary: 'Error', detail: err?.error?.message || 'Failed to update project.' });
+        this.messageService.add({ severity: 'error', summary: 'Error', detail: this.extractApiError(err) });
         this.cdr.markForCheck();
       },
     });
@@ -643,14 +952,24 @@ export class ClientsComponent implements OnInit, OnDestroy {
     this.editingProjectId = null;
     this.projectForm = this.getEmptyProjectForm();
     this.projectFormError = '';
+    this.projectNameError = '';
     this.showAddProjectModal = true;
   }
 
   saveNewProject(): void {
     this.projectFormError = '';
+    this.projectNameError = '';
     if (!this.selectedClientHistory?.id || this.isSavingProject) return;
-    if (!this.projectForm.project_name?.trim()) {
-      this.projectFormError = 'Project name is required.';
+    const pname = (this.projectForm.project_name || '').trim();
+    if (!pname) {
+      this.projectNameError = 'Project name is required.';
+      this.projectFormError = this.projectNameError;
+      return;
+    }
+    const capErr = getCapitalizationError(pname, 'Project name');
+    if (capErr) {
+      this.projectNameError = capErr;
+      this.projectFormError = capErr;
       return;
     }
     if (!this.projectForm.service_id) {
@@ -664,7 +983,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
 
     const payload = {
       client_id: this.selectedClientHistory.id,
-      project_name: this.projectForm.project_name.trim(),
+      project_name: pname,
       service_id: Number(this.projectForm.service_id),
       staff_id: this.projectForm.staff_id ? Number(this.projectForm.staff_id) : null,
       payment_plan: 'one_time',
@@ -685,6 +1004,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
         if (!this.selectedClientHistory.projects) this.selectedClientHistory.projects = [];
         this.selectedClientHistory.projects = [merged, ...this.selectedClientHistory.projects];
         this.allProjects = [merged, ...this.allProjects];
+        this.rebuildSelectedClientView();
         this.isSavingProject = false;
         this.showAddProjectModal = false;
         this.expandedProjectAccordionId = merged.id;
@@ -698,7 +1018,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
       },
       error: (err: any) => {
         this.isSavingProject = false;
-        this.projectFormError = err?.error?.message || 'Failed to save project.';
+        this.projectFormError = this.extractApiError(err);
         this.cdr.markForCheck();
       },
     });
@@ -707,25 +1027,32 @@ export class ClientsComponent implements OnInit, OnDestroy {
   deleteClientProject(p: any, event?: Event): void {
     event?.stopPropagation();
     const name = p.project_name || 'Project #' + p.id;
-    if (!confirm(`Are you sure you want to delete "${name}"?`)) {
-      return;
-    }
-    this.api.deleteProject(p.id).subscribe({
-      next: () => {
-        if (this.selectedClientHistory?.projects) {
-          this.selectedClientHistory.projects = this.selectedClientHistory.projects.filter((x: any) => x.id !== p.id);
-        }
-        this.allProjects = this.allProjects.filter((x: any) => x.id !== p.id);
-        this.api.logActivity({
-          module: 'projects',
-          action_type: 'Project Deleted',
-          description: `Deleted project "${name}" for ${this.selectedClientHistory?.name || 'client'}`,
+    this.confirmationService.confirm({
+      header: 'Delete Project',
+      message: `Are you sure you want to delete "${name}"?`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      accept: () => {
+        this.api.deleteProject(p.id).subscribe({
+          next: () => {
+            if (this.selectedClientHistory?.projects) {
+              this.selectedClientHistory.projects = this.selectedClientHistory.projects.filter((x: any) => x.id !== p.id);
+            }
+            this.allProjects = this.allProjects.filter((x: any) => x.id !== p.id);
+            this.rebuildSelectedClientView();
+            this.api.logActivity({
+              module: 'projects',
+              action_type: 'Project Deleted',
+              description: `Deleted project "${name}" for ${this.selectedClientHistory?.name || 'client'}`,
+            });
+            this.messageService.add({ severity: 'success', summary: 'Deleted', detail: `"${name}" deleted.` });
+            this.cdr.markForCheck();
+          },
+          error: (err: any) => {
+            this.messageService.add({ severity: 'error', summary: 'Error', detail: err?.error?.message || 'Failed to delete project.' });
+          },
         });
-        this.messageService.add({ severity: 'success', summary: 'Deleted', detail: `"${name}" deleted.` });
-        this.cdr.markForCheck();
-      },
-      error: (err: any) => {
-        this.messageService.add({ severity: 'error', summary: 'Error', detail: err?.error?.message || 'Failed to delete project.' });
       },
     });
   }
@@ -753,25 +1080,8 @@ export class ClientsComponent implements OnInit, OnDestroy {
   }
 
   // =========================================================
-  // Billing Tab (Search, Frequency Filters, Table, History Accordion)
+  // Billing Tab (derived values cached in rebuildSelectedClientView)
   // =========================================================
-  get filteredBillingProjects(): any[] {
-    const list = this.sortedClientProjects;
-    const q = (this.billingSearch || '').trim().toLowerCase();
-    return list.filter((p: any) => {
-      const freq = this.normalizeFrequency(this.getProjectFrequency(p));
-      if (this.billingFrequencyFilter !== 'all' && freq !== this.billingFrequencyFilter) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        (p.project_name || '').toLowerCase().includes(q) ||
-        this.getProjectServiceType(p).toLowerCase().includes(q) ||
-        this.getProjectFrequencyLabel(p).toLowerCase().includes(q) ||
-        this.getProjectBillingStatus(p).toLowerCase().includes(q)
-      );
-    });
-  }
 
   normalizeFrequency(raw: string): string {
     const f = (raw || '').toLowerCase().trim();
@@ -870,9 +1180,6 @@ export class ClientsComponent implements OnInit, OnDestroy {
     this.expandedBillingProjectId = this.expandedBillingProjectId === p.id ? null : p.id;
   }
 
-  // Due Date Calculation:
-  // Monthly: +1 month minus 1 day (e.g. 01 Jan 2027 -> 31 Jan 2027)
-  // Yearly:  +1 year minus 1 day  (e.g. 01 Jan 2027 -> 31 Dec 2027)
   calcNextDueDate(startDate: string, freq?: string): string {
     if (!startDate) return '';
     const parts = startDate.slice(0, 10).split('-').map(Number);
@@ -1021,9 +1328,6 @@ export class ClientsComponent implements OnInit, OnDestroy {
     return `${y}-${m}-${day}`;
   }
 
-  // =========================================================
-  // Auto-Date Indicator Helpers
-  // =========================================================
   isProjectAutoStartDate(p: any): boolean {
     return p?.auto_start_date === true;
   }
@@ -1049,9 +1353,6 @@ export class ClientsComponent implements OnInit, OnDestroy {
     return !!bDate && !!rDate && rDate === this.calcNextDueDate(bDate, freq) && !b?.paid_at;
   }
 
-  // =========================================================
-  // Edit Billing Modal
-  // =========================================================
   openEditBillingModal(p: any, event?: Event): void {
     event?.stopPropagation();
     const bills = this.getBillingsForProject(p);
@@ -1111,7 +1412,6 @@ export class ClientsComponent implements OnInit, OnDestroy {
     const projectPayload = {
       client_id: this.selectedClientHistory.id,
       service_id: p.service_id || p.service?.id,
-      project_name: p.project_name,
       payment_plan: f.frequency === 'custom' ? 'one_time' : f.frequency,
       total_price_quoted: newTotalCost,
       status: p.status,
@@ -1134,10 +1434,11 @@ export class ClientsComponent implements OnInit, OnDestroy {
       },
     });
     this.allProjects = this.allProjects.map((x: any) => (x.id === p.id ? { ...x, total_price_quoted: newTotalCost, status: p.status } : x));
+    this.rebuildSelectedClientView();
     this.api.logActivity({
       module: 'billing',
       action_type: 'Billing Updated',
-      description: `Updated billing for "${p.project_name}" (Total Quoted: ₹${newTotalCost.toFixed(2)}, ${this.getFrequencyLabel(f.frequency)})`,
+      description: `Updated billing for "${p.project_name}" (Total Quoted: ${formatINR(newTotalCost)}, ${this.getFrequencyLabel(f.frequency)})`,
     });
     this.messageService.add({ severity: 'success', summary: 'Updated', detail: 'Billing details updated.' });
 
@@ -1145,9 +1446,6 @@ export class ClientsComponent implements OnInit, OnDestroy {
     this.cdr.markForCheck();
   }
 
-  // =========================================================
-  // Add / Edit Payment Entry Modal
-  // =========================================================
   openAddPaymentModal(p: any, event?: Event): void {
     event?.stopPropagation();
     const bills = this.getBillingsForProject(p);
@@ -1162,8 +1460,8 @@ export class ClientsComponent implements OnInit, OnDestroy {
     this.paymentAutoStart = chainedStart && (freq === 'monthly' || freq === 'yearly');
     this.paymentAutoDue = !!nextDue && (freq === 'monthly' || freq === 'yearly');
     this.paymentEntryForm = {
-      total_price_quoted: currentQuoted > 0 ? currentQuoted : '',
-      amount: '',
+      total_price_quoted: currentQuoted > 0 ? currentQuoted : null,
+      amount: null,
       frequency: freq,
       billing_date: startDate,
       renewal_date: nextDue || '',
@@ -1178,8 +1476,8 @@ export class ClientsComponent implements OnInit, OnDestroy {
     this.paymentAutoStart = b?.auto_payment_date === true;
     this.paymentAutoDue = b?.auto_due_date === true;
     this.paymentEntryForm = {
-      total_price_quoted: currentQuoted > 0 ? currentQuoted : '',
-      amount: b.amount ?? '',
+      total_price_quoted: currentQuoted > 0 ? currentQuoted : null,
+      amount: b.amount ?? null,
       frequency: this.normalizeFrequency(b.frequency || this.getProjectFrequency(p)),
       billing_date: b.billing_date ? String(b.billing_date).slice(0, 10) : '',
       renewal_date: b.renewal_date ? String(b.renewal_date).slice(0, 10) : '',
@@ -1217,16 +1515,20 @@ export class ClientsComponent implements OnInit, OnDestroy {
     const amountNum = hasAmount ? Number(rawAmount) : 0;
 
     if (this.editingPaymentEntry.isNew) {
-      if (!hasQuoted || isNaN(quotedNum) || quotedNum < 0) {
-        this.messageService.add({ severity: 'warn', summary: 'Required', detail: 'Please enter a valid Total Quoted (₹) amount.' });
+      const enteredRaw = f.total_price_quoted;
+      const hasEntered = enteredRaw !== '' && enteredRaw !== null && enteredRaw !== undefined;
+      const enteredNum = hasEntered ? Number(enteredRaw) : NaN;
+      if (!hasEntered || isNaN(enteredNum) || enteredNum <= 0) {
+        this.messageService.add({ severity: 'warn', summary: 'Required', detail: 'Please enter a valid amount (₹).' });
         return;
       }
 
-      // Immediately sync Total Quoted to the outer table, expanded summary bar, and backend project record
       const safeStart = f.billing_date || p.start_date || null;
       const safeEnd = f.renewal_date || p.end_date || null;
       const safePlan = f.frequency === 'custom' ? 'one_time' : (f.frequency || p.payment_plan || 'one_time');
-      p.total_price_quoted = quotedNum;
+      const existingQuoted = this.getProjectQuoted(p);
+      const updatedQuoted = existingQuoted > 0 ? existingQuoted : enteredNum;
+      p.total_price_quoted = updatedQuoted;
       p.payment_plan = safePlan;
       p.frequency = f.frequency || p.frequency;
       p.auto_start_date = this.paymentAutoStart;
@@ -1239,7 +1541,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
       }
 
       this.allProjects = this.allProjects.map((x: any) =>
-        x.id === p.id ? { ...x, total_price_quoted: quotedNum, payment_plan: safePlan, start_date: p.start_date, end_date: p.end_date } : x
+        x.id === p.id ? { ...x, total_price_quoted: updatedQuoted, payment_plan: safePlan, start_date: p.start_date, end_date: p.end_date } : x
       );
       if (this.selectedClientHistory?.projects) {
         this.selectedClientHistory.projects = [...this.selectedClientHistory.projects];
@@ -1248,9 +1550,8 @@ export class ClientsComponent implements OnInit, OnDestroy {
       const projectUpdatePayload: any = {
         client_id: this.selectedClientHistory.id,
         service_id: p.service_id || p.service?.id,
-        project_name: p.project_name,
         payment_plan: safePlan,
-        total_price_quoted: quotedNum,
+        total_price_quoted: updatedQuoted,
         start_date: p.start_date || null,
         end_date: p.end_date && p.start_date && p.end_date < p.start_date ? p.start_date : (p.end_date || null),
         project_notes: p.project_notes || null,
@@ -1260,30 +1561,17 @@ export class ClientsComponent implements OnInit, OnDestroy {
           const data = saved?.data || saved;
           if (data?.total_price_quoted !== undefined) {
             p.total_price_quoted = Number(data.total_price_quoted);
+            this.rebuildSelectedClientView();
           }
           this.cdr.markForCheck();
         },
         error: (err: any) => {
-          this.messageService.add({ severity: 'error', summary: 'Sync Error', detail: err?.error?.message || 'Could not save Total Quoted.' });
+          this.messageService.add({ severity: 'error', summary: 'Sync Error', detail: err?.error?.message || 'Could not update project billing.' });
         },
       });
 
       this.expandedBillingProjectId = p.id;
-
-      if (hasAmount && !isNaN(amountNum) && amountNum > 0) {
-        this.persistBillingEntry(p, { ...f, amount: amountNum });
-      } else {
-        this.api.logActivity({
-          module: 'billing',
-          action_type: 'Total Quoted Updated',
-          description: `Updated Total Quoted to ₹${quotedNum.toFixed(2)} for "${p.project_name}"`,
-        });
-        this.messageService.add({
-          severity: 'success',
-          summary: 'Saved',
-          detail: `Total Quoted updated to ₹${quotedNum.toLocaleString('en-IN', { minimumFractionDigits: 2 })}.`,
-        });
-      }
+      this.persistBillingEntry(p, { ...f, amount: enteredNum });
     } else {
       if (!hasAmount || isNaN(amountNum) || amountNum <= 0) {
         this.messageService.add({ severity: 'warn', summary: 'Required', detail: 'Please enter a valid payment amount.' });
@@ -1299,7 +1587,6 @@ export class ClientsComponent implements OnInit, OnDestroy {
           .updateProject(p.id, {
             client_id: this.selectedClientHistory.id,
             service_id: p.service_id || p.service?.id,
-            project_name: p.project_name,
             total_price_quoted: quotedNum,
           })
           .subscribe({ next: () => {}, error: () => {} });
@@ -1332,12 +1619,13 @@ export class ClientsComponent implements OnInit, OnDestroy {
       this.api.logActivity({
         module: 'billing',
         action_type: 'Payment Updated',
-        description: `Updated payment ₹${amountNum.toFixed(2)} for "${p.project_name}" (${this.formatDateDDMMMYYYY(b.billing_date)})`,
+        description: `Updated payment ${formatINR(amountNum)} for "${p.project_name}" (${this.formatDateDDMMMYYYY(b.billing_date)})`,
       });
       this.messageService.add({ severity: 'success', summary: 'Updated', detail: 'Payment entry updated.' });
     }
 
     this.editingPaymentEntry = null;
+    this.rebuildSelectedClientView();
     this.cdr.markForCheck();
   }
 
@@ -1391,7 +1679,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
     this.api.logActivity({
       module: 'billing',
       action_type: 'Payment Recorded',
-      description: `Recorded payment of ₹${amount.toFixed(2)} for "${p.project_name}" (${this.formatDateDDMMMYYYY(localEntry.billing_date)})`,
+      description: `Recorded payment of ${formatINR(amount)} for "${p.project_name}" (${this.formatDateDDMMMYYYY(localEntry.billing_date)})`,
     });
     this.allBillings = [localEntry, ...this.allBillings];
     this.messageService.add({ severity: 'success', summary: 'Saved', detail: 'Payment recorded successfully.' });
@@ -1400,39 +1688,45 @@ export class ClientsComponent implements OnInit, OnDestroy {
   deletePaymentEntry(b: any, p: any, event?: Event): void {
     event?.stopPropagation();
     const amountVal = Number(b?.amount || 0);
-    const formatted = amountVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    if (!confirm(`Delete this payment of ₹${formatted}?`)) {
-      return;
-    }
-
-    const finalizeRemoval = () => {
-      if (this.selectedClientHistory?.billings) {
-        this.selectedClientHistory.billings = this.selectedClientHistory.billings.filter((x: any) => x !== b && x.id !== b.id);
-      }
-      this.allBillings = this.allBillings.filter((x: any) => x !== b && x.id !== b.id);
-      this.api.logActivity({
-        module: 'billing',
-        action_type: 'Payment Deleted',
-        description: `Deleted payment of ₹${amountVal.toFixed(2)} from "${p?.project_name || 'Project'}" (${this.formatDateDDMMMYYYY(b?.paid_at || b?.billing_date)})`,
-      });
-      this.messageService.add({ severity: 'info', summary: 'Deleted', detail: `Payment of ₹${formatted} deleted.` });
-      this.cdr.markForCheck();
-    };
-
-    if (b?.id && b.id < 1000000000000) {
-      this.api.deleteBilling(b.id).subscribe({
-        next: () => finalizeRemoval(),
-        error: (err: any) => {
-          this.messageService.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: err?.error?.message || 'Failed to delete payment record.',
+    const formatted = formatINR(amountVal);
+    this.confirmationService.confirm({
+      header: 'Delete Payment',
+      message: `Delete this payment of ${formatted}?`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      accept: () => {
+        const finalizeRemoval = () => {
+          if (this.selectedClientHistory?.billings) {
+            this.selectedClientHistory.billings = this.selectedClientHistory.billings.filter((x: any) => x !== b && x.id !== b.id);
+          }
+          this.allBillings = this.allBillings.filter((x: any) => x !== b && x.id !== b.id);
+          this.rebuildSelectedClientView();
+          this.api.logActivity({
+            module: 'billing',
+            action_type: 'Payment Deleted',
+            description: `Deleted payment of ${formatted} from "${p?.project_name || 'Project'}" (${this.formatDateDDMMMYYYY(b?.paid_at || b?.billing_date)})`,
           });
+          this.messageService.add({ severity: 'info', summary: 'Deleted', detail: `Payment of ${formatted} deleted.` });
           this.cdr.markForCheck();
-        },
-      });
-    } else {
-      finalizeRemoval();
-    }
+        };
+
+        if (b?.id && b.id < 1000000000000) {
+          this.api.deleteBilling(b.id).subscribe({
+            next: () => finalizeRemoval(),
+            error: (err: any) => {
+              this.messageService.add({
+                severity: 'error',
+                summary: 'Error',
+                detail: err?.error?.message || 'Failed to delete payment record.',
+              });
+              this.cdr.markForCheck();
+            },
+          });
+        } else {
+          finalizeRemoval();
+        }
+      },
+    });
   }
 }

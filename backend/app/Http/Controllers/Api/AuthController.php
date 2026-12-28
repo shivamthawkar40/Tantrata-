@@ -9,6 +9,7 @@ use App\Models\ApiToken;
 use App\Models\NotificationLog;
 use App\Models\Reminder;
 use App\Models\User;
+use App\Rules\StartsWithCapital;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -43,8 +44,9 @@ class AuthController extends Controller
         ActivityLog::create([
             'module' => 'auth',
             'action_type' => 'Admin Login',
-            'actor' => $user->name,
+            'actor' => $this->formatActor($user),
             'description' => "Signed in to Tantrata CRM ({$user->email})",
+            'meta' => ['user_id' => $user->id, 'user_role' => $user->role],
         ]);
 
         return response()->json([
@@ -74,8 +76,9 @@ class AuthController extends Controller
             ActivityLog::create([
                 'module' => 'auth',
                 'action_type' => 'Admin Logout',
-                'actor' => $user->name,
+                'actor' => $this->formatActor($user),
                 'description' => "Signed out of Tantrata CRM ({$user->email})",
+                'meta' => ['user_id' => $user->id, 'user_role' => $user->role],
             ]);
         }
 
@@ -87,7 +90,7 @@ class AuthController extends Controller
         $user = $request->user();
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
+            'name' => ['required', 'string', 'max:120', new StartsWithCapital('admin name')],
             'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
             'phone' => ['nullable', 'string', 'max:20', 'regex:/^(\+91[\-\s]?)?[6-9]\d{9}$/'],
             'email_notifications_enabled' => ['sometimes', 'boolean'],
@@ -109,8 +112,9 @@ class AuthController extends Controller
         ActivityLog::create([
             'module' => 'auth',
             'action_type' => 'Profile Updated',
-            'actor' => $user->name,
+            'actor' => $this->formatActor($user),
             'description' => "Updated admin profile & notification preferences ({$user->email}" . ($user->phone ? ", {$user->phone}" : '') . ')',
+            'meta' => ['user_id' => $user->id, 'user_role' => $user->role],
         ]);
 
         return response()->json([
@@ -141,11 +145,23 @@ class AuthController extends Controller
         ActivityLog::create([
             'module' => 'auth',
             'action_type' => 'Password Changed',
-            'actor' => $user->name,
+            'actor' => $this->formatActor($user),
             'description' => "Changed account password for {$user->email}",
+            'meta' => ['user_id' => $user->id, 'user_role' => $user->role],
         ]);
 
         return response()->json(['message' => 'Password updated successfully.']);
+    }
+
+    private function formatActor(User $user): string
+    {
+        $role = match ($user->role) {
+            'super_admin' => 'Super Admin',
+            'admin' => 'Admin',
+            'staff' => 'Staff',
+            default => ucfirst(str_replace('_', ' ', (string) ($user->role ?: 'User'))),
+        };
+        return "{$user->name} ({$role})";
     }
 
     public function testNotifications(Request $request): JsonResponse

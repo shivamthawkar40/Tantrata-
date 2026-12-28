@@ -1,2 +1,16 @@
-<p-toast position="top-right"></p-toast>
+<p-toast position="top-right" [baseZIndex]="11000"></p-toast>
+<p-confirmDialog
+  appendTo="body"
+  [baseZIndex]="10000"
+  [draggable]="false"
+  [closable]="true"
+  [closeOnEscape]="true"
+  [dismissableMask]="true"
+  defaultFocus="reject"
+  styleClass="tantrata-confirm-dialog"
+  maskStyleClass="tantrata-confirm-mask"
+  [style]="{ width: '26rem', maxWidth: '94vw' }"
+  rejectButtonStyleClass="p-button-outlined p-button-secondary"
+  acceptButtonStyleClass="p-button-danger"
+></p-confirmDialog>
 <router-outlet></router-outlet>

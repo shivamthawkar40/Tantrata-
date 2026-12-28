@@ -55,6 +55,11 @@ class ReminderController extends Controller
         return response()->json($this->reminderService->complete($reminder));
     }
 
+    public function acknowledge(Reminder $reminder): JsonResponse
+    {
+        return response()->json($this->reminderService->complete($reminder));
+    }
+
     public function snooze(Request $request, Reminder $reminder): JsonResponse
     {
         $validated = $request->validate([

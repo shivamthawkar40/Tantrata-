@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, inject, ChangeDetectorRef, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Subscription } from 'rxjs';
+import { Subscription, forkJoin } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
@@ -10,11 +10,12 @@ import { SelectModule } from 'primeng/select';
 import { ApiService } from '../../services/api.service';
 import { SearchService } from '../../services/search.service';
 import { DdmmyyyyPipe } from '../../shared/date-format';
+import { InrPipe, formatINR } from '../../shared/currency-format';
 
 @Component({
   selector: 'app-billings',
   standalone: true,
-  imports: [CommonModule, FormsModule, ButtonModule, InputTextModule, TableModule, TagModule, SelectModule, DdmmyyyyPipe],
+  imports: [CommonModule, FormsModule, ButtonModule, InputTextModule, TableModule, TagModule, SelectModule, DdmmyyyyPipe, InrPipe],
   templateUrl: './billings.component.html',
   styleUrl: './billings.component.scss',
 })
@@ -32,11 +33,20 @@ export class BillingsComponent implements OnInit, OnDestroy {
   allBillingsUnfiltered: any[] = [];
   clients: any[] = [];
   projects: any[] = [];
+  clientGroups: any[] = [];
   expandedClientId: number | null = null;
 
   billingFilter = 'all';
+  frequencyOptions = [
+    { label: 'All Frequencies', value: 'all' },
+    { label: 'Monthly', value: 'monthly' },
+    { label: 'Yearly', value: 'yearly' },
+    { label: 'One Time', value: 'one_time' },
+    { label: 'Custom', value: 'custom' },
+  ];
+
   filterOptions = [
-    { label: 'All', value: 'all' },
+    { label: 'All Statuses', value: 'all' },
     { label: 'Unpaid / Pending', value: 'pending' },
     { label: 'Partial Paid', value: 'partial' },
     { label: 'Full Paid', value: 'paid' },
@@ -46,6 +56,7 @@ export class BillingsComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.searchSub = this.searchService.query$.subscribe((q) => {
       this.searchQuery = q;
+      this.rebuildClientGroups();
       this.cdr.markForCheck();
     });
     this.loadAll();
@@ -55,36 +66,38 @@ export class BillingsComponent implements OnInit, OnDestroy {
     this.searchSub?.unsubscribe();
   }
 
+  trackByGroup(_index: number, g: any): any {
+    return g?.client?.id ?? _index;
+  }
+
   loadAll(): void {
-    this.loadBillings();
-    this.api.getBillings().subscribe({
-      next: (res: any) => {
-        this.allBillingsUnfiltered = Array.isArray(res) ? res : (res?.data || []);
+    forkJoin({
+      billings: this.api.getBillings(),
+      clients: this.api.getClients(),
+      projects: this.api.getProjects(),
+    }).subscribe({
+      next: ({ billings, clients, projects }: any) => {
+        const list = Array.isArray(billings) ? billings : (billings?.data || []);
+        this.allBillingsUnfiltered = list;
+        this.billings = list;
+        this.clients = Array.isArray(clients) ? clients : (clients?.data || []);
+        this.projects = Array.isArray(projects) ? projects : (projects?.data || []);
+        this.rebuildClientGroups();
         this.cdr.markForCheck();
       },
-    });
-    this.api.getClients().subscribe({
-      next: (res: any) => {
-        this.clients = Array.isArray(res) ? res : (res?.data || []);
-        this.cdr.markForCheck();
-      },
-    });
-    this.api.getProjects().subscribe({
-      next: (res: any) => {
-        this.projects = Array.isArray(res) ? res : (res?.data || []);
+      error: () => {
         this.cdr.markForCheck();
       },
     });
   }
 
   loadBillings(): void {
-    const apiStatus = this.billingFilter === 'partial' ? 'all' : this.billingFilter;
-    this.api.getBillings(apiStatus).subscribe({
-      next: (res: any) => {
-        this.billings = Array.isArray(res) ? res : (res?.data || []);
-        this.cdr.markForCheck();
-      },
-    });
+    this.rebuildClientGroups();
+    this.cdr.markForCheck();
+  }
+
+  onFilterChange(): void {
+    this.rebuildClientGroups();
   }
 
   markPaid(id: number): void {
@@ -94,7 +107,7 @@ export class BillingsComponent implements OnInit, OnDestroy {
         this.api.logActivity({
           module: 'billing',
           action_type: 'Payment Recorded',
-          description: `Marked bill #${id} (${bill?.domain_or_project || 'Service'}) as Paid (₹${Number(bill?.amount || 0).toFixed(2)})`,
+          description: `Marked bill #${id} (${bill?.domain_or_project || 'Service'}) as Paid (${formatINR(bill?.amount || 0)})`,
         });
         this.loadAll();
       },
@@ -149,7 +162,7 @@ export class BillingsComponent implements OnInit, OnDestroy {
     return 'danger';
   }
 
-  get clientGroups(): any[] {
+  rebuildClientGroups(): void {
     const map = new Map<number, any>();
 
     for (const c of this.clients) {
@@ -161,44 +174,33 @@ export class BillingsComponent implements OnInit, OnDestroy {
         totalPaid: 0,
         totalPending: 0,
         overallStatus: 'Unpaid',
+        overallSeverity: 'danger',
       });
-    }
-
-    for (const p of this.projects) {
-      const cid = p.client_id || p.client?.id;
-      if (!cid) continue;
-      if (!map.has(cid)) {
-        map.set(cid, {
-          client: p.client || { id: cid, name: 'Client #' + cid },
-          projects: [],
-          billings: [],
-          totalQuoted: 0,
-          totalPaid: 0,
-          totalPending: 0,
-          overallStatus: 'Unpaid',
-        });
-      }
-      const g = map.get(cid);
-      const quoted = Number(p.total_price_quoted ?? p.price ?? 0) || 0;
-      const paid = this.getProjectPaid(p);
-      const pending = Math.max(0, quoted - paid);
-      const status = this.getProjectStatus(p);
-
-      g.projects.push({
-        ...p,
-        _quoted: quoted,
-        _paid: paid,
-        _pending: pending,
-        _status: status,
-      });
-      g.totalQuoted += quoted;
-      g.totalPaid += paid;
-      g.totalPending += pending;
     }
 
     const billingList = this.allBillingsUnfiltered.length ? this.allBillingsUnfiltered : this.billings;
+    const paidByProjectId = new Map<number, number>();
+    const paidByClientAndName = new Map<string, number>();
+    const paidByClientAndService = new Map<string, number>();
+
     for (const b of billingList) {
-      const cid = b.client_id || b.client?.id;
+      const cid = Number(b.client_id || b.client?.id);
+      if (this.isPaidBillingStatus(b.status)) {
+        const amt = Number(b.amount) || 0;
+        if (b.project_id != null) {
+          const pid = Number(b.project_id);
+          paidByProjectId.set(pid, (paidByProjectId.get(pid) || 0) + amt);
+        } else {
+          if (b.domain_or_project) {
+            const key = `${cid}::${String(b.domain_or_project).trim().toLowerCase()}`;
+            paidByClientAndName.set(key, (paidByClientAndName.get(key) || 0) + amt);
+          }
+          if (b.service_id != null) {
+            const skey = `${cid}::${Number(b.service_id)}`;
+            paidByClientAndService.set(skey, (paidByClientAndService.get(skey) || 0) + amt);
+          }
+        }
+      }
       if (!cid) continue;
       if (!map.has(cid)) {
         map.set(cid, {
@@ -209,9 +211,60 @@ export class BillingsComponent implements OnInit, OnDestroy {
           totalPaid: 0,
           totalPending: 0,
           overallStatus: 'Unpaid',
+          overallSeverity: 'danger',
         });
       }
       map.get(cid).billings.push(b);
+    }
+
+    for (const p of this.projects) {
+      const cid = Number(p.client_id || p.client?.id);
+      if (!cid) continue;
+      if (!map.has(cid)) {
+        map.set(cid, {
+          client: p.client || { id: cid, name: 'Client #' + cid },
+          projects: [],
+          billings: [],
+          totalQuoted: 0,
+          totalPaid: 0,
+          totalPending: 0,
+          overallStatus: 'Unpaid',
+          overallSeverity: 'danger',
+        });
+      }
+      const g = map.get(cid);
+      const quoted = Number(p.total_price_quoted ?? p.price ?? 0) || 0;
+      let computedFromBills = 0;
+      if (p.id != null && paidByProjectId.has(Number(p.id))) {
+        computedFromBills = paidByProjectId.get(Number(p.id)) || 0;
+      } else if (p.project_name) {
+        const key = `${cid}::${String(p.project_name).trim().toLowerCase()}`;
+        computedFromBills = paidByClientAndName.get(key) || 0;
+      } else if (p.service_id != null) {
+        const skey = `${cid}::${Number(p.service_id)}`;
+        computedFromBills = paidByClientAndService.get(skey) || 0;
+      }
+      const paid = Math.max(computedFromBills, Number(p.paid_amount ?? 0) || 0);
+      const pending = Math.max(0, quoted - paid);
+      const explicit = (p.status || '').toString().trim();
+      let status: 'Full Paid' | 'Partial Paid' | 'Unpaid' = 'Unpaid';
+      if (explicit === 'Full Paid' || explicit === 'Paid' || (quoted > 0 && paid >= quoted)) {
+        status = 'Full Paid';
+      } else if (explicit === 'Partial Paid' || (paid > 0 && paid < quoted)) {
+        status = 'Partial Paid';
+      }
+
+      g.projects.push({
+        ...p,
+        _quoted: quoted,
+        _paid: paid,
+        _pending: pending,
+        _status: status,
+        _severity: this.getStatusSeverity(status),
+      });
+      g.totalQuoted += quoted;
+      g.totalPaid += paid;
+      g.totalPending += pending;
     }
 
     let groups = Array.from(map.values()).map((g) => {
@@ -224,6 +277,7 @@ export class BillingsComponent implements OnInit, OnDestroy {
       } else {
         g.overallStatus = 'Unpaid';
       }
+      g.overallSeverity = this.getStatusSeverity(g.overallStatus);
       return g;
     });
 
@@ -244,25 +298,20 @@ export class BillingsComponent implements OnInit, OnDestroy {
 
     if (this.frequencyFilter !== 'all') {
       groups = groups.filter((g) =>
-        g.projects.some((p: any) => {
-          const plan = (p.payment_plan || 'one_time').toLowerCase();
-          return plan === this.frequencyFilter;
-        })
+        g.projects.some((p: any) => (p.payment_plan || 'one_time').toLowerCase() === this.frequencyFilter)
       );
     }
 
     if (this.billingFilter === 'pending') {
-      return groups.filter((g) => g.totalPending > 0 || g.overallStatus === 'Unpaid');
+      groups = groups.filter((g) => g.totalPending > 0 || g.overallStatus === 'Unpaid');
+    } else if (this.billingFilter === 'partial') {
+      groups = groups.filter((g) => g.overallStatus === 'Partial Paid');
+    } else if (this.billingFilter === 'paid') {
+      groups = groups.filter((g) => g.overallStatus === 'Full Paid');
+    } else if (this.billingFilter === 'overdue') {
+      groups = groups.filter((g) => g.billings.some((b: any) => (b.status || '').toLowerCase() === 'overdue'));
     }
-    if (this.billingFilter === 'partial') {
-      return groups.filter((g) => g.overallStatus === 'Partial Paid');
-    }
-    if (this.billingFilter === 'paid') {
-      return groups.filter((g) => g.overallStatus === 'Full Paid');
-    }
-    if (this.billingFilter === 'overdue') {
-      return groups.filter((g) => g.billings.some((b: any) => (b.status || '').toLowerCase() === 'overdue'));
-    }
-    return groups;
+
+    this.clientGroups = groups;
   }
 }

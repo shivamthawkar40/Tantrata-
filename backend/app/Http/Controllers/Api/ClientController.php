@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Client;
+use App\Rules\StartsWithCapital;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -17,7 +18,7 @@ class ClientController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:120', 'regex:/^[\pL\s.\'-]+$/u'],
+            'name' => ['required', 'string', 'max:120', 'regex:/^[\pL\s.\'-]+$/u', new StartsWithCapital('client name')],
             'company_name' => ['nullable', 'string', 'max:150'],
             'phone' => ['nullable', 'string', 'max:20', 'regex:/^(\+91[\-\s]?)?[6-9]\d{9}$/', 'unique:clients,phone'],
             'email' => ['nullable', 'email:rfc', 'max:150', 'unique:clients,email'],
@@ -58,7 +59,7 @@ class ClientController extends Controller
     public function update(Request $request, Client $client)
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:120', 'regex:/^[\pL\s.\'-]+$/u'],
+            'name' => ['required', 'string', 'max:120', 'regex:/^[\pL\s.\'-]+$/u', new StartsWithCapital('client name')],
             'company_name' => ['nullable', 'string', 'max:150'],
             'phone' => ['nullable', 'string', 'max:20', 'regex:/^(\+91[\-\s]?)?[6-9]\d{9}$/', Rule::unique('clients', 'phone')->ignore($client->id)],
             'email' => ['nullable', 'email:rfc', 'max:150', Rule::unique('clients', 'email')->ignore($client->id)],

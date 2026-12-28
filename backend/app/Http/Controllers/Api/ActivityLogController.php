@@ -46,12 +46,29 @@ class ActivityLogController extends Controller
             'meta' => ['nullable', 'array'],
         ]);
 
+        $user = $request->user();
+        $roleLabel = match ($user?->role) {
+            'super_admin' => 'Super Admin',
+            'admin' => 'Admin',
+            'staff' => 'Staff',
+            default => $user?->role ? ucfirst(str_replace('_', ' ', $user->role)) : null,
+        };
+        $actorName = $user?->name ?: ($validated['actor'] ?? 'Admin');
+        $formattedActor = $roleLabel ? "{$actorName} ({$roleLabel})" : $actorName;
+
+        $meta = $validated['meta'] ?? [];
+        if ($user) {
+            $meta['user_id'] = $user->id;
+            $meta['user_email'] = $user->email;
+            $meta['user_role'] = $user->role;
+        }
+
         $log = ActivityLog::create([
             'module' => $validated['module'],
             'action_type' => $validated['action_type'],
-            'actor' => $validated['actor'] ?? ($request->user()?->name ?? 'Admin'),
+            'actor' => $formattedActor,
             'description' => $validated['description'],
-            'meta' => $validated['meta'] ?? null,
+            'meta' => $meta ?: null,
         ]);
 
         return response()->json($log, 201);
@@ -59,19 +76,15 @@ class ActivityLogController extends Controller
 
     public function destroy(ActivityLog $activityLog): JsonResponse
     {
-        $activityLog->delete();
-
-        return response()->json(['message' => 'Activity log entry deleted.']);
+        return response()->json([
+            'message' => 'Activity log entries are read-only and cannot be deleted.',
+        ], 403);
     }
 
     public function clearAll(): JsonResponse
     {
-        $count = ActivityLog::count();
-        ActivityLog::query()->delete();
-
         return response()->json([
-            'message' => "Cleared {$count} activity log entries.",
-            'deleted_count' => $count,
-        ]);
+            'message' => 'Activity log entries are read-only and cannot be cleared.',
+        ], 403);
     }
 }

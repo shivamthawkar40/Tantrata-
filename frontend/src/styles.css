@@ -1,116 +1,129 @@
 ﻿@import "primeicons/primeicons.css";
 
 /* =========================================================
-   Tantrata Editorial Warm Minimalist Fintech Theme (60-30-10)
-   - Primary Canvas (60%):          #EBE4DC (Warm Sand Cream)
-   - Elevated Card & Sidebar:       #F5F1EC (Soft Alabaster)
-   - Featured Dark / Primary Ink:   #232321 (Deep Charcoal)
-   - Muted Text & Secondary Icons:  #7A746E (Warm Taupe Gray)
-   - Primary Accent (10%):          #C8A97E (Muted Amber Gold)
-   - Dividers / Borders / Outlines: #D8CFC6 (Stone Outline)
-   - Light Text on Dark Surfaces:   #EBE4DC (Warm Cream)
-   Strictly NO pure #F5F1EC or pure #232321 anywhere in UI.
+   Tantrata Clean Light Mint / Teal Reference Theme
+   - Main Page Canvas:              #F4FBFB (Soft Mint-White)
+   - Secondary Surface Tint:        #F7FAFA
+   - Sidebar & Card Surface:        #FFFFFF (Pure Clean White)
+   - Subtle Border / Divider:       #E5ECEC
+   - Active Brand Accent Gradient:  #1CA99F -> #38B2AC (Teal)
+   - Hero Payable Card:             #FFF1EB (Soft Peach/Orange Tint)
+   - Hero Quoted Card:              #E9F9F1 (Soft Mint/Green Tint)
    ========================================================= */
 :root {
   color-scheme: light;
 
-  /* Exact 60-30-10 Editorial Palette */
-  --canvas: #EBE4DC;
-  --surface: #F5F1EC;
-  --charcoal: #232321;
-  --charcoal-soft: #2E2D2A;
-  --taupe: #7A746E;
-  --amber: #C8A97E;
-  --amber-soft: #E5D6BF;
-  --amber-deep: #9E7C4E;
-  --stone: #D8CFC6;
-  --cream: #EBE4DC;
+  /* Core Brand & Theme Tokens */
+  --canvas: #F4FBFB;
+  --canvas-alt: #F7FAFA;
+  --surface: #FFFFFF;
+  --teal: #1CA99F;
+  --teal-light: #38B2AC;
+  --teal-deep: #0F766E;
+  --teal-soft: #E6F7F5;
+  --teal-border: #BCE6E2;
+  --teal-gradient: linear-gradient(135deg, #1CA99F 0%, #38B2AC 100%);
+  --teal-gradient-hover: linear-gradient(135deg, #17948B 0%, #2FA39D 100%);
 
-  /* Semantic Aliases */
-  --obsidian: var(--charcoal);
-  --obsidian-soft: var(--charcoal-soft);
-  --obsidian-active: var(--charcoal);
-  --obsidian-border: #3A3834;
+  --charcoal: #1E293B;
+  --charcoal-soft: #334155;
+  --taupe: #64748B;
+  --amber: #F59E0B;
+  --amber-soft: #FEF3C7;
+  --amber-deep: #D97706;
+  --stone: #E5ECEC;
+  --cream: #FFFFFF;
 
-  --violet: var(--charcoal);
-  --violet-hover: #33322E;
-  --violet-active: var(--charcoal);
-  --violet-soft: #EAE1D5;
-  --lavender: var(--amber-soft);
-  --lavender-text: var(--charcoal);
+  /* Semantic Aliases (legacy variable compatibility) */
+  --obsidian: var(--teal);
+  --obsidian-soft: var(--teal-light);
+  --obsidian-active: var(--teal-deep);
+  --obsidian-border: var(--teal-border);
+
+  --violet: var(--teal);
+  --violet-hover: #17948B;
+  --violet-active: var(--teal-deep);
+  --violet-soft: #E6F7F5;
+  --lavender: #E6F7F5;
+  --lavender-text: var(--teal-deep);
   --warm-surface: var(--surface);
 
   /* Core Surfaces */
-  --bg-canvas: #EBE4DC;
-  --bg-surface: #F5F1EC;
-  --bg-subtle: #EAE3DA;
-  --bg-hover: #E6DDD2;
-  --bg-active: #E0D5C7;
-  --bg-input: #F5F1EC;
-  --bg-table-head: #EAE3DA;
-  --bg-table-stripe: #EFEAE3;
+  --bg-canvas: #F4FBFB;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F7FAFA;
+  --bg-hover: #EEF6F6;
+  --bg-active: #E0F5F3;
+  --bg-input: #FFFFFF;
+  --bg-table-head: #F7FAFA;
+  --bg-table-stripe: #FAFCFC;
 
   /* Borders & Dividers */
-  --border-color: #D8CFC6;
-  --border-soft: #E2DAD1;
-  --border-strong: #C6BAB0;
+  --border-color: #E5ECEC;
+  --border-soft: #EDF2F2;
+  --border-strong: #CBD8D8;
 
   /* Primary Brand & Ink */
-  --color-primary: #232321;
-  --color-primary-hover: #33322E;
-  --color-primary-active: #1C1C1A;
-  --color-primary-contrast: #EBE4DC;
+  --color-primary: #1CA99F;
+  --color-primary-hover: #178F87;
+  --color-primary-active: #137771;
+  --color-primary-contrast: #FFFFFF;
 
   /* Text Hierarchy */
-  --text-primary: #232321;
-  --text-secondary: #4A4641;
-  --text-muted: #7A746E;
-  --text-subtle: #8C857E;
+  --text-primary: #1E293B;
+  --text-secondary: #334155;
+  --text-muted: #64748B;
+  --text-subtle: #94A3B8;
 
-  /* Semantic Status Colors (harmonized warm tones — no pure white/black) */
-  --color-danger: #9E3A2F;
-  --color-danger-hover: #7F2D24;
-  --color-danger-bg: #EDD5D0;
-  --color-danger-soft: #F3E2DE;
-  --color-danger-border: #D9B3AB;
-  --color-danger-text: #852E25;
+  /* Semantic Status Colors */
+  --color-danger: #DC2626;
+  --color-danger-hover: #B91C1C;
+  --color-danger-bg: #FEE2E2;
+  --color-danger-soft: #FEF2F2;
+  --color-danger-border: #FECACA;
+  --color-danger-text: #B91C1C;
 
-  --color-success: #3F6B4B;
-  --color-success-hover: #32573C;
-  --color-success-bg: #D8E4DA;
-  --color-success-soft: #E4ECE5;
-  --color-success-border: #B9CEBD;
-  --color-success-text: #2F5539;
+  --color-success: #10B981;
+  --color-success-hover: #059669;
+  --color-success-bg: #D1FAE5;
+  --color-success-soft: #E9F9F1;
+  --color-success-border: #A7F3D0;
+  --color-success-text: #047857;
 
-  --color-warning: #A67536;
-  --color-warning-hover: #8C602A;
-  --color-warning-bg: #EDE0C9;
-  --color-warning-soft: #F3E9D8;
-  --color-warning-border: #DBC39A;
-  --color-warning-text: #7C5422;
+  --color-warning: #F59E0B;
+  --color-warning-hover: #D97706;
+  --color-warning-bg: #FEF3C7;
+  --color-warning-soft: #FFFBEB;
+  --color-warning-border: #FDE68A;
+  --color-warning-text: #B45309;
 
-  --color-info: #6B635B;
-  --color-info-hover: #232321;
-  --color-info-bg: #E5DDD2;
-  --color-info-soft: #EFEAE3;
-  --color-info-border: #D8CFC6;
-  --color-info-text: #232321;
+  --color-peach: #F97316;
+  --color-peach-bg: #FFF1EB;
+  --color-peach-border: #FCDAD0;
+  --color-peach-text: #C2410C;
+
+  --color-info: #0EA5E9;
+  --color-info-hover: #0284C7;
+  --color-info-bg: #E0F2FE;
+  --color-info-soft: #F0F9FF;
+  --color-info-border: #BAE6FD;
+  --color-info-text: #0369A1;
 
   /* Service Badge */
-  --badge-service-bg: #E8DFD3;
-  --badge-service-text: #232321;
+  --badge-service-bg: #E6F7F5;
+  --badge-service-text: #0F766E;
 
-  /* Warm Charcoal Shadows (never pure #232321) */
-  --shadow-card: 0 2px 6px rgba(35, 35, 33, 0.05), 0 1px 2px rgba(35, 35, 33, 0.04);
-  --shadow-card-hover: 0 8px 22px rgba(35, 35, 33, 0.09);
-  --shadow-dialog: 0 24px 48px -12px rgba(35, 35, 33, 0.26);
+  /* Soft Clean Shadows (lightweight for Windows/Chromium) */
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-card-hover: 0 3px 10px rgba(28, 169, 159, 0.09);
+  --shadow-dialog: 0 10px 24px -8px rgba(15, 23, 42, 0.18);
 
-  /* Typography & Radii */
+  /* Typography & Radii (Compact Sizing) */
   --font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
 }
 
 *,
@@ -123,6 +136,7 @@ html,
 body {
   margin: 0;
   padding: 0;
+  font-size: 14px;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-family);
@@ -140,13 +154,42 @@ body {
 }
 
 /* =========================================================
-   Global Reusable Surface & Utility Classes
+   Required Asterisk & Field Validation Helpers
+   ========================================================= */
+.req-star {
+  color: #DC2626 !important;
+  font-weight: 700;
+  margin-left: 2px;
+}
+
+.field-error-msg {
+  color: #DC2626;
+  font-size: 0.72rem;
+  font-weight: 600;
+  margin-top: 2px;
+  line-height: 1.3;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.input-invalid,
+.p-inputtext.input-invalid,
+.p-inputtext.ng-invalid.ng-touched,
+input.is-invalid,
+textarea.is-invalid {
+  border-color: #DC2626 !important;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.14) !important;
+}
+
+/* =========================================================
+   Global Reusable Surface & Utility Classes (Compact)
    ========================================================= */
 .card {
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
-  border-radius: 16px;
-  padding: 1.4rem 1.55rem;
+  border-radius: 12px;
+  padding: 0.95rem 1.1rem;
   box-shadow: var(--shadow-card);
 }
 
@@ -155,50 +198,80 @@ body {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 1rem;
-  margin-bottom: 1.25rem;
+  gap: 0.65rem;
+  margin-bottom: 0.8rem;
+}
+
+.card-header.toolbar-only {
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
 }
 
 .card-header h3 {
   margin: 0;
-  font-size: 1.08rem;
+  font-size: 0.96rem;
   font-weight: 700;
   color: var(--text-primary);
   letter-spacing: -0.01em;
 }
 
 .card-sub {
-  margin: 0.22rem 0 0;
-  font-size: 0.82rem;
+  margin: 0.12rem 0 0;
+  font-size: 0.75rem;
   color: var(--text-muted);
 }
 
 .empty-state {
-  padding: 2.25rem 1.25rem;
+  padding: 1.75rem 1rem;
   text-align: center;
   color: var(--text-muted);
-  font-size: 0.9rem;
+  font-size: 0.84rem;
+}
+
+.phone-group,
+.phone-input-group {
+  display: flex;
+  align-items: stretch;
+  gap: 0.35rem;
+  width: 100%;
+}
+
+.phone-group .p-inputmask,
+.phone-group p-inputmask,
+.phone-input-group .p-inputmask,
+.phone-input-group p-inputmask {
+  flex: 1;
+  min-width: 0;
+}
+
+.phone-group .p-inputmask input,
+.phone-input-group .p-inputmask input,
+.phone-group input,
+.phone-input-group input {
+  width: 100%;
 }
 
 .phone-prefix {
-  padding: 0.52rem 0.72rem;
+  padding: 0.42rem 0.6rem;
   background: var(--bg-subtle);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: 0.82rem;
   color: var(--text-primary);
   flex-shrink: 0;
-  line-height: 1.25;
+  display: inline-flex;
+  align-items: center;
+  line-height: 1.2;
 }
 
 .form-error-banner {
   background: var(--color-danger-soft);
   border: 1px solid var(--color-danger-border);
   color: var(--color-danger-text);
-  padding: 0.65rem 0.9rem;
+  padding: 0.55rem 0.8rem;
   border-radius: var(--radius-md);
-  font-size: 0.83rem;
+  font-size: 0.78rem;
   font-weight: 600;
 }
 
@@ -206,13 +279,13 @@ body {
   background: var(--color-success-soft);
   border: 1px solid var(--color-success-border);
   color: var(--color-success-text);
-  padding: 0.65rem 0.9rem;
+  padding: 0.55rem 0.8rem;
   border-radius: var(--radius-md);
-  font-size: 0.83rem;
+  font-size: 0.78rem;
   font-weight: 600;
 }
 
-/* Global Search Input Helper */
+/* Search Input Helper */
 .search-input-wrap {
   position: relative;
   display: inline-flex;
@@ -221,40 +294,43 @@ body {
 
 .search-input-wrap i {
   position: absolute;
-  left: 0.78rem;
-  font-size: 0.82rem;
+  left: 0.68rem;
+  font-size: 0.78rem;
   color: var(--text-muted);
   pointer-events: none;
+  z-index: 1;
 }
 
 .search-compact {
-  padding-left: 2.15rem !important;
-  width: 240px;
-  font-size: 0.85rem;
-  border-radius: 10px !important;
+  padding-left: 1.95rem !important;
+  padding-top: 0.42rem !important;
+  padding-bottom: 0.42rem !important;
+  width: 215px;
+  font-size: 0.8rem;
+  border-radius: 8px !important;
 }
 
 /* Split Wizard */
 .wizard-shell {
   display: grid;
-  min-height: 430px;
+  min-height: 360px;
 }
 
 .wizard-aside {
   background: var(--bg-subtle);
   border-right: 1px solid var(--border-color);
-  padding: 1.25rem 1rem;
+  padding: 1rem 0.85rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.85rem;
 }
 
 .wizard-step-item {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.65rem 0.75rem;
+  gap: 0.55rem;
+  padding: 0.55rem 0.65rem;
   border-radius: var(--radius-lg);
   cursor: pointer;
   background: transparent;
@@ -266,12 +342,12 @@ body {
 }
 
 .wizard-step-item.active {
-  background: var(--charcoal);
+  background: var(--teal-gradient);
 }
 
 .wizard-step-num {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: var(--bg-surface);
   color: var(--text-muted);
@@ -279,33 +355,33 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 700;
   flex-shrink: 0;
 }
 
 .wizard-step-item.active .wizard-step-num {
-  background: var(--amber);
-  color: var(--charcoal);
-  border-color: var(--amber);
+  background: #FFFFFF;
+  color: var(--teal-deep);
+  border-color: #FFFFFF;
 }
 
 .wizard-step-label {
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: 500;
   color: var(--text-secondary);
 }
 
 .wizard-step-item.active .wizard-step-label {
   font-weight: 700;
-  color: var(--cream);
+  color: #FFFFFF;
 }
 
 .wizard-step-line {
   width: 2px;
-  height: 14px;
+  height: 12px;
   background: var(--border-color);
-  margin-left: 24px;
+  margin-left: 22px;
 }
 
 .wizard-dot {
@@ -317,32 +393,32 @@ body {
 }
 
 .wizard-dot.active {
-  width: 18px;
-  background: var(--charcoal);
+  width: 16px;
+  background: var(--teal);
 }
 
 /* Metric Text Helpers */
 .text-primary-ink { color: var(--text-primary); }
-.text-violet-ink { color: var(--charcoal); }
+.text-violet-ink { color: var(--teal-deep); }
 .text-secondary-ink { color: var(--text-secondary); }
 .text-muted-ink { color: var(--text-muted); }
 .text-success-ink { color: var(--color-success-text); }
 .text-warning-ink { color: var(--color-warning-text); }
 .text-danger-ink { color: var(--color-danger); }
-.text-info-ink { color: var(--text-secondary); }
+.text-info-ink { color: var(--color-info-text); }
 
 /* Clean Auto-Set Indicator */
 .auto-set-badge,
 .auto-date-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.28rem;
-  padding: 0.14rem 0.5rem;
+  gap: 0.25rem;
+  padding: 0.12rem 0.45rem;
   border-radius: 999px;
-  background: var(--amber-soft);
-  border: 1px solid var(--amber);
-  color: var(--charcoal);
-  font-size: 0.67rem;
+  background: var(--teal-soft);
+  border: 1px solid var(--teal-border);
+  color: var(--teal-deep);
+  font-size: 0.64rem;
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
@@ -352,8 +428,8 @@ body {
 
 .auto-set-badge svg,
 .auto-date-badge svg {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   flex-shrink: 0;
   stroke: currentColor;
 }
@@ -362,18 +438,19 @@ body {
 .service-pill {
   display: inline-flex;
   align-items: center;
-  padding: 0.24rem 0.68rem;
+  padding: 0.18rem 0.58rem;
   border-radius: 999px;
   background: var(--badge-service-bg);
   color: var(--badge-service-text);
-  border: 1px solid var(--border-color);
-  font-size: 0.76rem;
+  border: 1px solid var(--teal-border);
+  font-size: 0.72rem;
   font-weight: 600;
   white-space: nowrap;
 }
 
 /* =========================================================
-   Soft Alabaster Sidebar PrimeNG Menu (#F5F1EC / Active Pill #232321)
+   Clean White Sidebar PrimeNG Menu (Teal Gradient Active Pill)
+   Fixes active/hover/focus color jump bug across ALL items
    ========================================================= */
 .sidebar .p-menu {
   width: 100%;
@@ -384,67 +461,88 @@ body {
 
 .sidebar .p-menu-list {
   padding: 0;
-  gap: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sidebar .p-menu-item {
+  background: transparent !important;
 }
 
 .sidebar .p-menu-item-content {
-  border-radius: 999px;
-  background: transparent;
-  transition: background-color 0.16s ease, color 0.16s ease;
+  border-radius: 10px;
+  background: transparent !important;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .sidebar .p-menu-item-link {
-  color: var(--taupe);
-  font-size: 0.89rem;
+  color: #475569;
+  font-size: 0.82rem;
   font-weight: 500;
-  padding: 0.7rem 0.95rem;
-  gap: 0.72rem;
-  border-radius: 999px;
-  transition: color 0.16s ease;
+  padding: 0.55rem 0.78rem;
+  gap: 0.62rem;
+  border-radius: 10px;
+  transition: color 0.15s ease;
 }
 
 .sidebar .p-menu-item-icon {
-  color: var(--taupe);
-  font-size: 1rem;
-  transition: color 0.16s ease;
+  color: #64748B;
+  font-size: 0.92rem;
+  transition: color 0.15s ease;
 }
 
+/* Inactive item hover/focus */
 .sidebar .p-menu-item:not(.active-nav) > .p-menu-item-content:hover,
 .sidebar .p-menu-item:not(.active-nav).p-focus > .p-menu-item-content {
-  background: var(--bg-hover);
+  background: #EDF7F6 !important;
 }
 
 .sidebar .p-menu-item:not(.active-nav) > .p-menu-item-content:hover .p-menu-item-link,
 .sidebar .p-menu-item:not(.active-nav) > .p-menu-item-content:hover .p-menu-item-label,
 .sidebar .p-menu-item:not(.active-nav) > .p-menu-item-content:hover .p-menu-item-icon,
 .sidebar .p-menu-item:not(.active-nav).p-focus > .p-menu-item-content .p-menu-item-link,
+.sidebar .p-menu-item:not(.active-nav).p-focus > .p-menu-item-content .p-menu-item-label,
 .sidebar .p-menu-item:not(.active-nav).p-focus > .p-menu-item-content .p-menu-item-icon {
-  color: var(--charcoal);
+  color: #0F766E !important;
 }
 
-.sidebar .active-nav > .p-menu-item-content,
-.sidebar .active-nav > .p-menu-item-content:hover,
-.sidebar .active-nav.p-focus > .p-menu-item-content {
-  background: var(--charcoal);
-  border-radius: 999px;
-  box-shadow: 0 4px 12px rgba(35, 35, 33, 0.18);
+/* Active item — locked teal gradient + white ink in ALL states (default, hover, focus, active) */
+.sidebar .p-menu-item.active-nav > .p-menu-item-content,
+.sidebar .p-menu-item.active-nav > .p-menu-item-content:hover,
+.sidebar .p-menu-item.active-nav > .p-menu-item-content:focus-within,
+.sidebar .p-menu-item.active-nav.p-focus > .p-menu-item-content,
+.sidebar .p-menu-item.active-nav.p-focus > .p-menu-item-content:hover {
+  background: var(--teal-gradient) !important;
+  border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(28, 169, 159, 0.25);
 }
 
-.sidebar .active-nav > .p-menu-item-content .p-menu-item-link,
-.sidebar .active-nav > .p-menu-item-content .p-menu-item-label,
-.sidebar .active-nav > .p-menu-item-content .p-menu-item-icon {
-  color: var(--cream);
+.sidebar .p-menu-item.active-nav > .p-menu-item-content:hover {
+  background: var(--teal-gradient-hover) !important;
+}
+
+.sidebar .p-menu-item.active-nav > .p-menu-item-content .p-menu-item-link,
+.sidebar .p-menu-item.active-nav > .p-menu-item-content .p-menu-item-label,
+.sidebar .p-menu-item.active-nav > .p-menu-item-content .p-menu-item-icon,
+.sidebar .p-menu-item.active-nav > .p-menu-item-content:hover .p-menu-item-link,
+.sidebar .p-menu-item.active-nav > .p-menu-item-content:hover .p-menu-item-label,
+.sidebar .p-menu-item.active-nav > .p-menu-item-content:hover .p-menu-item-icon,
+.sidebar .p-menu-item.active-nav.p-focus > .p-menu-item-content .p-menu-item-link,
+.sidebar .p-menu-item.active-nav.p-focus > .p-menu-item-content .p-menu-item-label,
+.sidebar .p-menu-item.active-nav.p-focus > .p-menu-item-content .p-menu-item-icon {
+  color: #FFFFFF !important;
   font-weight: 600;
 }
 
 /* =========================================================
-   PrimeNG Dialogs (Soft Alabaster #F5F1EC + Stone Outline #D8CFC6)
+   PrimeNG Dialogs
    ========================================================= */
 .p-dialog {
   background: var(--bg-surface);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
-  border-radius: 16px;
+  border-radius: 14px;
   overflow: hidden;
   box-shadow: var(--shadow-dialog);
   max-height: 92vh;
@@ -455,13 +553,13 @@ body {
 .p-dialog .p-dialog-header {
   background: var(--bg-surface);
   color: var(--text-primary);
-  padding: 1.15rem 1.5rem;
+  padding: 0.9rem 1.25rem;
   border-bottom: 1px solid var(--border-color);
 }
 
 .p-dialog .p-dialog-title {
   font-weight: 700;
-  font-size: 1.05rem;
+  font-size: 0.98rem;
   color: var(--text-primary);
 }
 
@@ -470,45 +568,149 @@ body {
 }
 
 .p-dialog .p-dialog-header-actions button:hover {
-  color: var(--charcoal);
-  background: var(--bg-hover);
+  color: var(--teal-deep);
+  background: var(--teal-soft);
 }
 
 .p-dialog .p-dialog-content {
-  padding: 1.25rem 1.5rem;
+  padding: 1rem 1.25rem;
   background: var(--bg-surface);
   color: var(--text-primary);
   overflow-y: auto;
 }
 
 .p-dialog .p-dialog-footer {
-  padding: 0.9rem 1.5rem 1.15rem;
+  padding: 0.75rem 1.25rem 0.95rem;
   border-top: 1px solid var(--border-color);
   background: var(--bg-surface);
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: 0.45rem;
 }
 
 .p-dialog-mask {
-  background: rgba(35, 35, 33, 0.48);
-  backdrop-filter: blur(2px);
+  background: rgba(15, 23, 42, 0.42);
+}
+
+.p-overlay-mask-leave,
+.p-overlay-mask-leave-active,
+.p-dialog-mask.p-overlay-mask-leave,
+.p-dialog-mask.p-overlay-mask-leave-active,
+.p-tooltip {
+  pointer-events: none !important;
+}
+
+.p-button,
+.icon-btn,
+.record-tab,
+.nav-item-btn,
+.logout-btn,
+.icon-utility-btn {
+  pointer-events: auto;
+}
+
+/* Branded Teal/Mint ConfirmDialog (Logout & Destructive Actions) */
+.tantrata-confirm-dialog.p-dialog {
+  border: 1px solid var(--teal-border);
+  border-radius: 14px;
+}
+
+.tantrata-confirm-dialog .p-dialog-header {
+  background: #F0FDFA;
+  border-bottom: 1px solid var(--teal-border);
+  padding: 0.9rem 1.25rem;
+}
+
+.tantrata-confirm-dialog .p-dialog-title {
+  color: var(--teal-deep);
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.tantrata-confirm-dialog .p-dialog-content {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1.2rem 1.25rem;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.tantrata-confirm-dialog .p-confirmdialog-icon {
+  font-size: 1.35rem;
+  color: var(--teal-deep);
+  background: var(--teal-soft);
+  border: 1px solid var(--teal-border);
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tantrata-confirm-dialog .p-confirmdialog-icon.pi-exclamation-triangle {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger-border);
+}
+
+.tantrata-confirm-dialog .p-confirmdialog-message {
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.tantrata-confirm-dialog .p-dialog-footer {
+  background: var(--bg-subtle);
+  border-top: 1px solid var(--border-color);
+  padding: 0.8rem 1.25rem;
+  gap: 0.6rem;
+}
+
+.tantrata-confirm-dialog .p-button-outlined.p-button-secondary {
+  background: #FFFFFF;
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+}
+
+.tantrata-confirm-dialog .p-button-outlined.p-button-secondary:enabled:hover {
+  background: var(--bg-hover);
+  border-color: var(--teal-border);
+  color: var(--text-primary);
+}
+
+.tantrata-confirm-dialog .p-button-danger {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: #FFFFFF;
+}
+
+.tantrata-confirm-dialog .p-button-danger:enabled:hover {
+  background: var(--color-danger-hover);
+  border-color: var(--color-danger-hover);
 }
 
 /* =========================================================
-   PrimeNG Tables
+   PrimeNG Tables (Compact)
    ========================================================= */
 .p-datatable .p-datatable-thead > tr > th {
   background: var(--bg-table-head);
-  color: var(--taupe);
-  font-size: 0.72rem;
+  color: #64748B;
+  font-size: 0.68rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 0.75rem 0.95rem;
+  letter-spacing: 0.04em;
+  padding: 0.55rem 0.75rem;
   border-bottom: 1px solid var(--border-color);
   white-space: nowrap;
   vertical-align: middle;
+}
+
+.p-datatable .p-datatable-thead > tr > th.p-datatable-column-sorted {
+  background: var(--teal-soft);
+  color: var(--teal-deep);
 }
 
 .p-datatable .p-datatable-tbody > tr {
@@ -522,14 +724,14 @@ body {
 }
 
 .p-datatable .p-datatable-tbody > tr:hover {
-  background: var(--bg-hover);
+  background: #EDF7F6;
 }
 
 .p-datatable .p-datatable-tbody > tr > td {
-  font-size: 0.845rem;
+  font-size: 0.8rem;
   color: var(--text-secondary);
-  padding: 0.76rem 0.95rem;
-  line-height: 1.4;
+  padding: 0.54rem 0.75rem;
+  line-height: 1.35;
   border-bottom: 1px solid var(--border-soft);
   vertical-align: middle;
 }
@@ -545,14 +747,14 @@ body {
 .p-datatable .p-datatable-tbody .p-button-icon-only {
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   background: var(--bg-surface);
 }
 
 .p-datatable .p-datatable-tbody .p-button-icon-only:hover {
   background: var(--bg-hover);
-  border-color: var(--border-strong);
+  border-color: var(--teal-border);
 }
 
 .p-datatable-table-container,
@@ -570,6 +772,8 @@ body {
   background: var(--bg-surface);
   border-top: 1px solid var(--border-color);
   color: var(--taupe);
+  padding: 0.35rem 0.5rem;
+  font-size: 0.78rem;
 }
 
 /* =========================================================
@@ -578,11 +782,22 @@ body {
 .p-inputtext,
 .p-select,
 .p-multiselect,
-.p-inputnumber-input {
+.p-inputnumber-input,
+.p-inputmask {
   background: var(--bg-input);
-  border-color: var(--border-color);
+  border-color: #DCE6E6;
   color: var(--text-primary);
   border-radius: var(--radius-md);
+  font-size: 0.82rem;
+}
+
+.p-inputtext {
+  padding: 0.44rem 0.68rem;
+}
+
+.p-select .p-select-label {
+  padding: 0.42rem 0.68rem;
+  font-size: 0.8rem;
 }
 
 .p-inputtext::placeholder,
@@ -593,16 +808,18 @@ body {
 
 .p-inputtext:hover,
 .p-select:hover,
-.p-multiselect:hover {
-  border-color: var(--amber);
+.p-multiselect:hover,
+.p-inputmask:hover {
+  border-color: var(--teal-light);
 }
 
 .p-inputtext:enabled:focus,
 .p-select.p-focus,
 .p-multiselect.p-focus,
-.p-inputnumber-input:enabled:focus {
-  border-color: var(--charcoal);
-  box-shadow: 0 0 0 3px rgba(200, 169, 126, 0.25);
+.p-inputnumber-input:enabled:focus,
+.p-inputmask:enabled:focus {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px rgba(28, 169, 159, 0.16);
 }
 
 .p-select-overlay,
@@ -612,60 +829,195 @@ body {
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
-  border-radius: 12px;
-  box-shadow: 0 14px 32px rgba(35, 35, 33, 0.16);
+  border-radius: 10px;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.1);
 }
 
 .p-select-option.p-select-option-selected,
 .p-multiselect-option.p-multiselect-option-selected {
-  background: var(--amber-soft);
-  color: var(--charcoal);
+  background: var(--teal-soft);
+  color: var(--teal-deep);
   font-weight: 600;
 }
 
 .p-select-option.p-focus,
 .p-multiselect-option.p-focus {
-  background: var(--bg-hover);
-  color: var(--charcoal);
+  background: #F1F8F8;
+  color: var(--teal-deep);
+}
+
+.p-datepicker-panel .p-datepicker-day-selected {
+  background: var(--teal) !important;
+  color: #FFFFFF !important;
 }
 
 /* =========================================================
-   PrimeNG Buttons — Deep Charcoal CTAs & Stone Outline Ghost
+   Compact PrimeNG DatePicker Popup (Teal/Mint Theme)
    ========================================================= */
+.p-datepicker-panel {
+  width: 272px !important;
+  max-width: min(278px, calc(100vw - 24px)) !important;
+  padding: 0.45rem !important;
+  font-size: 0.82rem !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--teal-border) !important;
+  box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.14) !important;
+  z-index: 10500 !important;
+}
+
+.p-datepicker-panel .p-datepicker-header {
+  padding: 0.25rem 0.2rem 0.4rem !important;
+  margin-bottom: 0.25rem !important;
+  min-height: 2rem !important;
+  border-bottom: 1px solid var(--border-soft) !important;
+  font-size: 0.82rem !important;
+}
+
+.p-datepicker-panel .p-datepicker-title {
+  gap: 0.25rem !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+  color: var(--text-primary) !important;
+}
+
+.p-datepicker-panel .p-datepicker-select-month,
+.p-datepicker-panel .p-datepicker-select-year {
+  padding: 0.18rem 0.35rem !important;
+  font-size: 0.8rem !important;
+  font-weight: 700 !important;
+  border-radius: 6px !important;
+  color: var(--teal-deep) !important;
+}
+
+.p-datepicker-panel .p-datepicker-select-month:hover,
+.p-datepicker-panel .p-datepicker-select-year:hover {
+  background: var(--teal-soft) !important;
+}
+
+.p-datepicker-panel .p-datepicker-prev-button,
+.p-datepicker-panel .p-datepicker-next-button {
+  width: 1.7rem !important;
+  height: 1.7rem !important;
+  border-radius: 6px !important;
+  color: var(--text-secondary) !important;
+}
+
+.p-datepicker-panel .p-datepicker-prev-button:hover,
+.p-datepicker-panel .p-datepicker-next-button:hover {
+  background: var(--teal-soft) !important;
+  color: var(--teal-deep) !important;
+}
+
+.p-datepicker-panel .p-datepicker-calendar-container {
+  padding: 0 !important;
+}
+
+.p-datepicker-panel .p-datepicker-day-view {
+  width: 100% !important;
+  margin: 0 !important;
+  border-collapse: collapse !important;
+}
+
+.p-datepicker-panel .p-datepicker-weekday-cell {
+  padding: 0.2rem 0 !important;
+  font-size: 0.68rem !important;
+  font-weight: 700 !important;
+  color: var(--text-muted) !important;
+  text-align: center !important;
+}
+
+.p-datepicker-panel .p-datepicker-day-cell {
+  padding: 0.1rem !important;
+  text-align: center !important;
+}
+
+.p-datepicker-panel .p-datepicker-day {
+  width: 1.95rem !important;
+  height: 1.95rem !important;
+  line-height: 1.95rem !important;
+  font-size: 0.78rem !important;
+  border-radius: 7px !important;
+  margin: 0 auto !important;
+}
+
+.p-datepicker-panel .p-datepicker-day:not(.p-datepicker-day-selected):not(.p-disabled):hover {
+  background: var(--teal-soft) !important;
+  color: var(--teal-deep) !important;
+}
+
+.p-datepicker-panel .p-datepicker-today > .p-datepicker-day:not(.p-datepicker-day-selected) {
+  background: #EDF7F6 !important;
+  color: var(--teal-deep) !important;
+  font-weight: 700 !important;
+  border: 1px solid var(--teal-border) !important;
+}
+
+.p-datepicker-panel .p-datepicker-month-view,
+.p-datepicker-panel .p-datepicker-year-view {
+  padding: 0.2rem 0 !important;
+}
+
+.p-datepicker-panel .p-datepicker-month,
+.p-datepicker-panel .p-datepicker-year {
+  padding: 0.35rem 0.2rem !important;
+  font-size: 0.78rem !important;
+  border-radius: 6px !important;
+}
+
+.p-datepicker-panel .p-datepicker-buttonbar {
+  padding: 0.35rem 0.2rem 0.1rem !important;
+  border-top: 1px solid var(--border-soft) !important;
+  font-size: 0.75rem !important;
+}
+
+/* =========================================================
+   PrimeNG Buttons — Teal Gradient Primary & Clean Outlined
+   ========================================================= */
+.p-button {
+  font-size: 0.8rem;
+  padding: 0.44rem 0.85rem;
+  border-radius: var(--radius-md);
+}
+
+.p-button-sm {
+  font-size: 0.76rem;
+  padding: 0.34rem 0.68rem;
+}
+
 .p-button:not(.p-button-text):not(.p-button-outlined):not(.p-button-secondary):not(.p-button-success):not(.p-button-info):not(.p-button-warn):not(.p-button-danger):not(.p-button-contrast) {
-  background: var(--charcoal);
-  border-color: var(--charcoal);
-  color: var(--cream);
+  background: var(--teal-gradient);
+  border-color: var(--teal);
+  color: #FFFFFF;
 }
 
 .p-button:not(.p-button-text):not(.p-button-outlined):not(.p-button-secondary):not(.p-button-success):not(.p-button-info):not(.p-button-warn):not(.p-button-danger):not(.p-button-contrast):enabled:hover {
-  background: var(--charcoal-soft);
-  border-color: var(--charcoal-soft);
-  color: var(--cream);
+  background: var(--teal-gradient-hover);
+  border-color: #178F87;
+  color: #FFFFFF;
 }
 
 .p-button-outlined:not(.p-button-secondary):not(.p-button-success):not(.p-button-info):not(.p-button-warn):not(.p-button-danger) {
-  color: var(--charcoal);
-  border-color: var(--border-color);
+  color: var(--teal-deep);
+  border-color: var(--teal-border);
   background: transparent;
 }
 
 .p-button-outlined:not(.p-button-secondary):not(.p-button-success):not(.p-button-info):not(.p-button-warn):not(.p-button-danger):enabled:hover {
-  background: var(--bg-hover);
-  border-color: var(--charcoal);
-  color: var(--charcoal);
+  background: var(--teal-soft);
+  border-color: var(--teal);
+  color: var(--teal-deep);
 }
 
 .p-button-secondary:not(.p-button-text) {
-  background: transparent;
+  background: #FFFFFF;
   border-color: var(--border-color);
-  color: var(--charcoal);
+  color: var(--text-primary);
 }
 
 .p-button-secondary:not(.p-button-text):enabled:hover {
   background: var(--bg-hover);
   border-color: var(--border-strong);
-  color: var(--charcoal);
+  color: var(--text-primary);
 }
 
 .p-button-secondary.p-button-text {
@@ -674,13 +1026,13 @@ body {
 
 .p-button-secondary.p-button-text:enabled:hover {
   background: var(--bg-hover);
-  color: var(--charcoal);
+  color: var(--text-primary);
 }
 
 .p-button-contrast {
   background: var(--charcoal);
   border-color: var(--charcoal);
-  color: var(--cream);
+  color: #FFFFFF;
 }
 
 .p-button-danger.p-button-text {
@@ -711,24 +1063,25 @@ body {
 }
 
 .p-button-info.p-button-text {
-  color: var(--text-secondary);
+  color: var(--color-info-text);
 }
 
 .p-button-info.p-button-text:enabled:hover {
-  background: var(--bg-hover);
-  color: var(--charcoal);
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
 }
 
 /* PrimeNG Tags / Badges */
 .p-tag {
   font-weight: 600;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
+  padding: 0.16rem 0.48rem;
   white-space: nowrap;
 }
 
 .p-tag-contrast {
   background: var(--charcoal);
-  color: var(--cream);
+  color: #FFFFFF;
 }
 
 .p-tag-secondary {
@@ -752,27 +1105,51 @@ body {
 }
 
 .p-tag-info {
-  background: var(--amber-soft);
-  color: var(--charcoal);
+  background: var(--teal-soft);
+  color: var(--teal-deep);
+}
+
+/* Tooltip styling */
+.p-tooltip .p-tooltip-text {
+  font-size: 0.74rem;
+  padding: 0.32rem 0.6rem;
+  background: #0F172A;
+  color: #FFFFFF;
+  border-radius: 6px;
 }
 
 /* Native checkbox accent alignment */
 input[type="checkbox"] {
-  accent-color: var(--charcoal);
-  width: 16px;
-  height: 16px;
+  accent-color: var(--teal);
+  width: 15px;
+  height: 15px;
   cursor: pointer;
 }
 
 /* Mobile Dialog, Popover, Table & DatePicker Safeguards */
 @media (max-width: 768px) {
+  html,
+  body,
+  .app-shell,
+  .main-area,
+  .content {
+    overflow-x: hidden !important;
+    max-width: 100vw !important;
+  }
+
+  .p-datatable .p-datatable-thead > tr > th,
+  .p-datatable .p-datatable-tbody > tr:not(.history-row) > td {
+    padding: 0.42rem 0.5rem !important;
+    font-size: 0.74rem !important;
+  }
+
   .p-popover.mobile-fixed-popover {
     position: fixed !important;
-    top: 62px !important;
-    left: 12px !important;
-    right: 12px !important;
+    top: 56px !important;
+    left: 10px !important;
+    right: 10px !important;
     width: auto !important;
-    max-width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 20px) !important;
     max-height: 75vh !important;
     overflow-y: auto !important;
     transform: none !important;
@@ -784,53 +1161,51 @@ input[type="checkbox"] {
   }
 
   .p-popover .p-popover-content {
-    padding: 0.85rem !important;
+    padding: 0.75rem !important;
   }
 
   .p-dialog {
-    width: calc(100vw - 24px) !important;
+    width: calc(100vw - 20px) !important;
     max-width: 100% !important;
     max-height: 90vh !important;
-    margin: 12px !important;
+    margin: 10px !important;
     overflow: hidden !important;
     display: flex !important;
     flex-direction: column !important;
   }
 
   .p-dialog .p-dialog-header {
-    padding: 0.85rem 1rem !important;
+    padding: 0.75rem 0.9rem !important;
     flex-shrink: 0;
   }
 
   .p-dialog .p-dialog-content {
-    padding: 0.85rem !important;
+    padding: 0.75rem 0.9rem !important;
     overflow-y: auto !important;
-    max-height: calc(90vh - 64px) !important;
+    max-height: calc(90vh - 58px) !important;
   }
 
   .p-dialog .p-dialog-footer,
   .modal-actions,
   .profile-modal-actions {
     flex-wrap: wrap !important;
-    gap: 0.5rem !important;
+    gap: 0.45rem !important;
   }
 
   .p-dialog .p-dialog-footer .p-button,
   .modal-actions .p-button,
-  .profile-modal-actions .p-button,
-  .modal-actions button,
-  .profile-modal-actions button {
-    min-height: 40px;
+  .profile-modal-actions .p-button {
+    min-height: 36px;
   }
 
   .card {
-    padding: 1rem 0.95rem;
+    padding: 0.8rem 0.85rem;
     max-width: 100%;
   }
 
   .card-header {
-    gap: 0.75rem;
-    margin-bottom: 1rem;
+    gap: 0.6rem;
+    margin-bottom: 0.75rem;
   }
 
   .search-compact {
@@ -855,16 +1230,12 @@ input[type="checkbox"] {
   .p-dialog .p-multiselect,
   .p-dialog .p-datepicker,
   .p-dialog .p-inputnumber,
-  .p-dialog .p-inputnumber-input {
+  .p-dialog .p-inputnumber-input,
+  .p-dialog .p-inputmask {
     max-width: 100% !important;
     min-width: 0 !important;
     width: 100% !important;
     box-sizing: border-box !important;
-  }
-
-  .p-dialog .p-datatable-tbody > tr > td[colspan] {
-    max-width: calc(100vw - 48px) !important;
-    overflow-x: hidden !important;
   }
 
   .p-datatable-table-container {
@@ -884,7 +1255,7 @@ input[type="checkbox"] {
   .wizard-aside {
     border-right: none;
     border-bottom: 1px solid var(--border-color);
-    padding: 0.9rem !important;
+    padding: 0.75rem !important;
   }
 }
 
@@ -896,35 +1267,18 @@ input[type="checkbox"] {
     grid-template-columns: 1fr !important;
   }
 
-  .p-dialog [style*="display: flex; justify-content: space-between; align-items: center; padding-top: 1rem"] {
-    flex-wrap: wrap !important;
-    gap: 0.65rem !important;
-  }
-
   .p-dialog .p-dialog-footer .p-button,
   .modal-actions .p-button,
   .profile-modal-actions .p-button {
     flex: 1 1 auto;
     justify-content: center;
   }
-
-  .p-dialog .p-button {
-    min-height: 40px;
-  }
 }
 
-/* Ensure .content never causes horizontal scroll without creating nested scrollbars */
 .content,
 .main-area,
 .app-shell {
   max-width: 100%;
   overflow-x: clip;
   box-sizing: border-box;
-}
-
-/* Laptop / Compact Desktop (1024px–1366px) comfortable padding */
-@media (max-width: 1366px) and (min-width: 769px) {
-  .card {
-    padding: 1.15rem 1.25rem;
-  }
 }
