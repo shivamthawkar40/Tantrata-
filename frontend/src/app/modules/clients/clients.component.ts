@@ -13,6 +13,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
+import { AuthService } from '../../services/auth.service';
 import { SearchService } from '../../services/search.service';
 import { formatDateDDMMYYYY } from '../../shared/date-format';
 import { InrPipe, formatINR } from '../../shared/currency-format';
@@ -25,6 +26,7 @@ import {
 import { CapitalizeFirstDirective } from '../../shared/capitalize-first.directive';
 import { DateInputComponent } from '../../shared/date-input.component';
 import { AutoSetBadgeComponent } from '../../shared/auto-set-badge.component';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-clients',
@@ -50,6 +52,7 @@ import { AutoSetBadgeComponent } from '../../shared/auto-set-badge.component';
 })
 export class ClientsComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
+  auth = inject(AuthService);
   private searchService = inject(SearchService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -179,6 +182,20 @@ export class ClientsComponent implements OnInit, OnDestroy {
   projectNameError = '';
   isSavingProject = false;
   projectForm: any = this.getEmptyProjectForm();
+
+  // Quick Add Service Modal (inside Add Project)
+  showQuickServiceModal = false;
+  isSavingQuickService = false;
+  quickServiceError = '';
+  quickServiceForm: any = { name: '', billing_cycle: 'monthly' };
+
+  // Paid Invoice Preview Modal
+  invoiceProject: any = null;
+  invoiceMeta: any = null;
+  invoiceHistory: any[] = [];
+  isDownloadingInvoicePdf = false;
+  isSendingInvoiceEmail = false;
+  sendingEmailKey: string | null = null;
 
   // Billing Tab
   billingSearch = '';
@@ -456,6 +473,11 @@ export class ClientsComponent implements OnInit, OnDestroy {
         };
       });
       const missedLabels = this.getMissedMonthlyLabels(p);
+      const totalDueAmount =
+        freq === 'monthly' && missedLabels.length > 0
+          ? Math.round(quoted * missedLabels.length * 100) / 100
+          : remaining;
+      const isFullPaid = status === 'Full Paid' || (quoted > 0 && remaining <= 0.001);
       const canAddPayment = status !== 'Full Paid' && (quoted <= 0 || remaining > 0.001);
 
       this.projectHistoryMap.set(pid, historyRows);
@@ -468,6 +490,9 @@ export class ClientsComponent implements OnInit, OnDestroy {
         quoted,
         paid,
         remaining,
+        totalDueAmount,
+        dueMonthsCount: missedLabels.length,
+        isFullPaid,
         frequency: freq,
         frequencyLabel: freqLabel,
         billingStatus: status,
@@ -1005,6 +1030,60 @@ export class ClientsComponent implements OnInit, OnDestroy {
     this.showAddProjectModal = true;
   }
 
+  onProjectServiceSelected(serviceId: any): void {
+    if (!serviceId) return;
+    const svc = this.servicesList.find((s: any) => Number(s.id) === Number(serviceId));
+    if (svc?.billing_cycle) {
+      this.projectForm.frequency = this.normalizeFrequency(svc.billing_cycle);
+    }
+  }
+
+  openQuickServiceModal(): void {
+    this.quickServiceError = '';
+    this.quickServiceForm = { name: '', billing_cycle: this.projectForm.frequency || 'monthly' };
+    this.showQuickServiceModal = true;
+  }
+
+  saveQuickService(): void {
+    if (this.isSavingQuickService) return;
+    this.quickServiceError = '';
+    const sname = capitalizeFirst((this.quickServiceForm.name || '').trim());
+    if (!sname) {
+      this.quickServiceError = 'Service name is required.';
+      return;
+    }
+    const cycle = this.quickServiceForm.billing_cycle || 'monthly';
+    this.isSavingQuickService = true;
+    this.api
+      .createService({
+        name: sname,
+        default_price: 0,
+        billing_cycle: cycle,
+        is_active: true,
+      })
+      .subscribe({
+        next: (res: any) => {
+          const created = res?.data || res;
+          this.servicesList = [created, ...this.servicesList];
+          this.projectForm.service_id = created.id;
+          this.projectForm.frequency = this.normalizeFrequency(created.billing_cycle || cycle);
+          this.isSavingQuickService = false;
+          this.showQuickServiceModal = false;
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Service Added',
+            detail: `"${created.name}" added and synced with Services.`,
+          });
+          this.cdr.markForCheck();
+        },
+        error: (err: any) => {
+          this.isSavingQuickService = false;
+          this.quickServiceError = this.extractApiError(err);
+          this.cdr.markForCheck();
+        },
+      });
+  }
+
   saveNewProject(): void {
     this.projectFormError = '';
     this.projectNameError = '';
@@ -1356,6 +1435,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
   }
 
   getPaymentHistoryWithMissed(p: any): any[] {
+    const recurringAmount = this.getProjectQuoted(p);
     const bills = this.getBillingsForProject(p).map((b: any) => ({
       ...b,
       isMissedPlaceholder: false,
@@ -1367,7 +1447,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
       isMissedPlaceholder: true,
       monthLabel: m.label,
       expectedDueDate: m.expectedDueDate,
-      amount: 0,
+      amount: recurringAmount,
       frequency: 'monthly',
       _sortTime: new Date(m.expectedDueDate + 'T00:00:00').getTime(),
     }));
@@ -1377,6 +1457,365 @@ export class ClientsComponent implements OnInit, OnDestroy {
       if (a.isMissedPlaceholder !== b.isMissedPlaceholder) return a.isMissedPlaceholder ? -1 : 1;
       return (Number(b.id) || 0) - (Number(a.id) || 0);
     });
+  }
+
+  private getAdminContactPhone(): string {
+    return this.auth.currentUser?.phone || '';
+  }
+
+  private buildWhatsAppUrl(phoneRaw: string | null | undefined, message: string): string | null {
+    const digits = extractIndianPhoneDigits(phoneRaw);
+    if (!digits) return null;
+    const waNumber = digits.length === 10 ? `91${digits}` : digits;
+    // api.whatsapp.com preserves UTF-8 4-byte emoji encoding cleanly without wa.me redirect corruption
+    return `https://api.whatsapp.com/send?phone=${waNumber}&text=${encodeURIComponent(message)}`;
+  }
+
+  openWhatsAppForProject(p: any, row?: any, event?: Event): void {
+    event?.stopPropagation();
+    const meta = this.getCachedProjectMeta(p);
+    const client = this.selectedClientHistory;
+    const clientName = client?.name || 'Client';
+    const projectName = p?.project_name || 'Project';
+    const serviceName = meta.serviceType || 'Service';
+    const quotedVal = Number(meta.quoted || 0);
+    const dueVal = row?.isMissedPlaceholder
+      ? Number(row.amount ?? quotedVal)
+      : row
+      ? 0
+      : Number(meta.totalDueAmount ?? meta.remaining ?? 0);
+    const adminContact = this.getAdminContactPhone();
+    const adminUpi = environment.adminUpiId;
+    const smile = '\u{1F60A}';
+    const encodedProject = encodeURIComponent(projectName);
+    const upiQuickPayLink = `upi://pay?pa=${adminUpi}&pn=Tantrata+Solutions&cu=INR&tn=${encodedProject}`;
+
+    const lines = [
+      `*TANTRATA SOLUTIONS PVT. LTD.*`,
+      `_Official Payment Reminder_`,
+      ``,
+      `Hello *${clientName}*,`,
+      ``,
+      `This is a friendly reminder regarding your pending balance for the service below:`,
+      ``,
+      `• *Project:* ${projectName}`,
+      `• *Service:* ${serviceName}`,
+      `• *Total Quoted:* ${formatINR(quotedVal)}`,
+      `• *Due Payment:* *${formatINR(dueVal)}*`,
+      ``,
+      `*Pay via WhatsApp Pay / UPI:*`,
+      `UPI ID: ${adminUpi}`,
+      `Quick Pay: ${upiQuickPayLink}`,
+      ``,
+      `Thank you for your time, have a nice day ${smile}`,
+      ``,
+      `Regards,`,
+      `*Tantrata Solutions Pvt. Ltd.*`,
+    ];
+    if (adminContact) {
+      lines.push(`Contact: ${adminContact}`);
+    }
+
+    const url = this.buildWhatsAppUrl(client?.phone, lines.join('\n'));
+    if (!url) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'No Phone Number',
+        detail: `No valid WhatsApp number saved for ${clientName}.`,
+      });
+      return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  sendEmailForProject(p: any, row?: any, event?: Event): void {
+    event?.stopPropagation();
+    const client = this.selectedClientHistory;
+    if (!client?.id || !p?.id) return;
+    if (!client.email) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'No Email Address',
+        detail: `No email address saved for ${client.name || 'this client'}.`,
+      });
+      return;
+    }
+
+    const key = row ? `row-${p.id}-${row.id || row.monthLabel}` : `proj-${p.id}`;
+    if (this.sendingEmailKey) return;
+    this.sendingEmailKey = key;
+
+    const meta = this.getCachedProjectMeta(p);
+    const historyRows = this.getCachedHistory(p).map((h: any) => ({
+      date: h.isMissedPlaceholder ? `Due: ${h._formattedDueDate}` : h._displayDate,
+      amount: Number(h.amount || 0),
+      status: h.isMissedPlaceholder ? `Due (${h.monthLabel})` : 'Paid',
+      notes: h.isMissedPlaceholder ? `Due: ${h.monthLabel}` : (h.notes || '-'),
+      is_due: !!h.isMissedPlaceholder,
+    }));
+
+    const payload: any = {
+      client_id: Number(client.id),
+      project_id: Number(p.id),
+      total_due_override: Number(meta.totalDueAmount ?? meta.remaining ?? 0),
+    };
+    if (row?.isMissedPlaceholder) {
+      payload.due_label = `Due: ${row.monthLabel}`;
+      payload.due_amount = Number(row.amount ?? meta.quoted ?? 0);
+    } else if (row) {
+      payload.payment_id = Number(row.id) < 1000000000000 ? Number(row.id) : null;
+      payload.due_label = `Paid Entry (${row._displayDate})`;
+      payload.due_amount = Number(meta.totalDueAmount ?? meta.remaining ?? 0);
+    } else {
+      payload.history = historyRows;
+    }
+
+    this.api.sendProjectEmail(payload).subscribe({
+      next: (res: any) => {
+        this.sendingEmailKey = null;
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Email Sent',
+          detail: res?.message || `Email sent to ${client.email}.`,
+        });
+        this.cdr.markForCheck();
+      },
+      error: (err: any) => {
+        this.sendingEmailKey = null;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Email Failed',
+          detail: err?.error?.message || 'Could not send email.',
+        });
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  openPaidInvoice(p: any, event?: Event): void {
+    event?.stopPropagation();
+    const meta = this.getCachedProjectMeta(p);
+    this.invoiceProject = p;
+    this.invoiceMeta = meta;
+    this.invoiceHistory = this.getCachedHistory(p).filter((r: any) => !r.isMissedPlaceholder);
+  }
+
+  private escapeHtml(val: any): string {
+    return String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  private sanitizeFilenameSegment(val: any, fallback: string): string {
+    const cleaned = String(val ?? '')
+      .trim()
+      .replace(/[^a-zA-Z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+    return cleaned || fallback;
+  }
+
+  async downloadPaidInvoicePdf(): Promise<void> {
+    const p = this.invoiceProject;
+    const meta = this.invoiceMeta;
+    const client = this.selectedClientHistory;
+    if (!p || !meta || !client || this.isDownloadingInvoicePdf) return;
+
+    this.isDownloadingInvoicePdf = true;
+    this.cdr.markForCheck();
+
+    let hostEl: HTMLDivElement | null = null;
+    try {
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+        import('html2canvas'),
+        import('jspdf'),
+      ]);
+
+      const rowsHtml = this.invoiceHistory
+        .map(
+          (r: any) => `
+            <tr>
+              <td style="padding:9px 12px;border-bottom:1px solid #E5ECEC;">${this.escapeHtml(r._displayDate || '-')}</td>
+              <td style="padding:9px 12px;border-bottom:1px solid #E5ECEC;text-align:right;font-weight:700;">${this.escapeHtml(formatINR(r.amount || 0))}</td>
+              <td style="padding:9px 12px;border-bottom:1px solid #E5ECEC;">${this.escapeHtml(r._freqLabel || '-')}</td>
+              <td style="padding:9px 12px;border-bottom:1px solid #E5ECEC;color:#475569;">${this.escapeHtml(r.notes || '-')}</td>
+            </tr>`
+        )
+        .join('');
+
+      const adminContact = this.getAdminContactPhone();
+      const invoiceRef = `INV-${String(p.id).padStart(4, '0')}`;
+
+      hostEl = document.createElement('div');
+      hostEl.style.position = 'fixed';
+      hostEl.style.left = '-10000px';
+      hostEl.style.top = '0';
+      hostEl.style.width = '760px';
+      hostEl.style.padding = '24px';
+      hostEl.style.background = '#FFFFFF';
+      hostEl.style.fontFamily = 'Arial, Helvetica, sans-serif';
+      hostEl.style.color = '#1E293B';
+      hostEl.style.boxSizing = 'border-box';
+      hostEl.innerHTML = `
+        <div style="border:1px solid #BCE6E2;border-radius:12px;overflow:hidden;background:#FFFFFF;">
+          <div style="background:linear-gradient(135deg,#1CA99F 0%,#0F766E 100%);color:#FFFFFF;padding:22px 28px;display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;opacity:0.9;">Tantrata Solution Pvt. Ltd.</div>
+              <div style="font-size:22px;font-weight:800;margin-top:4px;">PAID INVOICE</div>
+            </div>
+            <div style="background:#DCFCE7;color:#047857;padding:6px 14px;border-radius:999px;font-weight:800;font-size:12px;letter-spacing:0.06em;">FULL PAID</div>
+          </div>
+          <div style="padding:24px 28px;">
+            <div style="display:flex;justify-content:space-between;gap:20px;margin-bottom:20px;font-size:13px;line-height:1.5;">
+              <div>
+                <div style="color:#64748B;font-size:11px;font-weight:700;text-transform:uppercase;">Billed To</div>
+                <div style="font-weight:700;font-size:15px;margin-top:3px;">${this.escapeHtml(client.name || '')}</div>
+                ${client.company_name ? `<div>${this.escapeHtml(client.company_name)}</div>` : ''}
+                ${client.phone ? `<div>${this.escapeHtml(client.phone)}</div>` : ''}
+                ${client.email ? `<div>${this.escapeHtml(client.email)}</div>` : ''}
+              </div>
+              <div style="text-align:right;">
+                <div style="color:#64748B;font-size:11px;font-weight:700;text-transform:uppercase;">Project Details</div>
+                <div style="font-weight:700;font-size:15px;margin-top:3px;">${this.escapeHtml(p.project_name || '')}</div>
+                <div>Service: ${this.escapeHtml(meta.serviceType || '')}</div>
+                <div>Frequency: ${this.escapeHtml(meta.frequencyLabel || '')}</div>
+                <div>Invoice Ref: ${this.escapeHtml(invoiceRef)}</div>
+              </div>
+            </div>
+            <table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:12px;">
+              <thead>
+                <tr style="background:#F7FAFA;color:#64748B;text-transform:uppercase;font-size:11px;">
+                  <th style="padding:9px 12px;text-align:left;border-bottom:1px solid #E5ECEC;">Payment Date</th>
+                  <th style="padding:9px 12px;text-align:right;border-bottom:1px solid #E5ECEC;">Amount</th>
+                  <th style="padding:9px 12px;text-align:left;border-bottom:1px solid #E5ECEC;">Frequency</th>
+                  <th style="padding:9px 12px;text-align:left;border-bottom:1px solid #E5ECEC;">Notes</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml || '<tr><td colspan="4" style="padding:12px;color:#64748B;">No payment rows.</td></tr>'}</tbody>
+            </table>
+            <div style="margin-top:20px;text-align:right;font-size:14px;line-height:1.7;">
+              <div>Total Quoted: <strong>${this.escapeHtml(formatINR(meta.quoted || 0))}</strong></div>
+              <div style="color:#059669;">Total Paid: <strong>${this.escapeHtml(formatINR(meta.paid || 0))}</strong></div>
+              <div>Remaining: <strong>${this.escapeHtml(formatINR(0))}</strong></div>
+            </div>
+            <div style="margin-top:24px;padding-top:12px;border-top:1px solid #E5ECEC;font-size:12px;color:#64748B;">
+              Thank you for your business! &bull; By Tantrata${adminContact ? ` &bull; Contact: ${this.escapeHtml(adminContact)}` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(hostEl);
+
+      const canvas = await html2canvas(hostEl, {
+        scale: 2,
+        backgroundColor: '#FFFFFF',
+        useCORS: true,
+        logging: false,
+      });
+
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const imgWidth = pageWidth;
+      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+      let heightLeft = imgHeight;
+      let position = 0;
+      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+      heightLeft -= pageHeight;
+
+      while (heightLeft > 0) {
+        position = heightLeft - imgHeight;
+        pdf.addPage();
+        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+        heightLeft -= pageHeight;
+      }
+
+      const safeProject = this.sanitizeFilenameSegment(p.project_name, 'Project');
+      const safeClient = this.sanitizeFilenameSegment(client.name, 'Client');
+      const filename = `Invoice_${safeProject}_${safeClient}.pdf`;
+      pdf.save(filename);
+
+      this.messageService.add({
+        severity: 'success',
+        summary: 'PDF Saved',
+        detail: `${filename} downloaded.`,
+      });
+    } catch (err: any) {
+      this.messageService.add({
+        severity: 'error',
+        summary: 'PDF Download Failed',
+        detail: err?.message || 'Could not generate invoice PDF.',
+      });
+    } finally {
+      if (hostEl && hostEl.parentNode) {
+        hostEl.parentNode.removeChild(hostEl);
+      }
+      this.isDownloadingInvoicePdf = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  sendPaidInvoiceEmail(): void {
+    const p = this.invoiceProject;
+    const meta = this.invoiceMeta;
+    const client = this.selectedClientHistory;
+    if (!p?.id || !meta || !client?.id || this.isSendingInvoiceEmail) return;
+
+    if (!client.email) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'No Email Address',
+        detail: `No email address saved for ${client.name || 'this client'}.`,
+      });
+      return;
+    }
+
+    this.isSendingInvoiceEmail = true;
+    this.cdr.markForCheck();
+
+    const historyRows = this.invoiceHistory.map((r: any) => ({
+      date: r._displayDate || '-',
+      amount: Number(r.amount || 0),
+      frequency: r._freqLabel || meta.frequencyLabel || '-',
+      status: 'Paid',
+      notes: r.notes || '-',
+      is_due: false,
+    }));
+
+    this.api
+      .sendProjectEmail({
+        client_id: Number(client.id),
+        project_id: Number(p.id),
+        is_paid_invoice: true,
+        frequency: meta.frequencyLabel || '-',
+        total_paid_override: Number(meta.paid || 0),
+        total_due_override: 0,
+        history: historyRows,
+      })
+      .subscribe({
+        next: (res: any) => {
+          this.isSendingInvoiceEmail = false;
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Invoice Sent',
+            detail: res?.message || `Paid invoice sent to ${client.email}.`,
+          });
+          this.cdr.markForCheck();
+        },
+        error: (err: any) => {
+          this.isSendingInvoiceEmail = false;
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Send Failed',
+            detail: err?.error?.message || 'Could not send paid invoice email.',
+          });
+          this.cdr.markForCheck();
+        },
+      });
   }
 
   private formatISODate(d: Date): string {

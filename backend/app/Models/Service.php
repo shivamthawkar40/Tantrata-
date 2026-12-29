@@ -27,4 +27,14 @@ class Service extends Model
     {
         return $this->hasMany(Billing::class);
     }
+
+    public function projects(): HasMany
+    {
+        return $this->hasMany(Project::class);
+    }
+
+    public function projectServices(): HasMany
+    {
+        return $this->hasMany(ProjectServiceItem::class, 'service_id');
+    }
 }

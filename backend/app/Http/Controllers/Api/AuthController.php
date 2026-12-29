@@ -263,9 +263,10 @@ class AuthController extends Controller
     private function formatUser(User $user): array
     {
         $allModules = StaffController::ALL_MODULES;
+        $modulePermissions = $user->getNormalizedPermissions();
         $permissions = $user->isAdmin()
             ? $allModules
-            : array_values(array_unique(is_array($user->permissions) ? $user->permissions : []));
+            : array_values(array_keys($modulePermissions));
 
         return [
             'id' => $user->id,
@@ -274,6 +275,8 @@ class AuthController extends Controller
             'phone' => $user->phone,
             'role' => $user->role,
             'permissions' => $permissions,
+            'module_permissions' => $modulePermissions,
+            'company_upi_id' => config('services.tantrata.upi_id', 'tantrata@upi'),
             'is_active' => (bool) ($user->is_active ?? true),
             'email_notifications_enabled' => (bool) ($user->email_notifications_enabled ?? true),
         ];

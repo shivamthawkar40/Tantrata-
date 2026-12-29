@@ -3,6 +3,15 @@ import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { BehaviorSubject, Observable, tap, catchError, of, firstValueFrom } from 'rxjs';
 
+export type PermissionAction = 'read' | 'add' | 'edit' | 'delete';
+
+export const ALL_PERMISSION_ACTIONS: Array<{ label: string; value: PermissionAction }> = [
+  { label: 'Read', value: 'read' },
+  { label: 'Add', value: 'add' },
+  { label: 'Edit', value: 'edit' },
+  { label: 'Delete', value: 'delete' },
+];
+
 export interface AuthUser {
   id: number;
   name: string;
@@ -10,6 +19,8 @@ export interface AuthUser {
   phone: string | null;
   role: string;
   permissions?: string[];
+  module_permissions?: Record<string, PermissionAction[]>;
+  company_upi_id?: string;
   is_active: boolean;
   email_notifications_enabled: boolean;
 }
@@ -95,12 +106,70 @@ export class AuthService {
     }
   }
 
-  canAccess(moduleKey: string): boolean {
+  private getNormalizedPermissionMap(): Record<string, PermissionAction[]> {
+    const map: Record<string, PermissionAction[]> = {};
+    const user = this.currentUser;
+    if (!user) return map;
+    if (this.isAdmin) {
+      for (const m of ALL_MODULES) {
+        map[m.key] = ['read', 'add', 'edit', 'delete'];
+      }
+      return map;
+    }
+
+    const mp = user.module_permissions;
+    if (mp && typeof mp === 'object' && !Array.isArray(mp)) {
+      for (const [k, actions] of Object.entries(mp)) {
+        if (!Array.isArray(actions)) continue;
+        const normKey = this.normalizeModuleKey(k);
+        const clean = actions
+          .map((a) => String(a).toLowerCase().trim() as PermissionAction)
+          .filter((a) => ['read', 'add', 'edit', 'delete'].includes(a));
+        if (clean.length) {
+          if (!clean.includes('read')) clean.unshift('read');
+          map[normKey] = Array.from(new Set(clean));
+        }
+      }
+      return map;
+    }
+
+    const legacy = Array.isArray(user.permissions) ? user.permissions : [];
+    for (const p of legacy) {
+      if (typeof p === 'string' && p.trim()) {
+        map[this.normalizeModuleKey(p)] = ['read', 'add', 'edit', 'delete'];
+      }
+    }
+    return map;
+  }
+
+  canPerform(moduleKey: string, action: PermissionAction): boolean {
     if (!this.currentUser) return false;
     if (this.isAdmin) return true;
-    const perms = Array.isArray(this.currentUser.permissions) ? this.currentUser.permissions : [];
+    const map = this.getNormalizedPermissionMap();
     const target = this.normalizeModuleKey(moduleKey);
-    return perms.some((p) => typeof p === 'string' && this.normalizeModuleKey(p) === target);
+    const list = map[target];
+    if (!list || !list.length) return false;
+    return list.includes(action);
+  }
+
+  canRead(moduleKey: string): boolean {
+    return this.canPerform(moduleKey, 'read');
+  }
+
+  canAdd(moduleKey: string): boolean {
+    return this.canPerform(moduleKey, 'add');
+  }
+
+  canEdit(moduleKey: string): boolean {
+    return this.canPerform(moduleKey, 'edit');
+  }
+
+  canDelete(moduleKey: string): boolean {
+    return this.canPerform(moduleKey, 'delete');
+  }
+
+  canAccess(moduleKey: string): boolean {
+    return this.canRead(moduleKey);
   }
 
   getDefaultRoute(): string {

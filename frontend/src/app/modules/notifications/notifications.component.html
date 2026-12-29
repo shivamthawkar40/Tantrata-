@@ -14,61 +14,157 @@
     </div>
   </div>
 
-  <!-- DASHBOARD -->
+  <!-- DASHBOARD: REMINDER VELOCITY & URGENCY TIMELINE + VERTICAL GLOWING FEED -->
   <div *ngIf="subTab === 'dashboard' && dashboardData" class="dash-section">
-    <div class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-label">Total Active</div>
-        <div class="stat-value">{{ dashboardData.summary.total_active }}</div>
+    <!-- Top Bento Bar: Velocity Timeline + Filter Pills -->
+    <div class="bento-velocity-card">
+      <div class="vel-left">
+        <div class="vel-top-row">
+          <div>
+            <div class="vel-eyebrow"><span class="pulse-dot teal"></span>Reminder Velocity &amp; Urgency Timeline</div>
+            <div class="vel-active-count tabular-nums">
+              {{ dashboardData.summary.total_active }} <span class="vel-unit">Active Reminders</span>
+            </div>
+          </div>
+          <span class="vel-pill-badge tabular-nums">{{ dashboardData.summary.overdue }} Due Alert{{ dashboardData.summary.overdue === 1 ? '' : 's' }}</span>
+        </div>
+
+        <!-- Animated Gradient Timeline Bar with Milestone Nodes -->
+        <div class="urgency-timeline-wrap">
+          <div class="urgency-track">
+            <div class="urgency-track-fill"></div>
+            <span class="tl-node amber" style="left: 12%;"></span>
+            <span class="tl-node teal" style="left: 38%;"></span>
+            <span class="tl-node coral pulse" style="left: 64%;"></span>
+            <span class="tl-node emerald" style="left: 88%;"></span>
+          </div>
+          <div class="urgency-labels">
+            <div class="ul-item">
+              <strong class="tabular-nums text-amber">{{ dashboardData.summary.due_today }}</strong>
+              <span>Due Today</span>
+            </div>
+            <div class="ul-item">
+              <strong class="tabular-nums text-teal">{{ dashboardData.summary.upcoming }}</strong>
+              <span>Upcoming</span>
+            </div>
+            <div class="ul-item">
+              <strong class="tabular-nums text-coral">{{ dashboardData.summary.overdue }}</strong>
+              <span>Overdue</span>
+            </div>
+            <div class="ul-item">
+              <strong class="tabular-nums text-emerald">{{ dashboardData.summary.completed }}</strong>
+              <span>Completed</span>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="stat-card warn">
-        <div class="stat-label">Due Today</div>
-        <div class="stat-value">{{ dashboardData.summary.due_today }}</div>
-      </div>
-      <div class="stat-card info">
-        <div class="stat-label">Upcoming</div>
-        <div class="stat-value">{{ dashboardData.summary.upcoming }}</div>
-      </div>
-      <div class="stat-card danger">
-        <div class="stat-label">Due</div>
-        <div class="stat-value">{{ dashboardData.summary.overdue }}</div>
-      </div>
-      <div class="stat-card success">
-        <div class="stat-label">Completed</div>
-        <div class="stat-value">{{ dashboardData.summary.completed }}</div>
+
+      <div class="vel-right-filters">
+        <div class="filter-title">Quick Filter</div>
+        <div class="pill-toggle-group">
+          <button
+            type="button"
+            class="filter-pill"
+            [class.active]="feedFilter === 'all'"
+            (click)="setFeedFilter('all')"
+          >
+            All ({{ dashboardData.summary.total_active + dashboardData.summary.completed }})
+          </button>
+          <button
+            type="button"
+            class="filter-pill amber"
+            [class.active]="feedFilter === 'due_today'"
+            (click)="setFeedFilter('due_today')"
+          >
+            Due Today ({{ dashboardData.summary.due_today }})
+          </button>
+          <button
+            type="button"
+            class="filter-pill coral"
+            [class.active]="feedFilter === 'overdue'"
+            (click)="setFeedFilter('overdue')"
+          >
+            Overdue ({{ dashboardData.summary.overdue }})
+          </button>
+          <button
+            type="button"
+            class="filter-pill emerald"
+            [class.active]="feedFilter === 'completed'"
+            (click)="setFeedFilter('completed')"
+          >
+            Completed ({{ dashboardData.summary.completed }})
+          </button>
+        </div>
       </div>
     </div>
 
-    <div class="card">
-      <h3>Today's Notifications</h3>
-      <div *ngIf="!dashboardData.today_notifications?.length" class="empty-state">No reminders due today.</div>
-      <p-table *ngIf="dashboardData.today_notifications?.length" [value]="dashboardData.today_notifications" dataKey="id" styleClass="p-datatable-sm p-datatable-striped">
-        <ng-template #header>
-          <tr>
-            <th>Client</th>
-            <th>Title</th>
-            <th>Category</th>
-            <th>Due Date</th>
-            <th>Priority</th>
-            <th>Actions</th>
-          </tr>
-        </ng-template>
-        <ng-template #body let-r>
-          <tr>
-            <td style="font-weight: 600;">{{ r.client?.name || '-' }}</td>
-            <td>{{ r.title }}</td>
-            <td>{{ r.category }}</td>
-            <td class="whitespace-nowrap tabular-nums">{{ r.due_date | ddmmyyyy }}</td>
-            <td><p-tag [value]="r.priority | uppercase" [severity]="r.priority === 'high' ? 'danger' : 'info'"></p-tag></td>
-            <td>
-              <div style="display: flex; gap: 0.25rem;">
-                <p-button icon="pi pi-check" severity="success" [text]="true" [rounded]="true" title="Acknowledge &amp; stop emails" (onClick)="completeReminder(r.id)"></p-button>
-                <p-button icon="pi pi-clock" severity="warn" [text]="true" [rounded]="true" (onClick)="openSnoozeModal(r)"></p-button>
+    <!-- Vertical Glowing Timeline Feed -->
+    <div class="timeline-feed-card">
+      <div class="feed-card-head">
+        <div>
+          <h3>{{ feedFilter === 'due_today' ? "Today's Notifications" : feedFilter === 'overdue' ? 'Overdue Alerts' : feedFilter === 'completed' ? 'Completed Reminders' : "Today's Notifications & Active Feed" }}</h3>
+          <p class="feed-sub">Tick Done to acknowledge and stop automated daily emails</p>
+        </div>
+        <span class="feed-count-chip tabular-nums">{{ getFeedItems().length }} Item{{ getFeedItems().length === 1 ? '' : 's' }}</span>
+      </div>
+
+      <div *ngIf="!getFeedItems().length" class="empty-state">
+        No reminders match this filter right now.
+      </div>
+
+      <div *ngIf="getFeedItems().length" class="glow-timeline">
+        <div *ngFor="let r of getFeedItems(); trackBy: trackById" class="gt-item">
+          <div class="gt-node" [ngClass]="getNodeDotClass(r)"></div>
+
+          <div class="gt-card" [class.is-done]="r.status === 'completed'" [class.is-overdue]="isOverdueReminder(r)">
+            <div class="gt-client-col">
+              <span class="gt-avatar">{{ getClientInitials(r.client?.name) }}</span>
+              <span class="gt-client-name">{{ r.client?.name || 'Client' }}</span>
+            </div>
+
+            <div class="gt-content">
+              <div class="gt-title-row">
+                <span class="gt-title">{{ r.title }}</span>
+                <span class="gt-cat-pill">{{ r.category || 'Reminder' }}</span>
+                <span class="gt-priority-pill" [ngClass]="'pr-' + (r.priority || 'medium')">
+                  {{ (r.priority || 'medium') | uppercase }}
+                </span>
               </div>
-            </td>
-          </tr>
-        </ng-template>
-      </p-table>
+              <div class="gt-meta-row">
+                <span class="gt-due-badge" [class.overdue]="isOverdueReminder(r)" [class.today]="isDueToday(r)">
+                  <i class="pi pi-calendar"></i>
+                  {{ isOverdueReminder(r) ? 'Overdue' : isDueToday(r) ? 'Due Today' : 'Due' }} &bull; {{ r.due_date | ddmmyyyy }}
+                </span>
+                <span *ngIf="r.description" class="gt-desc">{{ r.description }}</span>
+              </div>
+            </div>
+
+            <div class="gt-actions">
+              <button
+                *ngIf="r.status === 'active'"
+                type="button"
+                class="gt-btn done"
+                title="Acknowledge & stop emails"
+                (click)="completeReminder(r.id)"
+              >
+                <i class="pi pi-check"></i> Done
+              </button>
+              <button
+                *ngIf="r.status === 'active'"
+                type="button"
+                class="gt-btn snooze"
+                title="Snooze / Reschedule"
+                (click)="openSnoozeModal(r)"
+              >
+                <i class="pi pi-clock"></i> Snooze
+              </button>
+              <span *ngIf="r.status === 'completed'" class="gt-done-label">
+                <i class="pi pi-check-circle"></i> Completed
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 

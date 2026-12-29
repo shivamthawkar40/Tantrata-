@@ -1,28 +1,231 @@
-<section>
-  <div class="card">
-    <div class="module-toolbar-row">
-      <div class="module-toolbar-left">
-        <div class="module-search-wrap">
-          <i class="pi pi-search"></i>
-          <input pInputText [(ngModel)]="localSearch" (ngModelChange)="updateFilteredServices()" placeholder="Search services..." class="module-search-input" />
-        </div>
-        <p-select
-          [options]="statusFilterOptions"
-          [(ngModel)]="statusFilter"
-          (onChange)="updateFilteredServices()"
-          optionLabel="label"
-          optionValue="value"
-          placeholder="All Statuses"
-          [style]="{ minWidth: '145px' }"
-        ></p-select>
+<section class="services-bento">
+  <!-- Header Row -->
+  <div class="svc-header">
+    <div>
+      <h2 class="svc-title">Services</h2>
+      <p class="svc-sub">Configure service catalog categories and billing cycles.</p>
+    </div>
+    <button
+      *ngIf="auth.canAdd('services')"
+      type="button"
+      class="svc-add-btn"
+      (click)="openServiceModal()"
+    >
+      <i class="pi pi-plus"></i> Add Service
+    </button>
+  </div>
+
+  <!-- Top Summary Bento Strip (3 Equal Cards) -->
+  <div class="svc-kpi-grid">
+    <!-- 1. Total Services -->
+    <div class="svc-kpi-card kpi-white" style="animation-delay: 0ms;">
+      <div class="kpi-top">
+        <span class="kpi-label">TOTAL SERVICES</span>
+        <span class="kpi-icon-badge badge-teal" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+            <polyline points="2 12 12 17 22 12"></polyline>
+            <polyline points="2 17 12 22 22 17"></polyline>
+          </svg>
+        </span>
       </div>
-      <p-button label="Add Service" icon="pi pi-plus" size="small" (onClick)="openServiceModal()"></p-button>
+      <div class="kpi-value tabular-nums">{{ displayTotalServices }}</div>
+      <div class="kpi-foot">
+        <span class="kpi-meta-text">All Categories</span>
+      </div>
     </div>
 
-    <div *ngIf="!filteredServices.length" class="empty-state">No services found.</div>
+    <!-- 2. Active Services -->
+    <div class="svc-kpi-card kpi-emerald" style="animation-delay: 60ms;">
+      <div class="kpi-top">
+        <span class="kpi-label"><span class="live-dot-green"></span>ACTIVE SERVICES</span>
+        <span class="kpi-trend-icon" aria-hidden="true">
+          <svg viewBox="0 0 28 18" fill="none">
+            <path d="M2 14L9 8L15 11L26 3" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M20 3H26V9" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+      </div>
+      <div class="kpi-value-row">
+        <span class="kpi-value tabular-nums">{{ displayActiveServices }}</span>
+        <span class="kpi-pill-emerald tabular-nums">{{ activePct }}% Available</span>
+      </div>
+      <div class="kpi-foot">
+        <span class="kpi-meta-text emerald-ink">Ready to assign in projects</span>
+      </div>
+    </div>
 
+    <!-- 3. Billing Cycles -->
+    <div class="svc-kpi-card kpi-periwinkle" style="animation-delay: 120ms;">
+      <div class="kpi-top">
+        <span class="kpi-label">BILLING CYCLES</span>
+        <span class="kpi-icon-badge badge-indigo" aria-hidden="true">
+          <i class="pi pi-sync"></i>
+        </span>
+      </div>
+      <div class="kpi-value tabular-nums">
+        {{ displayDistinctCycles }} <span class="kpi-unit">{{ distinctCyclesCount === 1 ? 'Type' : 'Types' }}</span>
+      </div>
+      <div class="kpi-foot">
+        <span class="kpi-pill-blue tabular-nums">
+          {{ monthlyCount }} Monthly &bull; {{ yearlyCount }} Yearly &bull; {{ oneTimeCount }} One Time
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter & View Toggle Bar -->
+  <div class="svc-toolbar">
+    <div class="svc-toolbar-left">
+      <div class="svc-search-wrap">
+        <i class="pi pi-search"></i>
+        <input
+          pInputText
+          [(ngModel)]="localSearch"
+          (ngModelChange)="updateFilteredServices()"
+          placeholder="Search services..."
+          class="svc-search-input"
+        />
+      </div>
+
+      <p-select
+        [options]="statusFilterOptions"
+        [(ngModel)]="statusFilter"
+        (onChange)="updateFilteredServices()"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="All Statuses"
+        styleClass="svc-status-select"
+      ></p-select>
+
+      <div class="cycle-pills" role="tablist" aria-label="Filter by billing cycle">
+        <button
+          *ngFor="let pill of cycleFilterPills"
+          type="button"
+          class="cycle-pill"
+          [class.active]="cycleFilter === pill.value"
+          (click)="setCycleFilter(pill.value)"
+        >
+          {{ pill.label }}
+        </button>
+      </div>
+    </div>
+
+    <div class="view-toggle" role="group" aria-label="Switch services layout">
+      <button
+        type="button"
+        class="vt-btn"
+        [class.active]="viewMode === 'grid'"
+        (click)="setViewMode('grid')"
+      >
+        <i class="pi pi-th-large"></i> Grid View
+      </button>
+      <button
+        type="button"
+        class="vt-btn"
+        [class.active]="viewMode === 'list'"
+        (click)="setViewMode('list')"
+      >
+        <i class="pi pi-list"></i> List View
+      </button>
+    </div>
+  </div>
+
+  <!-- GRID VIEW (3 Columns — Default) -->
+  <div *ngIf="viewMode === 'grid'" class="svc-grid view-fade">
+    <article
+      *ngFor="let s of filteredServices; let idx = index; trackBy: trackByServiceId"
+      class="svc-card"
+      [class.is-inactive]="!s.is_active"
+      [style.animationDelay]="(idx * 45) + 'ms'"
+    >
+      <div class="svc-card-top">
+        <span class="svc-icon-box" [ngClass]="s.iconTheme" aria-hidden="true">
+          <i [class]="s.iconClass"></i>
+        </span>
+
+        <div class="svc-status-wrap">
+          <span class="svc-status-pill" [class.active]="s.is_active" [class.inactive]="!s.is_active">
+            {{ s.is_active ? 'Active' : 'Inactive' }}
+          </span>
+          <button
+            type="button"
+            role="switch"
+            class="svc-switch"
+            [class.on]="s.is_active"
+            [attr.aria-checked]="s.is_active"
+            [attr.aria-label]="'Toggle ' + s.name + ' status'"
+            [disabled]="!auth.canEdit('services') || togglingIds.has(s.id)"
+            (click)="toggleServiceStatus(s, $event)"
+          >
+            <span class="svc-switch-thumb"></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="svc-card-body">
+        <h3 class="svc-card-name">{{ s.name }}</h3>
+        <p class="svc-card-desc">{{ s.description || s.fallbackDesc }}</p>
+        <span class="svc-cycle-badge">
+          <i class="pi pi-calendar"></i> Billing Cycle: <strong>{{ s.cycleLabel }}</strong>
+        </span>
+      </div>
+
+      <div class="svc-card-foot">
+        <button
+          type="button"
+          class="svc-usage-link tabular-nums"
+          (click)="goToServiceProjects(s, $event)"
+        >
+          Used in {{ s.projects_count }} {{ s.projects_count === 1 ? 'Project' : 'Projects' }}
+          <i class="pi pi-arrow-up-right"></i>
+        </button>
+
+        <div class="svc-card-actions">
+          <button
+            *ngIf="auth.canEdit('services')"
+            type="button"
+            class="svc-act-btn edit"
+            title="Edit Service"
+            (click)="openViewEditService(s, $event)"
+          >
+            <i class="pi pi-pencil"></i>
+          </button>
+          <button
+            *ngIf="auth.canDelete('services')"
+            type="button"
+            class="svc-act-btn del"
+            title="Delete Service"
+            (click)="deleteService(s.id, $event)"
+          >
+            <i class="pi pi-trash"></i>
+          </button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Dashed Placeholder Card: + Add New Service -->
+    <button
+      *ngIf="auth.canAdd('services')"
+      type="button"
+      class="svc-card-add"
+      [style.animationDelay]="(filteredServices.length * 45) + 'ms'"
+      (click)="openServiceModal()"
+    >
+      <span class="add-circle"><i class="pi pi-plus"></i></span>
+      <strong>+ Add New Service</strong>
+      <span>Define a new service category, billing cycle, and pricing template.</span>
+    </button>
+  </div>
+
+  <!-- Empty state inside List View or when filtered with no Add permission -->
+  <div *ngIf="!filteredServices.length && (viewMode === 'list' || !auth.canAdd('services'))" class="empty-state svc-empty-card">
+    No services match the current filters.
+  </div>
+
+  <!-- LIST VIEW -->
+  <div *ngIf="viewMode === 'list' && filteredServices.length" class="svc-list-card view-fade">
     <p-table
-      *ngIf="filteredServices.length"
       [value]="filteredServices"
       dataKey="id"
       [paginator]="filteredServices.length > 10"
@@ -31,40 +234,73 @@
     >
       <ng-template #header>
         <tr>
-          <th pSortableColumn="name">Service Name <p-sortIcon field="name"></p-sortIcon></th>
+          <th pSortableColumn="name">Service <p-sortIcon field="name"></p-sortIcon></th>
           <th pSortableColumn="billing_cycle">Billing Cycle <p-sortIcon field="billing_cycle"></p-sortIcon></th>
+          <th pSortableColumn="projects_count">Projects Used <p-sortIcon field="projects_count"></p-sortIcon></th>
           <th pSortableColumn="is_active">Status <p-sortIcon field="is_active"></p-sortIcon></th>
-          <th style="width: 100px; text-align: right;">Actions</th>
+          <th style="width: 110px; text-align: right;">Actions</th>
         </tr>
       </ng-template>
       <ng-template #body let-s>
-        <tr>
-          <td><span class="service-pill">{{ s.name }}</span></td>
-          <td>{{ s.billing_cycle === 'one_time' ? 'One Time' : (s.billing_cycle | titlecase) }}</td>
+        <tr [class.row-inactive]="!s.is_active">
           <td>
-            <p-tag
-              [value]="s.is_active !== false ? 'Active' : 'Inactive'"
-              [severity]="s.is_active !== false ? 'success' : 'danger'"
-            ></p-tag>
+            <div class="list-svc-cell">
+              <span class="svc-icon-box sm" [ngClass]="s.iconTheme" aria-hidden="true">
+                <i [class]="s.iconClass"></i>
+              </span>
+              <div class="list-svc-text">
+                <strong>{{ s.name }}</strong>
+                <span>{{ s.description || s.fallbackDesc }}</span>
+              </div>
+            </div>
+          </td>
+          <td>
+            <span class="svc-cycle-badge compact">{{ s.cycleLabel }}</span>
+          </td>
+          <td>
+            <button type="button" class="svc-usage-link tabular-nums" (click)="goToServiceProjects(s, $event)">
+              {{ s.projects_count }} {{ s.projects_count === 1 ? 'Project' : 'Projects' }}
+              <i class="pi pi-arrow-up-right"></i>
+            </button>
+          </td>
+          <td>
+            <div class="svc-status-wrap inline">
+              <button
+                type="button"
+                role="switch"
+                class="svc-switch"
+                [class.on]="s.is_active"
+                [attr.aria-checked]="s.is_active"
+                [disabled]="!auth.canEdit('services') || togglingIds.has(s.id)"
+                (click)="toggleServiceStatus(s, $event)"
+              >
+                <span class="svc-switch-thumb"></span>
+              </button>
+              <span class="svc-status-pill" [class.active]="s.is_active" [class.inactive]="!s.is_active">
+                {{ s.is_active ? 'Active' : 'Inactive' }}
+              </span>
+            </div>
           </td>
           <td style="text-align: right;">
-            <div style="display: inline-flex; gap: 0.2rem;">
-              <p-button
-                icon="pi pi-pencil"
-                severity="secondary"
-                [text]="true"
-                [rounded]="true"
+            <div class="svc-card-actions justify-end">
+              <button
+                *ngIf="auth.canEdit('services')"
+                type="button"
+                class="svc-act-btn edit"
                 title="Edit Service"
-                (onClick)="openViewEditService(s)"
-              ></p-button>
-              <p-button
-                icon="pi pi-trash"
-                severity="danger"
-                [text]="true"
-                [rounded]="true"
+                (click)="openViewEditService(s, $event)"
+              >
+                <i class="pi pi-pencil"></i>
+              </button>
+              <button
+                *ngIf="auth.canDelete('services')"
+                type="button"
+                class="svc-act-btn del"
                 title="Delete Service"
-                (onClick)="deleteService(s.id)"
-              ></p-button>
+                (click)="deleteService(s.id, $event)"
+              >
+                <i class="pi pi-trash"></i>
+              </button>
             </div>
           </td>
         </tr>
@@ -72,16 +308,17 @@
     </p-table>
   </div>
 
+  <!-- ADD / EDIT SERVICE MODAL -->
   <p-dialog
     [header]="editingServiceId ? 'Edit Service' : 'Add Service'"
     [(visible)]="showServiceModal"
     [modal]="true"
     appendTo="body"
-    [style]="{ width: '27rem', maxWidth: '95vw' }"
+    [style]="{ width: '28rem', maxWidth: '95vw' }"
     [draggable]="false"
     [resizable]="false"
   >
-    <form (ngSubmit)="saveService()" style="display: flex; flex-direction: column; gap: 0.85rem; padding-top: 0.35rem;" novalidate>
+    <form (ngSubmit)="saveService()" autocomplete="off" style="display: flex; flex-direction: column; gap: 0.85rem; padding-top: 0.35rem;" novalidate>
       <div *ngIf="formError && !serviceNameError" class="form-error-banner">{{ formError }}</div>
       <div style="display: flex; flex-direction: column; gap: 0.28rem;">
         <label for="sName" style="font-weight: 600; font-size: 0.8rem;">Service Name <span class="req-star">*</span></label>
@@ -94,10 +331,21 @@
           [class.input-invalid]="!!serviceNameError"
           name="sName"
           placeholder="e.g. Domain &amp; Hosting"
-          required
           style="width: 100%;"
         />
         <span *ngIf="serviceNameError" class="field-error-msg">{{ serviceNameError }}</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 0.28rem;">
+        <label for="sDesc" style="font-weight: 600; font-size: 0.8rem;">Description</label>
+        <textarea
+          id="sDesc"
+          [(ngModel)]="newService.description"
+          name="sDesc"
+          rows="2"
+          placeholder="Short 1–2 line summary of this service category..."
+          class="p-inputtext"
+          style="width: 100%; resize: vertical; font-family: inherit;"
+        ></textarea>
       </div>
       <div style="display: flex; flex-direction: column; gap: 0.28rem;">
         <label for="sCycle" style="font-weight: 600; font-size: 0.8rem;">Default Billing Cycle</label>

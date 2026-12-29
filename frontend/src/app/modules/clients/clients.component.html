@@ -40,7 +40,7 @@
           <i class="pi pi-thumbtack"></i>
           Pinned matches for "{{ searchQuery.trim() }}" at top
         </span>
-        <p-button label="Add Client" icon="pi pi-plus" size="small" (onClick)="openClientModal()"></p-button>
+        <p-button *ngIf="auth.canAdd('clients')" label="Add Client" icon="pi pi-plus" size="small" (onClick)="openClientModal()"></p-button>
       </div>
     </div>
 
@@ -176,7 +176,7 @@
                     <div class="panel-toolbar">
                       <h4>Client Information</h4>
                       <div class="toolbar-actions" *ngIf="!isEditingClientDetails">
-                        <p-button label="Edit" icon="pi pi-pencil" size="small" severity="secondary" [outlined]="true" (onClick)="startEditClientDetails()"></p-button>
+                        <p-button *ngIf="auth.canEdit('clients')" label="Edit" icon="pi pi-pencil" size="small" severity="secondary" [outlined]="true" (onClick)="startEditClientDetails()"></p-button>
                       </div>
                       <div class="toolbar-actions" *ngIf="isEditingClientDetails">
                         <p-button label="Cancel" size="small" severity="secondary" [text]="true" (onClick)="cancelEditClientDetails()" [disabled]="isSavingClientDetails"></p-button>
@@ -278,7 +278,7 @@
                   <div *ngIf="activeDetailTab === 'projects'" class="tab-panel">
                     <div class="panel-toolbar">
                       <h4>Projects</h4>
-                      <p-button label="Add Project" icon="pi pi-plus" size="small" (onClick)="openAddProjectModal()"></p-button>
+                      <p-button *ngIf="auth.canAdd('projects')" label="Add Project" icon="pi pi-plus" size="small" (onClick)="openAddProjectModal()"></p-button>
                     </div>
 
                     <div *ngIf="!sortedClientProjects.length" class="empty-state">
@@ -298,10 +298,10 @@
 
                           <div class="acc-head-right" (click)="$event.stopPropagation()">
                             <span class="acc-date tabular-nums">Due: {{ pMeta.dueDateLabel }}</span>
-                            <button type="button" class="icon-btn" title="Edit Project" (click)="startInlineEditProject(p, $event)">
+                            <button *ngIf="auth.canEdit('projects')" type="button" class="icon-btn" title="Edit Project" (click)="startInlineEditProject(p, $event)">
                               <i class="pi pi-pencil"></i>
                             </button>
-                            <button type="button" class="icon-btn danger" title="Delete Project" (click)="deleteClientProject(p, $event)">
+                            <button *ngIf="auth.canDelete('projects')" type="button" class="icon-btn danger" title="Delete Project" (click)="deleteClientProject(p, $event)">
                               <i class="pi pi-trash"></i>
                             </button>
                           </div>
@@ -457,6 +457,7 @@
                             <th class="whitespace-nowrap">Due Date</th>
                             <th class="whitespace-nowrap">Frequency</th>
                             <th pSortableColumn="total_price_quoted" class="text-right whitespace-nowrap">Total Quoted <p-sortIcon field="total_price_quoted"></p-sortIcon></th>
+                            <th class="text-right whitespace-nowrap">Total Due</th>
                             <th class="whitespace-nowrap">Status</th>
                             <th class="text-right whitespace-nowrap">Actions</th>
                           </tr>
@@ -481,6 +482,9 @@
                             </td>
                             <td class="whitespace-nowrap">{{ getCachedProjectMeta(p).frequencyLabel }}</td>
                             <td class="font-bold whitespace-nowrap tabular-nums text-right">{{ getCachedProjectMeta(p).quoted | inr }}</td>
+                            <td class="font-bold whitespace-nowrap tabular-nums text-right" [style.color]="getCachedProjectMeta(p).totalDueAmount > 0 ? 'var(--color-danger)' : 'var(--color-success-text)'">
+                              {{ getCachedProjectMeta(p).totalDueAmount | inr }}
+                            </td>
                             <td class="whitespace-nowrap">
                               <span class="status-badge" [ngClass]="getCachedProjectMeta(p).statusClass">
                                 {{ getCachedProjectMeta(p).billingStatus }}
@@ -488,11 +492,37 @@
                             </td>
                             <td class="text-right" (click)="$event.stopPropagation()">
                               <div class="row-actions">
-                                <button type="button" class="icon-btn" title="Edit Billing" (click)="openEditBillingModal(p, $event)">
+                                <button
+                                  *ngIf="getCachedProjectMeta(p).isFullPaid"
+                                  type="button"
+                                  class="icon-btn invoice"
+                                  title="View Paid Invoice"
+                                  (click)="openPaidInvoice(p, $event)"
+                                >
+                                  <i class="pi pi-file-pdf"></i>
+                                </button>
+                                <button
+                                  type="button"
+                                  class="icon-btn email"
+                                  title="Send Email Summary"
+                                  [disabled]="sendingEmailKey === 'proj-' + p.id"
+                                  (click)="sendEmailForProject(p, undefined, $event)"
+                                >
+                                  <i [class]="sendingEmailKey === 'proj-' + p.id ? 'pi pi-spin pi-spinner' : 'pi pi-envelope'"></i>
+                                </button>
+                                <button
+                                  type="button"
+                                  class="icon-btn whatsapp"
+                                  title="Send WhatsApp Message"
+                                  (click)="openWhatsAppForProject(p, undefined, $event)"
+                                >
+                                  <i class="pi pi-whatsapp"></i>
+                                </button>
+                                <button *ngIf="auth.canEdit('billings') || auth.canEdit('clients')" type="button" class="icon-btn" title="Edit Billing" (click)="openEditBillingModal(p, $event)">
                                   <i class="pi pi-pencil"></i>
                                 </button>
                                 <button
-                                  *ngIf="getCachedProjectMeta(p).canAddPayment"
+                                  *ngIf="getCachedProjectMeta(p).canAddPayment && (auth.canAdd('billings') || auth.canAdd('clients'))"
                                   type="button"
                                   class="icon-btn success"
                                   title="Add Payment"
@@ -506,7 +536,7 @@
 
                           <!-- COLLAPSIBLE PAYMENT HISTORY -->
                           <tr *ngIf="expandedBillingProjectId === p.id" class="history-row">
-                            <td colspan="7">
+                            <td colspan="8">
                               <div class="history-panel" *ngIf="getCachedHistory(p) as historyRows">
                                 <div class="history-header">
                                   <div class="history-summary-line">
@@ -514,14 +544,14 @@
                                     <span class="balance-chip">
                                       Quoted: {{ getCachedProjectMeta(p).quoted | inr }}
                                       &bull; Paid: <strong style="color: var(--color-success-text);">{{ getCachedProjectMeta(p).paid | inr }}</strong>
-                                      &bull; Remaining:
-                                      <strong [style.color]="getCachedProjectMeta(p).remaining > 0 ? 'var(--color-danger)' : 'var(--color-success-text)'">
-                                        {{ getCachedProjectMeta(p).remaining | inr }}
+                                      &bull; Total Due:
+                                      <strong [style.color]="getCachedProjectMeta(p).totalDueAmount > 0 ? 'var(--color-danger)' : 'var(--color-success-text)'">
+                                        {{ getCachedProjectMeta(p).totalDueAmount | inr }}
                                       </strong>
                                     </span>
                                     <span *ngIf="getCachedMissedLabels(p).length" class="missed-summary-badge">
                                       <i class="pi pi-exclamation-circle"></i>
-                                      Missed: {{ getCachedMissedLabels(p).join(', ') }}
+                                      Due: {{ getCachedMissedLabels(p).join(', ') }}
                                     </span>
                                   </div>
                                 </div>
@@ -533,11 +563,11 @@
                                 <div *ngIf="historyRows.length" class="history-table-wrap">
                                   <table class="history-table">
                                     <colgroup>
-                                      <col style="width: 22%;" />
-                                      <col style="width: 16%;" />
+                                      <col style="width: 20%;" />
                                       <col style="width: 15%;" />
-                                      <col style="width: 33%;" />
-                                      <col style="width: 14%;" />
+                                      <col style="width: 13%;" />
+                                      <col style="width: 28%;" />
+                                      <col style="width: 24%;" />
                                     </colgroup>
                                     <thead>
                                       <tr>
@@ -552,13 +582,21 @@
                                       <tr *ngFor="let b of historyRows; trackBy: trackByHistoryRow" [class.missed-payment-row]="b.isMissedPlaceholder">
                                         <ng-container *ngIf="b.isMissedPlaceholder">
                                           <td class="col-date missed-text whitespace-nowrap">Due: {{ b._formattedDueDate }}</td>
-                                          <td class="col-amount font-bold missed-text text-right whitespace-nowrap tabular-nums">{{ 0 | inr }}</td>
+                                          <td class="col-amount font-bold missed-text text-right whitespace-nowrap tabular-nums">{{ (b.amount || getCachedProjectMeta(p).quoted || 0) | inr }}</td>
                                           <td class="col-frequency missed-text whitespace-nowrap">Monthly</td>
-                                          <td class="col-notes"><span class="missed-pill">Missed: {{ b.monthLabel }}</span></td>
+                                          <td class="col-notes"><span class="missed-pill">Due: {{ b.monthLabel }}</span></td>
                                           <td class="col-actions text-right">
-                                            <button *ngIf="getCachedProjectMeta(p).canAddPayment" type="button" class="icon-btn success" title="Record Payment" (click)="openAddPaymentModal(p, $event)">
-                                              <i class="pi pi-plus"></i>
-                                            </button>
+                                            <div class="row-actions">
+                                              <button type="button" class="icon-btn email" title="Email Due Notice" (click)="sendEmailForProject(p, b, $event)">
+                                                <i class="pi pi-envelope"></i>
+                                              </button>
+                                              <button type="button" class="icon-btn whatsapp" title="WhatsApp Due Notice" (click)="openWhatsAppForProject(p, b, $event)">
+                                                <i class="pi pi-whatsapp"></i>
+                                              </button>
+                                              <button *ngIf="getCachedProjectMeta(p).canAddPayment && (auth.canAdd('billings') || auth.canAdd('clients'))" type="button" class="icon-btn success" title="Record Payment" (click)="openAddPaymentModal(p, $event)">
+                                                <i class="pi pi-plus"></i>
+                                              </button>
+                                            </div>
                                           </td>
                                         </ng-container>
 
@@ -579,10 +617,16 @@
                                           </td>
                                           <td class="col-actions text-right">
                                             <div class="row-actions">
-                                              <button type="button" class="icon-btn" title="Edit Payment" (click)="openEditPaymentEntry(b._rawRef || b, p, $event)">
+                                              <button type="button" class="icon-btn email" title="Email Payment Entry" (click)="sendEmailForProject(p, b, $event)">
+                                                <i class="pi pi-envelope"></i>
+                                              </button>
+                                              <button type="button" class="icon-btn whatsapp" title="WhatsApp Payment Entry" (click)="openWhatsAppForProject(p, b, $event)">
+                                                <i class="pi pi-whatsapp"></i>
+                                              </button>
+                                              <button *ngIf="auth.canEdit('billings') || auth.canEdit('clients')" type="button" class="icon-btn" title="Edit Payment" (click)="openEditPaymentEntry(b._rawRef || b, p, $event)">
                                                 <i class="pi pi-pencil"></i>
                                               </button>
-                                              <button type="button" class="icon-btn danger" title="Delete Payment" (click)="deletePaymentEntry(b._rawRef || b, p, $event)">
+                                              <button *ngIf="auth.canDelete('billings') || auth.canDelete('clients')" type="button" class="icon-btn danger" title="Delete Payment" (click)="deletePaymentEntry(b._rawRef || b, p, $event)">
                                                 <i class="pi pi-trash"></i>
                                               </button>
                                             </div>
@@ -711,10 +755,16 @@
           <span *ngIf="projectNameError" class="field-error-msg">{{ projectNameError }}</span>
         </div>
         <div class="kv-field">
-          <label>Service Type / Category <span class="req-star">*</span></label>
+          <div class="label-inline-action">
+            <label>Service Type / Category <span class="req-star">*</span></label>
+            <button type="button" class="quick-add-service-btn" (click)="openQuickServiceModal()" title="Add new service">
+              <i class="pi pi-plus"></i> Add Service
+            </button>
+          </div>
           <p-select
             [options]="servicesList"
             [(ngModel)]="projectForm.service_id"
+            (onChange)="onProjectServiceSelected($event.value)"
             optionLabel="name"
             optionValue="id"
             placeholder="Select Service"
@@ -939,6 +989,113 @@
         [loading]="isSavingPayment"
         [disabled]="isSavingPayment || paymentAmountExceedsLimit || (modalHasQuotedCap && modalMaxPayable <= 0)"
       ></p-button>
+    </ng-template>
+  </p-dialog>
+
+  <!-- QUICK ADD SERVICE MODAL (From Add Project) -->
+  <p-dialog
+    header="Quick Add Service"
+    [(visible)]="showQuickServiceModal"
+    [modal]="true"
+    appendTo="body"
+    [style]="{ width: '25rem', maxWidth: '95vw' }"
+    [draggable]="false"
+    [resizable]="false"
+  >
+    <div class="modal-form">
+      <div *ngIf="quickServiceError" class="form-error-banner">{{ quickServiceError }}</div>
+      <div class="kv-field">
+        <label>Service Name <span class="req-star">*</span></label>
+        <input
+          pInputText
+          appCapitalizeFirst
+          [(ngModel)]="quickServiceForm.name"
+          (ngModelChange)="quickServiceError = ''"
+          placeholder="e.g. SEO Maintenance"
+        />
+      </div>
+      <div class="kv-field">
+        <label>Default Frequency</label>
+        <p-select
+          [options]="projectFrequencyOptions"
+          [(ngModel)]="quickServiceForm.billing_cycle"
+          optionLabel="label"
+          optionValue="value"
+          appendTo="body"
+          [style]="{ width: '100%' }"
+        ></p-select>
+      </div>
+      <div class="modal-actions">
+        <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="showQuickServiceModal = false"></p-button>
+        <p-button label="Save &amp; Select" icon="pi pi-check" (onClick)="saveQuickService()" [loading]="isSavingQuickService" [disabled]="isSavingQuickService"></p-button>
+      </div>
+    </div>
+  </p-dialog>
+
+  <!-- PAID INVOICE PREVIEW MODAL (Only for Full Paid Projects) -->
+  <p-dialog
+    header="Paid Invoice Preview"
+    [visible]="!!invoiceProject"
+    (visibleChange)="!($event) && (invoiceProject = null)"
+    [modal]="true"
+    appendTo="body"
+    [style]="{ width: '38rem', maxWidth: '95vw' }"
+    [draggable]="false"
+    [resizable]="false"
+  >
+    <div *ngIf="invoiceProject && invoiceMeta" class="invoice-preview-box">
+      <div class="inv-head-bar">
+        <div>
+          <div class="inv-brand">Tantrata Solution Pvt. Ltd.</div>
+          <div class="inv-proj">{{ invoiceProject.project_name }}</div>
+        </div>
+        <span class="inv-paid-stamp">FULL PAID</span>
+      </div>
+      <div class="inv-meta-grid">
+        <div><span>Client</span><strong>{{ selectedClientHistory?.name }}</strong></div>
+        <div><span>Service</span><strong>{{ invoiceMeta.serviceType }}</strong></div>
+        <div><span>Frequency</span><strong>{{ invoiceMeta.frequencyLabel }}</strong></div>
+        <div><span>Total Quoted</span><strong class="tabular-nums">{{ invoiceMeta.quoted | inr }}</strong></div>
+        <div><span>Total Paid</span><strong class="tabular-nums" style="color: #047857;">{{ invoiceMeta.paid | inr }}</strong></div>
+        <div><span>Remaining</span><strong class="tabular-nums">{{ 0 | inr }}</strong></div>
+      </div>
+      <div *ngIf="invoiceHistory.length" class="inv-mini-list">
+        <div *ngFor="let r of invoiceHistory" class="inv-mini-row">
+          <span class="tabular-nums">{{ r._displayDate }}</span>
+          <span>{{ r._freqLabel }}</span>
+          <strong class="tabular-nums">{{ r.amount | inr }}</strong>
+        </div>
+      </div>
+    </div>
+    <ng-template #footer>
+      <div class="inv-footer-actions">
+        <p-button
+          label="Close"
+          severity="secondary"
+          [text]="true"
+          styleClass="inv-close-btn"
+          (onClick)="invoiceProject = null"
+        ></p-button>
+        <div class="inv-footer-right">
+          <p-button
+            [label]="isSendingInvoiceEmail ? 'Sending...' : 'Send'"
+            icon="pi pi-send"
+            [outlined]="true"
+            styleClass="inv-send-btn"
+            [loading]="isSendingInvoiceEmail"
+            [disabled]="isSendingInvoiceEmail"
+            (onClick)="sendPaidInvoiceEmail()"
+          ></p-button>
+          <p-button
+            [label]="isDownloadingInvoicePdf ? 'Saving...' : 'Save PDF'"
+            icon="pi pi-download"
+            styleClass="inv-save-btn"
+            [loading]="isDownloadingInvoicePdf"
+            [disabled]="isDownloadingInvoicePdf"
+            (onClick)="downloadPaidInvoicePdf()"
+          ></p-button>
+        </div>
+      </div>
     </ng-template>
   </p-dialog>
 </section>

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Project;
+use App\Models\ProjectServiceItem;
 use App\Models\Service;
 use App\Support\TextFormat;
 use Illuminate\Http\JsonResponse;
@@ -13,6 +15,7 @@ class ServiceController extends Controller
     public function index(): JsonResponse
     {
         $services = Service::latest()->get();
+        $this->attachProjectsCounts($services);
         return response()->json($services);
     }
 
@@ -30,11 +33,13 @@ class ServiceController extends Controller
         $validated['billing_cycle'] = $validated['billing_cycle'] ?? 'yearly';
 
         $service = Service::create($validated);
+        $service->setAttribute('projects_count', 0);
         return response()->json($service, 201);
     }
 
     public function show(Service $service): JsonResponse
     {
+        $this->attachProjectsCounts(collect([$service]));
         return response()->json($service);
     }
 
@@ -52,6 +57,7 @@ class ServiceController extends Controller
             $validated['name'] = TextFormat::capitalizeFirst($validated['name']);
         }
         $service->update($validated);
+        $this->attachProjectsCounts(collect([$service]));
         return response()->json($service);
     }
 
@@ -59,5 +65,38 @@ class ServiceController extends Controller
     {
         $service->delete();
         return response()->json(['message' => 'Service deleted']);
+    }
+
+    private function attachProjectsCounts($services): void
+    {
+        $ids = $services->pluck('id')->filter()->values();
+        if ($ids->isEmpty()) {
+            return;
+        }
+
+        $projectSets = [];
+        foreach ($ids as $id) {
+            $projectSets[(int) $id] = [];
+        }
+
+        $primaryRows = Project::whereIn('service_id', $ids)->get(['id', 'service_id']);
+        foreach ($primaryRows as $row) {
+            if ($row->service_id) {
+                $projectSets[(int) $row->service_id][(int) $row->id] = true;
+            }
+        }
+
+        $itemRows = ProjectServiceItem::whereIn('service_id', $ids)
+            ->whereHas('project')
+            ->get(['project_id', 'service_id']);
+        foreach ($itemRows as $row) {
+            if ($row->service_id && $row->project_id) {
+                $projectSets[(int) $row->service_id][(int) $row->project_id] = true;
+            }
+        }
+
+        foreach ($services as $service) {
+            $service->setAttribute('projects_count', count($projectSets[(int) $service->id] ?? []));
+        }
     }
 }

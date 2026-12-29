@@ -60,6 +60,14 @@ export class ProjectsComponent implements OnInit, OnDestroy {
   @Input() searchQuery = '';
   localSearch = '';
   serviceFilterId: number | null = null;
+  viewMode: 'cards' | 'list' = 'cards';
+  expandedCardId: number | null = null;
+  readonly ringCircumference = 2 * Math.PI * 19; // r=19 => ~119.38
+  collectedPct = 0;
+  pendingProjectsCount = 0;
+  topBarSpark: Array<{ label: string; heightPct: number; amount: number }> = [];
+  collectedRingOffset = this.ringCircumference;
+  barsAnimated = false;
   projectNameError = '';
   quickClientNameError = '';
   quickServiceNameError = '';
@@ -84,6 +92,24 @@ export class ProjectsComponent implements OnInit, OnDestroy {
 
   trackByIndex(index: number): number {
     return index;
+  }
+
+  getInitials(name: string | null | undefined): string {
+    const clean = (name || 'U').trim();
+    if (!clean || clean === 'Unassigned') return '—';
+    const parts = clean.split(/\s+/);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return clean.slice(0, 2).toUpperCase();
+  }
+
+  toggleCardExpand(id: number): void {
+    this.expandedCardId = this.expandedCardId === id ? null : id;
+  }
+
+  getCardRingOffset(p: any): number {
+    return this.barsAnimated ? p._ringOffset : this.ringCircumference;
   }
 
   rebuildDerived(): void {
@@ -130,6 +156,12 @@ export class ProjectsComponent implements OnInit, OnDestroy {
           ? Math.max(billingSum, serviceSum)
           : Number(p?.paid_amount ?? p?.price ?? 0) || 0;
       const outstanding = Math.max(0, quoted - collected);
+      const paidPct = quoted > 0 ? Math.min(100, Math.round((collected / quoted) * 100)) : 0;
+      const duePct = quoted > 0 ? Math.max(0, 100 - paidPct) : 0;
+      const staffName = p.staff?.name || 'Unassigned';
+      const staffInitials = this.getInitials(staffName);
+      const primaryService =
+        p.project_services?.[0]?.service_name || p.service?.name || 'Service';
 
       total += quoted;
       collectedTotal += collected;
@@ -140,12 +172,33 @@ export class ProjectsComponent implements OnInit, OnDestroy {
         _quoted: quoted,
         _collected: collected,
         _outstanding: outstanding,
+        _paidPct: paidPct,
+        _duePct: duePct,
+        _staffName: staffName,
+        _staffInitials: staffInitials,
+        _primaryService: primaryService,
+        _ringOffset: Math.round(this.ringCircumference * (1 - paidPct / 100) * 100) / 100,
       };
     });
 
     this.allProjectsTotal = total;
     this.allProjectsCollected = collectedTotal;
     this.allProjectsOutstanding = outstandingTotal;
+    this.collectedPct = total > 0 ? Math.min(100, Math.round((collectedTotal / total) * 100)) : 0;
+    this.collectedRingOffset = Math.round(this.ringCircumference * (1 - this.collectedPct / 100) * 100) / 100;
+    this.pendingProjectsCount = enriched.filter((x) => x._outstanding > 0).length;
+
+    const topSorted = [...enriched].sort((a, b) => b._quoted - a._quoted).slice(0, 6);
+    const maxQ = Math.max(...topSorted.map((x) => x._quoted), 1);
+    this.topBarSpark = topSorted.map((x) => ({
+      label: x.project_name || 'Project',
+      amount: x._quoted,
+      heightPct: Math.max(18, Math.round((x._quoted / maxQ) * 100)),
+    }));
+    setTimeout(() => {
+      this.barsAnimated = true;
+      this.cdr.markForCheck();
+    }, 60);
 
     const q = (this.localSearch || this.searchQuery).trim().toLowerCase();
     this.filteredProjects = enriched.filter((p) => {

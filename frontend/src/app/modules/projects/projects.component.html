@@ -1,37 +1,76 @@
-<section>
-  <div class="proj-stats-grid">
-    <div class="proj-stat-card primary">
-      <div>
-        <div class="proj-stat-label">Total Quoted</div>
-        <div class="proj-stat-value tabular-nums">{{ allProjectsTotal | inr }}</div>
+<section class="projects-bento-wrap">
+  <!-- Interactive Financial Bento Strip (3 Compact Cards) -->
+  <div class="proj-bento-strip">
+    <!-- 1. Total Quoted + Mini SVG Bar Breakdown -->
+    <div class="pb-card quoted">
+      <div class="pb-top">
+        <div>
+          <div class="pb-label">Total Quoted</div>
+          <div class="pb-value tabular-nums">{{ allProjectsTotal | inr }}</div>
+        </div>
+        <span class="pb-icon teal"><i class="pi pi-wallet"></i></span>
       </div>
-      <span class="proj-stat-icon">
-        <i class="pi pi-wallet"></i>
-      </span>
+      <div class="mini-bars" *ngIf="topBarSpark.length">
+        <div
+          *ngFor="let bar of topBarSpark; trackBy: trackByIndex"
+          class="mini-bar-col"
+          [title]="bar.label + ': ' + (bar.amount | inr)"
+        >
+          <span class="mini-bar-fill" [style.height.%]="barsAnimated ? bar.heightPct : 0"></span>
+        </div>
+      </div>
     </div>
 
-    <div class="proj-stat-card success">
-      <div>
-        <div class="proj-stat-label">Collected</div>
-        <div class="proj-stat-value tabular-nums">{{ allProjectsCollected | inr }}</div>
+    <!-- 2. Collected (Seafoam-Emerald Glass + Ring + Sparkline) -->
+    <div class="pb-card collected">
+      <div class="pb-top">
+        <div>
+          <div class="pb-label">Collected</div>
+          <div class="pb-value tabular-nums">{{ allProjectsCollected | inr }}</div>
+          <div class="pb-sub">{{ collectedPct }}% of total portfolio</div>
+        </div>
+        <div class="pb-ring-wrap">
+          <svg viewBox="0 0 46 46" class="pb-ring-svg" aria-hidden="true">
+            <circle cx="23" cy="23" r="19" class="pb-ring-bg" />
+            <circle
+              cx="23"
+              cy="23"
+              r="19"
+              class="pb-ring-fg"
+              [style.stroke-dasharray]="ringCircumference"
+              [style.stroke-dashoffset]="barsAnimated ? collectedRingOffset : ringCircumference"
+            />
+          </svg>
+          <span class="pb-ring-text tabular-nums">{{ collectedPct }}%</span>
+        </div>
       </div>
-      <span class="proj-stat-icon">
-        <i class="pi pi-check-circle"></i>
-      </span>
+      <svg viewBox="0 0 180 28" preserveAspectRatio="none" class="pb-spark-svg" aria-hidden="true">
+        <path d="M0,24 C30,18 60,21 90,12 C120,6 150,10 180,3" fill="none" stroke="#10B981" stroke-width="2" stroke-linecap="round" />
+      </svg>
     </div>
 
-    <div class="proj-stat-card danger">
-      <div>
-        <div class="proj-stat-label">Outstanding</div>
-        <div class="proj-stat-value tabular-nums">{{ allProjectsOutstanding | inr }}</div>
+    <!-- 3. Outstanding (Coral-Peach Glass + Pulsing Warning Pill) -->
+    <div class="pb-card outstanding">
+      <div class="pb-top">
+        <div>
+          <div class="pb-label">Outstanding</div>
+          <div class="pb-value tabular-nums">{{ allProjectsOutstanding | inr }}</div>
+        </div>
+        <span class="pb-icon coral" [class.has-alert]="pendingProjectsCount > 0">
+          <i class="pi pi-bell"></i>
+        </span>
       </div>
-      <span class="proj-stat-icon">
-        <i class="pi pi-exclamation-circle"></i>
-      </span>
+      <div class="pb-pill-row">
+        <span class="pending-count-pill" [class.clear]="pendingProjectsCount === 0">
+          <span class="pc-dot"></span>
+          {{ pendingProjectsCount }} Project{{ pendingProjectsCount === 1 ? '' : 's' }} Pending
+        </span>
+      </div>
     </div>
   </div>
 
-  <div class="card">
+  <!-- Filter & View Toggle Toolbar -->
+  <div class="pb-toolbar-card">
     <div class="proj-toolbar">
       <div class="proj-toolbar-left">
         <div class="proj-search-wrap">
@@ -44,19 +83,128 @@
           (onChange)="rebuildDerived()"
           optionLabel="name"
           optionValue="id"
-          placeholder="Filter by Service"
-          [style]="{ minWidth: '170px' }"
+          placeholder="All Services"
+          [style]="{ minWidth: '165px' }"
         ></p-select>
       </div>
-      <p-button label="Add Project" icon="pi pi-plus" size="small" (onClick)="openProjectModal()"></p-button>
+
+      <div class="proj-toolbar-right">
+        <div class="view-toggle-group" role="tablist" aria-label="Switch project view">
+          <button type="button" class="vt-btn" [class.active]="viewMode === 'list'" (click)="viewMode = 'list'">
+            <i class="pi pi-list"></i> List View
+          </button>
+          <button type="button" class="vt-btn" [class.active]="viewMode === 'cards'" (click)="viewMode = 'cards'">
+            <i class="pi pi-th-large"></i> Card View
+          </button>
+        </div>
+        <p-button label="Add Project" icon="pi pi-plus" size="small" (onClick)="openProjectModal()"></p-button>
+      </div>
     </div>
 
     <div *ngIf="!filteredProjects.length" class="empty-state">
       No projects found. Click "Add Project" to create one.
     </div>
 
+    <!-- CARD VIEW: PROJECTS PORTFOLIO DECK -->
+    <div *ngIf="filteredProjects.length && viewMode === 'cards'" class="portfolio-deck">
+      <div
+        *ngFor="let p of filteredProjects; trackBy: trackById"
+        class="portfolio-card"
+        [class.is-paid]="p._outstanding <= 0 && p._quoted > 0"
+        [class.is-pending]="p._outstanding > 0"
+      >
+        <div class="pc-main-row" (click)="toggleCardExpand(p.id)">
+          <!-- Left: Circular SVG Progress Ring -->
+          <div class="pc-ring" [class.paid]="p._outstanding <= 0 && p._quoted > 0">
+            <svg viewBox="0 0 46 46" class="pc-ring-svg" aria-hidden="true">
+              <circle cx="23" cy="23" r="19" class="pc-ring-bg" />
+              <circle
+                cx="23"
+                cy="23"
+                r="19"
+                class="pc-ring-fg"
+                [style.stroke-dasharray]="ringCircumference"
+                [style.stroke-dashoffset]="getCardRingOffset(p)"
+              />
+            </svg>
+            <span class="pc-ring-pct tabular-nums">{{ p._paidPct }}%</span>
+          </div>
+
+          <!-- Middle: Project, Client/Company, Service Pill -->
+          <div class="pc-info">
+            <div class="pc-title-row">
+              <span class="pc-title">{{ p.project_name || ('Project #' + p.id) }}</span>
+              <span class="pc-service-pill">{{ p._primaryService }}</span>
+            </div>
+            <div class="pc-client-sub">
+              <span>{{ p.client?.name || ('Client #' + p.client_id) }}</span>
+              <span *ngIf="p.client?.company_name"> &bull; {{ p.client.company_name }}</span>
+            </div>
+          </div>
+
+          <!-- Staff Avatar Chip -->
+          <div class="pc-staff">
+            <span class="staff-avatar">{{ p._staffInitials }}</span>
+            <span class="staff-name">{{ p._staffName }}</span>
+          </div>
+
+          <!-- Right: Amount + Expand Chevron -->
+          <div class="pc-amount-col">
+            <div class="pc-amount tabular-nums" [class.due]="p._outstanding > 0">
+              {{ (p._outstanding > 0 ? p._outstanding : p._quoted) | inr }}
+            </div>
+            <div class="pc-amt-label">{{ p._outstanding > 0 ? 'Outstanding' : 'Collected' }}</div>
+          </div>
+
+          <i class="pi pc-chevron" [ngClass]="expandedCardId === p.id ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
+        </div>
+
+        <!-- Optional Expanded Mini Details -->
+        <div *ngIf="expandedCardId === p.id" class="pc-expand-drawer">
+          <div><span>Start Date</span><strong class="tabular-nums">{{ p.start_date ? (p.start_date | ddmmyyyy) : '-' }}</strong></div>
+          <div><span>Due Date</span><strong class="tabular-nums">{{ p.end_date ? (p.end_date | ddmmyyyy) : '-' }}</strong></div>
+          <div><span>Frequency</span><strong>{{ (p.frequency || p.payment_plan || 'one_time') | titlecase }}</strong></div>
+          <div><span>Total Quoted</span><strong class="tabular-nums">{{ p._quoted | inr }}</strong></div>
+        </div>
+
+        <!-- Full-Width Progress Bar + Bottom Actions -->
+        <div class="pc-footer">
+          <div class="pc-prog-wrap">
+            <div class="pc-prog-track">
+              <div
+                class="pc-prog-fill"
+                [class.paid]="p._outstanding <= 0 && p._quoted > 0"
+                [style.width.%]="barsAnimated ? p._paidPct : 0"
+              ></div>
+            </div>
+            <div class="pc-prog-label tabular-nums">
+              <ng-container *ngIf="p._outstanding <= 0 && p._quoted > 0">
+                100% Paid &bull; Collected
+              </ng-container>
+              <ng-container *ngIf="p._outstanding > 0">
+                {{ p._collected | inr:0 }} Paid ({{ p._paidPct }}%) &bull; {{ p._outstanding | inr:0 }} Due ({{ p._duePct }}%)
+              </ng-container>
+              <ng-container *ngIf="p._quoted <= 0">
+                No quote set yet
+              </ng-container>
+            </div>
+          </div>
+
+          <div class="pc-actions" (click)="$event.stopPropagation()">
+            <button type="button" class="pc-btn remind" title="Set Reminder" (click)="openProjectReminder(p)">
+              <i class="pi pi-bell"></i> Remind
+            </button>
+            <button type="button" class="pc-btn delete" title="Delete Project" (click)="deleteProject(p.id)">
+              <i class="pi pi-trash"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LIST VIEW: EXISTING PRIME-NG TABLE -->
     <p-table
-      *ngIf="filteredProjects.length"
+      *ngIf="filteredProjects.length && viewMode === 'list'"
       [value]="filteredProjects"
       dataKey="id"
       [paginator]="filteredProjects.length > 10"

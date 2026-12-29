@@ -1,17 +1,18 @@
-import { Component, OnInit, OnDestroy, inject, ChangeDetectorRef, Input } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, inject, ChangeDetectorRef, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputMaskModule } from 'primeng/inputmask';
 import { SelectModule } from 'primeng/select';
+import { MultiSelectModule } from 'primeng/multiselect';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
-import { AuthService, ALL_MODULES } from '../../services/auth.service';
+import { AuthService, ALL_MODULES, ALL_PERMISSION_ACTIONS, PermissionAction } from '../../services/auth.service';
 import { SearchService } from '../../services/search.service';
 import {
   autoCapitalizeName,
@@ -31,6 +32,7 @@ import {
     InputTextModule,
     InputMaskModule,
     SelectModule,
+    MultiSelectModule,
     TableModule,
     TagModule,
   ],
@@ -46,6 +48,15 @@ export class StaffComponent implements OnInit, OnDestroy {
   private confirmationService = inject(ConfirmationService);
   private searchSub?: Subscription;
   readonly moduleOptions = ALL_MODULES;
+  readonly actionOptions = ALL_PERMISSION_ACTIONS;
+  private readonly fullActions: PermissionAction[] = ['read', 'add', 'edit', 'delete'];
+  permissionsExpanded = false;
+  grantedModulesCount = 0;
+  moduleActionsView: Record<string, PermissionAction[]> = {};
+  moduleChecked: Record<string, boolean> = {};
+  isAdminRoleSelected = false;
+
+  @ViewChild('staffForm') staffForm?: NgForm;
 
   @Input() searchQuery = '';
   localSearch = '';
@@ -93,6 +104,7 @@ export class StaffComponent implements OnInit, OnDestroy {
     role: 'staff',
     is_active: true,
     permissions: [] as string[],
+    module_permissions: {} as Record<string, PermissionAction[]>,
   };
 
   roleOptions = [
@@ -135,10 +147,22 @@ export class StaffComponent implements OnInit, OnDestroy {
 
   openStaffModal(): void {
     this.editingStaffId = null;
+    this.isSubmitting = false;
     this.formError = '';
     this.staffNameError = '';
     this.showPassword = false;
     this.showConfirmPassword = false;
+    this.permissionsExpanded = false;
+    const modPerms: Record<string, PermissionAction[]> = {};
+    for (const m of this.moduleOptions) {
+      if (m.key === 'dashboard') {
+        modPerms[m.key] = ['read'];
+      } else if (m.key === 'clients') {
+        modPerms[m.key] = ['read', 'add', 'edit'];
+      } else {
+        modPerms[m.key] = [];
+      }
+    }
     this.newStaff = {
       name: '',
       phone: '',
@@ -148,15 +172,72 @@ export class StaffComponent implements OnInit, OnDestroy {
       role: 'staff',
       is_active: true,
       permissions: ['dashboard', 'clients'],
+      module_permissions: modPerms,
     };
+    this.syncPermissionViewState();
     this.showStaffModal = true;
+    setTimeout(() => {
+      this.resetFormValidationState();
+      this.cdr.markForCheck();
+    }, 0);
+  }
+
+  closeStaffModal(): void {
+    this.showStaffModal = false;
+    this.isSubmitting = false;
+    this.formError = '';
+    this.staffNameError = '';
+    this.permissionsExpanded = false;
+    this.resetFormValidationState();
+  }
+
+  onStaffModalHide(): void {
+    this.isSubmitting = false;
+    this.formError = '';
+    this.staffNameError = '';
+    this.permissionsExpanded = false;
+    this.resetFormValidationState();
+  }
+
+  private resetFormValidationState(): void {
+    try {
+      const form = this.staffForm?.form;
+      if (form) {
+        form.markAsPristine();
+        form.markAsUntouched();
+        Object.values(form.controls).forEach((ctrl) => {
+          ctrl.markAsPristine();
+          ctrl.markAsUntouched();
+        });
+      }
+    } catch {
+      // ignore if form view child is not mounted yet
+    }
   }
 
   openViewEditStaff(st: any): void {
     this.editingStaffId = st.id;
+    this.isSubmitting = false;
     this.formError = '';
     this.staffNameError = '';
-    const existingPerms = Array.isArray(st.permissions) ? [...st.permissions] : [];
+    this.showPassword = false;
+    this.showConfirmPassword = false;
+    this.permissionsExpanded = false;
+    const modPerms: Record<string, PermissionAction[]> = {};
+    if (st.module_permissions && typeof st.module_permissions === 'object' && !Array.isArray(st.module_permissions)) {
+      for (const m of this.moduleOptions) {
+        const list = st.module_permissions[m.key];
+        modPerms[m.key] = Array.isArray(list) ? [...list] : [];
+      }
+    } else if (Array.isArray(st.permissions)) {
+      for (const m of this.moduleOptions) {
+        modPerms[m.key] = st.permissions.includes(m.key) ? ['read', 'add', 'edit', 'delete'] : [];
+      }
+    } else {
+      for (const m of this.moduleOptions) {
+        modPerms[m.key] = [];
+      }
+    }
     this.newStaff = {
       name: st.name || '',
       phone: formatPhoneForMask(st.phone),
@@ -165,33 +246,86 @@ export class StaffComponent implements OnInit, OnDestroy {
       password_confirmation: '',
       role: st.role || 'staff',
       is_active: st.is_active !== false,
-      permissions: existingPerms,
+      permissions: Object.keys(modPerms).filter((k) => modPerms[k].length > 0),
+      module_permissions: modPerms,
     };
+    this.syncPermissionViewState();
     this.showStaffModal = true;
+    setTimeout(() => {
+      this.resetFormValidationState();
+      this.cdr.markForCheck();
+    }, 0);
+  }
+
+  trackByModuleKey(_index: number, item: { key: string }): string {
+    return item.key;
+  }
+
+  onRoleChange(): void {
+    this.syncPermissionViewState();
+  }
+
+  private syncPermissionViewState(): void {
+    const isAdminRole = this.newStaff.role === 'admin' || this.newStaff.role === 'super_admin';
+    this.isAdminRoleSelected = isAdminRole;
+    const nextActions: Record<string, PermissionAction[]> = {};
+    const nextChecked: Record<string, boolean> = {};
+    let granted = 0;
+
+    for (const m of this.moduleOptions) {
+      if (!Array.isArray(this.newStaff.module_permissions[m.key])) {
+        this.newStaff.module_permissions[m.key] = [];
+      }
+      const actions = isAdminRole ? this.fullActions : this.newStaff.module_permissions[m.key];
+      nextActions[m.key] = actions;
+      const isGranted = actions.length > 0;
+      nextChecked[m.key] = isGranted;
+      if (isGranted) granted++;
+    }
+
+    this.moduleActionsView = nextActions;
+    this.moduleChecked = nextChecked;
+    this.grantedModulesCount = granted;
+  }
+
+  getModuleActions(key: string): PermissionAction[] {
+    return this.moduleActionsView[key] || this.newStaff.module_permissions[key] || [];
+  }
+
+  onModuleActionsChange(key: string, selected: PermissionAction[] | null): void {
+    if (this.isAdminRoleSelected) {
+      return;
+    }
+    const clean = Array.isArray(selected) ? [...selected] : [];
+    if (clean.length > 0 && !clean.includes('read')) {
+      clean.unshift('read');
+    }
+    const deduped = Array.from(new Set(clean));
+    this.newStaff.module_permissions = {
+      ...this.newStaff.module_permissions,
+      [key]: deduped,
+    };
+    this.newStaff.permissions = Object.keys(this.newStaff.module_permissions).filter(
+      (k) => (this.newStaff.module_permissions[k] || []).length > 0
+    );
+    this.syncPermissionViewState();
+  }
+
+  getGrantedModulesCount(): number {
+    return this.grantedModulesCount;
   }
 
   hasModulePermission(key: string): boolean {
-    if (this.newStaff.role === 'admin' || this.newStaff.role === 'super_admin') {
-      return true;
-    }
-    return this.newStaff.permissions.includes(key);
+    return !!this.moduleChecked[key];
   }
 
   toggleModulePermission(key: string, checked: boolean): void {
-    if (this.newStaff.role === 'admin' || this.newStaff.role === 'super_admin') {
-      return;
-    }
-    if (checked) {
-      if (!this.newStaff.permissions.includes(key)) {
-        this.newStaff.permissions = [...this.newStaff.permissions, key];
-      }
-    } else {
-      this.newStaff.permissions = this.newStaff.permissions.filter((p) => p !== key);
-    }
+    this.onModuleActionsChange(key, checked ? ['read'] : []);
   }
 
-  onStaffNameChange(value: string): void {
-    const capitalized = autoCapitalizeName(value);
+  onStaffNameChange(value: string | null | undefined): void {
+    const raw = String(value ?? '');
+    const capitalized = autoCapitalizeName(raw);
     if (this.newStaff.name !== capitalized) {
       this.newStaff.name = capitalized;
     }
@@ -244,7 +378,13 @@ export class StaffComponent implements OnInit, OnDestroy {
       permissions:
         this.newStaff.role === 'admin' || this.newStaff.role === 'super_admin'
           ? this.moduleOptions.map((m) => m.key)
-          : this.newStaff.permissions,
+          : Object.keys(this.newStaff.module_permissions).filter(
+              (k) => (this.newStaff.module_permissions[k] || []).length > 0
+            ),
+      module_permissions:
+        this.newStaff.role === 'admin' || this.newStaff.role === 'super_admin'
+          ? Object.fromEntries(this.moduleOptions.map((m) => [m.key, ['read', 'add', 'edit', 'delete']]))
+          : this.newStaff.module_permissions,
     };
     if (this.newStaff.password) {
       payload.password = this.newStaff.password;

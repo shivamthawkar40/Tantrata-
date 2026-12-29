@@ -48,6 +48,7 @@ export class NotificationsComponent implements OnInit {
   private cdr = inject(ChangeDetectorRef);
 
   subTab: 'dashboard' | 'all' | 'upcoming' | 'overdue' | 'history' | 'settings' = 'dashboard';
+  feedFilter: 'all' | 'due_today' | 'overdue' | 'completed' = 'all';
   dashboardData: any = null;
   reminders: any[] = [];
   notificationLogs: any[] = [];
@@ -118,6 +119,74 @@ export class NotificationsComponent implements OnInit {
     { label: 'Completed', value: 'completed' },
     { label: 'Cancelled', value: 'cancelled' },
   ];
+
+  setFeedFilter(filter: 'all' | 'due_today' | 'overdue' | 'completed'): void {
+    this.feedFilter = filter;
+    if (filter !== 'due_today' && !this.reminders.length) {
+      this.loadReminders();
+    }
+  }
+
+  getClientInitials(name: string | null | undefined): string {
+    const clean = (name || 'C').trim();
+    const parts = clean.split(/\s+/);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return clean.slice(0, 2).toUpperCase();
+  }
+
+  getFeedItems(): any[] {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayItems: any[] = this.dashboardData?.today_notifications || [];
+    const pool = this.reminders.length ? this.reminders : todayItems;
+
+    if (this.feedFilter === 'due_today') {
+      return todayItems;
+    }
+    if (this.feedFilter === 'overdue') {
+      return pool.filter((r) => {
+        if (r.status !== 'active') return false;
+        const due = String(r.due_date || '').slice(0, 10);
+        return !!due && due < todayIso;
+      });
+    }
+    if (this.feedFilter === 'completed') {
+      return pool.filter((r) => r.status === 'completed');
+    }
+    // 'all': show today_notifications first, plus any other active reminders without duplicates
+    const seen = new Set<number>();
+    const combined: any[] = [];
+    for (const r of [...todayItems, ...this.reminders]) {
+      const id = Number(r?.id);
+      if (id && seen.has(id)) continue;
+      if (id) seen.add(id);
+      combined.push(r);
+    }
+    return combined.slice(0, 12);
+  }
+
+  isDueToday(r: any): boolean {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    return String(r?.due_date || '').slice(0, 10) === todayIso;
+  }
+
+  isOverdueReminder(r: any): boolean {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const due = String(r?.due_date || '').slice(0, 10);
+    return r?.status === 'active' && !!due && due < todayIso;
+  }
+
+  getNodeDotClass(r: any): string {
+    if (r?.status === 'completed') return 'dot-emerald';
+    if (this.isOverdueReminder(r)) return 'dot-coral';
+    if (this.isDueToday(r)) return 'dot-amber';
+    return 'dot-teal';
+  }
+
+  trackById(_index: number, item: any): any {
+    return item?.id ?? _index;
+  }
 
   ngOnInit(): void {
     if (!this.auth.canAccess('notifications')) {

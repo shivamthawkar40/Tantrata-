@@ -26,6 +26,7 @@ Route::middleware('auth.token')->group(function () {
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('module.perm:dashboard');
 
+    Route::post('/billings/send-project-email', [BillingController::class, 'sendProjectEmail'])->middleware('module.perm:billings,clients');
     Route::patch('/billings/{billing}/mark-paid', [BillingController::class, 'markPaid'])->middleware('module.perm:billings,clients');
     Route::apiResource('billings', BillingController::class)->middleware('module.perm:billings,clients,projects,dashboard,notifications');
     Route::apiResource('clients', ClientController::class)->middleware('module.perm:clients,projects,billings,notifications,dashboard');

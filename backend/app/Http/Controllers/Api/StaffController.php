@@ -22,11 +22,6 @@ class StaffController extends Controller
         'activity-log',
     ];
 
-    public function index(): JsonResponse
-    {
-        return response()->json(User::latest()->get());
-    }
-
     public function store(Request $request): JsonResponse
     {
         $actor = $request->user();
@@ -41,7 +36,7 @@ class StaffController extends Controller
             'role' => 'sometimes|in:super_admin,admin,staff',
             'is_active' => 'sometimes|boolean',
             'permissions' => 'sometimes|nullable|array',
-            'permissions.*' => ['string', Rule::in(self::ALL_MODULES)],
+            'module_permissions' => 'sometimes|nullable|array',
             'password' => 'required|string|min:6|confirmed',
         ]);
 
@@ -51,18 +46,23 @@ class StaffController extends Controller
         }
         $validated['password'] = Hash::make($validated['password']);
         $role = $validated['role'] ?? 'staff';
-        $validated['permissions'] = in_array($role, ['admin', 'super_admin'], true)
-            ? self::ALL_MODULES
-            : array_values(array_unique($validated['permissions'] ?? []));
+        $validated['permissions'] = $this->sanitizePermissions($role, $validated['module_permissions'] ?? $validated['permissions'] ?? []);
+        unset($validated['module_permissions']);
 
         $staff = User::create($validated);
 
-        return response()->json($staff, 201);
+        return response()->json($this->formatStaff($staff), 201);
+    }
+
+    public function index(): JsonResponse
+    {
+        $items = User::latest()->get()->map(fn (User $u) => $this->formatStaff($u));
+        return response()->json($items);
     }
 
     public function show(User $staff): JsonResponse
     {
-        return response()->json($staff->load('projects'));
+        return response()->json($this->formatStaff($staff->load('projects')));
     }
 
     public function update(Request $request, User $staff): JsonResponse
@@ -79,7 +79,7 @@ class StaffController extends Controller
             'role' => 'sometimes|in:super_admin,admin,staff',
             'is_active' => 'sometimes|boolean',
             'permissions' => 'sometimes|nullable|array',
-            'permissions.*' => ['string', Rule::in(self::ALL_MODULES)],
+            'module_permissions' => 'sometimes|nullable|array',
             'password' => 'nullable|string|min:6|confirmed',
         ]);
 
@@ -98,14 +98,15 @@ class StaffController extends Controller
 
         $effectiveRole = $validated['role'] ?? $staff->role;
         if (in_array($effectiveRole, ['admin', 'super_admin'], true)) {
-            $validated['permissions'] = self::ALL_MODULES;
-        } elseif (array_key_exists('permissions', $validated)) {
-            $validated['permissions'] = array_values(array_unique($validated['permissions'] ?? []));
+            $validated['permissions'] = $this->sanitizePermissions($effectiveRole, []);
+        } elseif (array_key_exists('module_permissions', $validated) || array_key_exists('permissions', $validated)) {
+            $validated['permissions'] = $this->sanitizePermissions($effectiveRole, $validated['module_permissions'] ?? $validated['permissions'] ?? []);
         }
+        unset($validated['module_permissions']);
 
         $staff->update($validated);
 
-        return response()->json($staff);
+        return response()->json($this->formatStaff($staff->fresh()));
     }
 
     public function destroy(Request $request, User $staff): JsonResponse
@@ -132,5 +133,76 @@ class StaffController extends Controller
             static fn (array $m): string => $m[1] . mb_strtoupper($m[2], 'UTF-8'),
             $trimmed
         );
+    }
+
+    private function sanitizePermissions(string $role, array $raw): array
+    {
+        if (in_array($role, ['admin', 'super_admin'], true)) {
+            $full = [];
+            foreach (self::ALL_MODULES as $m) {
+                $full[$m] = User::ALL_ACTIONS;
+            }
+            return $full;
+        }
+
+        if (empty($raw)) {
+            return [];
+        }
+
+        if (array_is_list($raw)) {
+            $map = [];
+            foreach ($raw as $m) {
+                if (is_string($m)) {
+                    $key = User::normalizeModuleKey($m);
+                    if (in_array($key, self::ALL_MODULES, true)) {
+                        $map[$key] = User::ALL_ACTIONS;
+                    }
+                }
+            }
+            return $map;
+        }
+
+        $map = [];
+        foreach ($raw as $modKey => $actions) {
+            if (!is_string($modKey) || !is_array($actions)) {
+                continue;
+            }
+            $key = User::normalizeModuleKey($modKey);
+            if (!in_array($key, self::ALL_MODULES, true)) {
+                continue;
+            }
+            $clean = [];
+            foreach ($actions as $act) {
+                $a = strtolower(trim((string) $act));
+                if (in_array($a, User::ALL_ACTIONS, true) && !in_array($a, $clean, true)) {
+                    $clean[] = $a;
+                }
+            }
+            if (!empty($clean)) {
+                if (!in_array('read', $clean, true)) {
+                    array_unshift($clean, 'read');
+                }
+                $map[$key] = $clean;
+            }
+        }
+
+        return $map;
+    }
+
+    private function formatStaff(User $user): array
+    {
+        $map = $user->getNormalizedPermissions();
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'phone' => $user->phone,
+            'email' => $user->email,
+            'role' => $user->role,
+            'is_active' => (bool) ($user->is_active ?? true),
+            'permissions' => array_values(array_keys($map)),
+            'module_permissions' => $map,
+            'created_at' => $user->created_at?->toISOString(),
+            'updated_at' => $user->updated_at?->toISOString(),
+        ];
     }
 }

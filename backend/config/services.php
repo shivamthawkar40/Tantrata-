@@ -21,4 +21,8 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
+
+    'tantrata' => [
+        'upi_id' => env('COMPANY_UPI_ID', 'tantrata@upi'),
+    ],
 ];

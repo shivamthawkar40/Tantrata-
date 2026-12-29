@@ -1,236 +1,358 @@
-<section class="dash-wrap">
-  <div *ngIf="isLoading && !dashboard" class="empty-state card">
+<section class="dash-bento">
+  <div *ngIf="isLoading && !dashboard" class="empty-state bento-card">
     <i class="pi pi-spin pi-spinner" style="margin-right: 0.4rem;"></i> Loading dashboard...
   </div>
 
   <ng-container *ngIf="dashboard">
-    <!-- PRIMARY KPI ROW (Soft Peach, Soft Mint, Clean White Cards) -->
-    <div class="stats-grid">
-      <div class="stat-card card-payable">
-        <div class="stat-top">
-          <span class="stat-label">Total Payable Balance</span>
-          <span class="stat-icon peach"><i class="pi pi-indian-rupee"></i></span>
-        </div>
-        <div class="stat-value tabular-nums">{{ (dashboard.total_payable ?? dashboard.pending_amount ?? 0) | inr }}</div>
-        <div class="stat-badge-row">
-          <span class="peach-pill-badge">{{ dashboard.pending_bills_count ?? 0 }} Pending Bills</span>
-        </div>
-      </div>
-
-      <div class="stat-card card-quoted">
-        <div class="stat-top">
-          <span class="stat-label">Total Quoted</span>
-          <span class="stat-icon mint"><i class="pi pi-wallet"></i></span>
-        </div>
-        <div class="stat-value tabular-nums">{{ (dashboard.total_quoted ?? 0) | inr }}</div>
-        <div class="stat-progress-track">
-          <div class="stat-progress-fill" [style.width.%]="collectionPercent"></div>
-        </div>
-        <div class="stat-meta">{{ collectionPercent }}% collected ({{ (dashboard.total_collected ?? 0) | inr:0 }})</div>
-      </div>
-
-      <div class="stat-card card-clean">
-        <div class="stat-top">
-          <span class="stat-label">Renewals Next 30 Days</span>
-          <span class="stat-icon teal"><i class="pi pi-calendar"></i></span>
-        </div>
-        <div class="stat-value tabular-nums">{{ dashboard.renewals_count ?? (dashboard.upcoming_renewals?.length || 0) }}</div>
-        <div class="stat-meta">Domain, hosting &amp; service renewals</div>
-      </div>
-
-      <div class="stat-card card-clean">
-        <div class="stat-top">
-          <span class="stat-label">Clients &amp; Due</span>
-          <span class="stat-icon soft"><i class="pi pi-users"></i></span>
-        </div>
-        <div class="stat-split">
+    <!-- TOP 3 CARDS ROW -->
+    <div class="top-row">
+      <!-- 1. Cashflow Pulse (3 Smooth SVG Waves + animateMotion/mpath Glowing Beads) -->
+      <div
+        class="bento-card cashflow-card"
+        (mouseenter)="waveHover = true"
+        (mouseleave)="waveHover = false"
+      >
+        <div class="card-head">
           <div>
-            <div class="stat-value tabular-nums">{{ dashboard.total_clients ?? 0 }}</div>
-            <div class="stat-meta">{{ dashboard.active_services_count ?? 0 }} active services</div>
+            <div class="eyebrow"><span class="live-dot teal"></span>Cashflow Pulse</div>
+            <div class="kpi-main tabular-nums">{{ displayQuoted | inr }}</div>
+            <div class="kpi-sub">TOTAL QUOTED</div>
           </div>
-          <div class="overdue-chip" [class.has-overdue]="(dashboard.overdue_bills_count ?? 0) > 0">
-            <span class="overdue-num tabular-nums">{{ dashboard.overdue_bills_count ?? 0 }}</span>
-            <span class="overdue-lbl">Due</span>
+          <span class="pill-emerald tabular-nums">{{ paidPct }}% Collected</span>
+        </div>
+
+        <div class="wave-wrap">
+          <svg viewBox="0 0 360 76" preserveAspectRatio="none" class="wave-svg" aria-label="Cashflow Pulse multi-wave chart">
+            <defs>
+              <linearGradient id="cfAreaTeal" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#14B8A6" stop-opacity="0.18" />
+                <stop offset="100%" stop-color="#14B8A6" stop-opacity="0.01" />
+              </linearGradient>
+              <linearGradient id="cfAreaIndigo" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#6366F1" stop-opacity="0.09" />
+                <stop offset="100%" stop-color="#6366F1" stop-opacity="0.0" />
+              </linearGradient>
+              <filter id="cfGlow" x="-80%" y="-80%" width="260%" height="260%">
+                <feGaussianBlur stdDeviation="2.1" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            <line x1="0" y1="20" x2="360" y2="20" class="grid-line" />
+            <line x1="0" y1="42" x2="360" y2="42" class="grid-line" />
+            <line x1="0" y1="64" x2="360" y2="64" class="grid-line" />
+
+            <!-- Soft minimal gradient fills underneath the overlapping waves -->
+            <path d="M0,50 C52,62 96,26 150,32 C202,38 242,48 294,24 C324,11 342,20 360,18 L360,76 L0,76 Z" fill="url(#cfAreaIndigo)" />
+            <path d="M0,62 C48,54 84,38 132,42 C180,46 218,24 270,28 C312,31 334,16 360,12 L360,76 L0,76 Z" fill="url(#cfAreaTeal)" />
+
+            <!-- Wave 3: Subtle light cyan/blue dashed accent underneath -->
+            <path id="cfWaveSky" d="M0,68 C60,60 112,50 172,54 C228,58 278,38 360,34" fill="none" stroke="#38BDF8" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="4 4" opacity="0.82" />
+            <!-- Wave 2: Secondary royal indigo/purple gently crossing primary teal -->
+            <path id="cfWaveIndigo" d="M0,50 C52,62 96,26 150,32 C202,38 242,48 294,24 C324,11 342,20 360,18" fill="none" stroke="#4F46E5" stroke-width="2" stroke-linecap="round" opacity="0.92" />
+            <!-- Wave 1: Primary solid teal rising smoothly left to right -->
+            <path id="cfWaveTeal" d="M0,62 C48,54 84,38 132,42 C180,46 218,24 270,28 C312,31 334,16 360,12" fill="none" stroke="#14B8A6" stroke-width="2.4" stroke-linecap="round" />
+
+            <!-- Static milestone dots seated cleanly on the curves -->
+            <circle cx="132" cy="42" r="2.6" fill="#14B8A6" stroke="#FFFFFF" stroke-width="1.2" opacity="0.95" />
+            <circle cx="270" cy="28" r="2.6" fill="#14B8A6" stroke="#FFFFFF" stroke-width="1.2" opacity="0.95" />
+            <circle cx="150" cy="32" r="2.4" fill="#6366F1" stroke="#FFFFFF" stroke-width="1.1" opacity="0.92" />
+            <circle cx="294" cy="24" r="2.4" fill="#4F46E5" stroke="#FFFFFF" stroke-width="1.1" opacity="0.92" />
+            <circle cx="172" cy="54" r="2.2" fill="#38BDF8" stroke="#FFFFFF" stroke-width="1.0" opacity="0.88" />
+
+            <!-- Traveling Glowing Milestone Dots along each wave via <animateMotion><mpath> -->
+            <circle r="4" fill="#14B8A6" stroke="#FFFFFF" stroke-width="1.3" filter="url(#cfGlow)">
+              <animateMotion dur="4.6s" repeatCount="indefinite">
+                <mpath href="#cfWaveTeal" />
+              </animateMotion>
+            </circle>
+            <circle r="3.6" fill="#6366F1" stroke="#FFFFFF" stroke-width="1.2" filter="url(#cfGlow)">
+              <animateMotion dur="5.8s" begin="1.1s" repeatCount="indefinite">
+                <mpath href="#cfWaveIndigo" />
+              </animateMotion>
+            </circle>
+            <circle r="3.2" fill="#38BDF8" stroke="#FFFFFF" stroke-width="1.1" filter="url(#cfGlow)">
+              <animateMotion dur="6.8s" begin="0.6s" repeatCount="indefinite">
+                <mpath href="#cfWaveSky" />
+              </animateMotion>
+            </circle>
+          </svg>
+
+          <div class="wave-tip" *ngIf="waveHover">
+            <div><span class="dot indigo"></span>Quoted <strong class="tabular-nums">{{ totalQuoted | inr }}</strong></div>
+            <div><span class="dot emerald"></span>Paid <strong class="tabular-nums">{{ totalCollected | inr }}</strong></div>
+            <div><span class="dot orange"></span>Pending <strong class="tabular-nums">{{ totalPending | inr }}</strong></div>
           </div>
+        </div>
+      </div>
+
+      <!-- 2. 30-Day Orbital Renewal Radar (Concentric Tilted SVG Ellipses + animateMotion Dots) -->
+      <div class="bento-card radar-card">
+        <div class="card-head compact-head">
+          <div>
+            <div class="eyebrow"><span class="live-dot sky"></span>30-Day Orbital Radar</div>
+            <div class="kpi-sm tabular-nums">{{ totalRenewalsCount }} <span class="kpi-unit">Upcoming</span></div>
+          </div>
+          <span class="pill-sky">Next 30d</span>
+        </div>
+
+        <div
+          class="radar-wrap"
+          (mouseenter)="pauseOrbit(radarSvg)"
+          (mouseleave)="resumeOrbit(radarSvg)"
+        >
+          <svg #radarSvg viewBox="0 0 240 112" preserveAspectRatio="xMidYMid meet" class="radar-svg" aria-label="30-Day Orbital Renewal Radar">
+            <defs>
+              <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#14B8A6" stop-opacity="0.48" />
+                <stop offset="100%" stop-color="#14B8A6" stop-opacity="0" />
+              </radialGradient>
+              <filter id="planetGlow" x="-100%" y="-100%" width="300%" height="300%">
+                <feGaussianBlur stdDeviation="2.4" result="g" />
+                <feMerge>
+                  <feMergeNode in="g" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            <!-- Soft glowing halo around core -->
+            <circle cx="120" cy="56" r="28" fill="url(#coreGlow)" class="core-halo" />
+
+            <!-- Larger Tilted Concentric Elliptical Orbit Paths -->
+            <g transform="rotate(-10 120 56)">
+              <path id="orbitPathOuter" d="M 14,56 A 106,45 0 1,0 226,56 A 106,45 0 1,0 14,56" fill="none" stroke="#B6C6F4" stroke-width="1.35" stroke-dasharray="4 4" />
+              <path id="orbitPathMid" d="M 44,56 A 76,33 0 1,0 196,56 A 76,33 0 1,0 44,56" fill="none" stroke="#7DD3FC" stroke-width="1.35" stroke-dasharray="3 3" />
+              <path id="orbitPathInner" d="M 74,56 A 46,20 0 1,0 166,56 A 46,20 0 1,0 74,56" fill="none" stroke="#49C5C0" stroke-width="1.5" />
+
+              <!-- Continuously Revolving Planet Dots along Exact Tilted Ellipses (9s, 12s, 16s) -->
+              <circle r="5.5" fill="#14B8A6" stroke="#FFFFFF" stroke-width="1.5" filter="url(#planetGlow)">
+                <animateMotion dur="9s" repeatCount="indefinite" rotate="auto">
+                  <mpath href="#orbitPathInner" />
+                </animateMotion>
+              </circle>
+              <circle r="5" fill="#38BDF8" stroke="#FFFFFF" stroke-width="1.4" filter="url(#planetGlow)">
+                <animateMotion dur="12s" begin="1.2s" repeatCount="indefinite" rotate="auto">
+                  <mpath href="#orbitPathMid" />
+                </animateMotion>
+              </circle>
+              <circle r="5" fill="#6366F1" stroke="#FFFFFF" stroke-width="1.4" filter="url(#planetGlow)">
+                <animateMotion dur="16s" begin="2.4s" repeatCount="indefinite" rotate="auto">
+                  <mpath href="#orbitPathOuter" />
+                </animateMotion>
+              </circle>
+            </g>
+
+            <!-- Glowing Center Core -->
+            <circle cx="120" cy="56" r="12.5" fill="#14B8A6" stroke="#FFFFFF" stroke-width="2.2" class="core-pulse" />
+            <circle cx="120" cy="56" r="4.5" fill="#FFFFFF" />
+          </svg>
+
+          <!-- Readable Stationary Floating Day Pills -->
+          <button
+            *ngFor="let o of orbitItems; trackBy: trackById"
+            type="button"
+            class="orbit-pill"
+            [style.left.%]="o.pillLeft"
+            [style.top.%]="o.pillTop"
+            [style.borderColor]="o.color"
+            (mouseenter)="hoveredOrbit = o"
+            (mouseleave)="hoveredOrbit = null"
+            (click)="onOrbitClick(o, $event)"
+          >
+            <span class="op-dot" [style.background]="o.color"></span>
+            <span class="op-days">{{ o.shortDays }}</span>
+          </button>
+
+          <div class="orbit-tip" *ngIf="hoveredOrbit as ho">
+            <strong>{{ ho.projectName }}</strong> &bull; {{ ho.clientName }}
+            <div class="ot-sub tabular-nums">{{ ho.dueDate | ddmmyyyy }} &bull; {{ ho.amount | inr }}</div>
+          </div>
+        </div>
+
+        <div class="radar-caption">Next 30 Days Timeline</div>
+      </div>
+
+      <!-- 3. Client Constellation (Compact Rows with Connected Glowing Nodes) -->
+      <div class="bento-card const-card">
+        <div class="card-head compact-head">
+          <div>
+            <div class="eyebrow"><span class="live-dot indigo"></span>Client Constellation</div>
+            <div class="kpi-sm tabular-nums">{{ totalClients }} <span class="kpi-unit">Clients</span></div>
+          </div>
+          <button type="button" class="teal-new-pill" (click)="goToClients()">
+            <i class="pi pi-plus"></i> New
+          </button>
+        </div>
+
+        <div class="const-list" *ngIf="constellationRows.length; else noClients">
+          <div class="const-rail" aria-hidden="true"></div>
+          <button
+            *ngFor="let c of constellationRows; trackBy: trackById"
+            type="button"
+            class="const-row"
+            (click)="goToClients(c.id, null, 'details')"
+          >
+            <span class="const-avatar">{{ c.initials }}</span>
+            <span class="const-meta">
+              <span class="const-name">{{ c.name }}</span>
+              <span class="const-sub">{{ c.primaryProject || (c.projectsCount + ' project' + (c.projectsCount === 1 ? '' : 's')) }}</span>
+            </span>
+            <span class="const-glow-node" [style.background]="c.nodeColor" [style.boxShadow]="'0 0 0 4px ' + c.nodeColor + '28'"></span>
+          </button>
+        </div>
+        <ng-template #noClients>
+          <div class="const-empty">Add a client to get started.</div>
+        </ng-template>
+      </div>
+    </div>
+
+    <!-- MIDDLE CARD: BILLING VELOCITY — PAID VS PENDING SPLIT -->
+    <div class="bento-card velocity-card">
+      <div class="vel-head">
+        <div>
+          <h3>Billing Velocity &mdash; Paid vs Pending Split</h3>
+          <p class="sub-muted">Live breakdown across active projects</p>
+        </div>
+        <div class="vel-legend tabular-nums">
+          <span><i class="dot emerald"></i>Paid {{ paidPct }}%</span>
+          <span><i class="dot orange"></i>Pending {{ pendingPct }}%</span>
+          <span><i class="dot sky"></i>Open Bills ({{ openBillsCount }})</span>
+        </div>
+      </div>
+
+      <div class="seg-bar">
+        <div class="seg emerald" [style.width.%]="velocityAnimated ? paidPct : 0"></div>
+        <div class="seg orange" [style.width.%]="velocityAnimated ? pendingPct : 0"></div>
+        <div class="seg sky" [style.width.%]="velocityAnimated ? openBillsBarPct : 0"></div>
+      </div>
+
+      <div class="vel-subcards">
+        <div class="v-card emerald">
+          <span class="vc-label">Paid Collected</span>
+          <strong class="vc-val tabular-nums">{{ displayCollected | inr }}</strong>
+          <span class="vc-meta tabular-nums">{{ paidPct }}% collected</span>
+        </div>
+        <div class="v-card orange">
+          <span class="vc-label">Pending Receivable</span>
+          <strong class="vc-val tabular-nums">{{ displayPending | inr }}</strong>
+          <span class="vc-meta tabular-nums">{{ pendingPct }}% remaining</span>
+        </div>
+        <div class="v-card sky">
+          <span class="vc-label">Open Bills</span>
+          <strong class="vc-val tabular-nums">{{ displayOpenBills }}</strong>
+          <span class="vc-meta">{{ overdueCount > 0 ? (overdueCount + ' overdue') : 'All on schedule' }}</span>
         </div>
       </div>
     </div>
 
-    <!-- BILLING OVERVIEW INTERACTIVE GRADIENT BAR CHART -->
-    <div class="dash-card chart-card">
-      <div class="dash-card-header">
-        <div>
-          <h3>Billing Overview</h3>
-          <p class="card-sub">Hover or tap any bar for exact breakdown &amp; percentage of Total Quoted</p>
+    <!-- BOTTOM 2 CARDS ROW (Max 3 Items Each) -->
+    <div class="bottom-row">
+      <!-- Upcoming Renewals — Next 30 Days -->
+      <div class="bento-card list-card">
+        <div class="list-head">
+          <div>
+            <h3>Upcoming Renewals &mdash; Next 30 Days</h3>
+            <p class="sub-muted">Domain, hosting &amp; service renewals</p>
+          </div>
+          <span class="pill-teal tabular-nums">{{ totalRenewalsCount }} Upcoming</span>
         </div>
-        <div class="chart-legend">
-          <button
-            *ngFor="let bar of revenueChartBars; trackBy: trackByBarKey"
-            type="button"
-            class="legend-item"
-            [class.is-active]="activeBarKey === bar.key"
-            (mouseenter)="setActiveBar(bar.key)"
-            (mouseleave)="setActiveBar(null)"
-            (click)="toggleBarTooltip(bar.key, $event)"
+
+        <div *ngIf="!upcomingRenewals.length" class="empty-state slim-empty">
+          No renewals due in the next 30 days.
+        </div>
+
+        <div *ngIf="upcomingRenewals.length" class="rows-stack">
+          <div
+            *ngFor="let item of upcomingRenewals; trackBy: trackById"
+            [id]="'renewal-card-' + item.id"
+            class="slim-row"
+            [class.is-highlighted]="highlightedRenewalId === item.id"
+            (click)="goToClients(item.client_id || item.client?.id, item.project_id, 'projects')"
           >
-            <span class="legend-dot" [ngClass]="bar.key"></span>
-            <span>{{ bar.key === 'bills' ? 'Bills' : bar.label }}</span>
+            <div class="day-circle" [class.urgent]="getCountdownDays(item) <= 7">
+              <span class="tabular-nums">{{ getCountdownDays(item) }}d</span>
+            </div>
+            <div class="row-main">
+              <span class="row-title">{{ item.domain_or_project || item.service_name || 'Renewal' }}</span>
+              <span class="row-sub tabular-nums">{{ item.client?.name ? item.client.name + ' • ' : '' }}{{ item.renewal_date | ddmmyyyy }}</span>
+            </div>
+            <div class="row-right">
+              <strong class="row-amt tabular-nums">{{ (item.total_cost ?? item.amount ?? 0) | inr }}</strong>
+              <button
+                type="button"
+                class="cal-btn"
+                title="Open Renewal"
+                (click)="$event.stopPropagation(); goToClients(item.client_id || item.client?.id, item.project_id, 'projects')"
+              >
+                <i class="pi pi-calendar"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-foot">
+          <button type="button" class="foot-link" (click)="goToBillings()">
+            View All Renewals <i class="pi pi-arrow-right"></i>
           </button>
         </div>
       </div>
 
-      <div class="chart-plot-wrap">
-        <!-- Y-Axis Labels -->
-        <div class="chart-y-axis" aria-hidden="true">
-          <span *ngFor="let tick of yAxisTicks; trackBy: trackByTick" class="y-tick-label tabular-nums">{{ tick.label }}</span>
+      <!-- Pending Payments — Unpaid Invoices -->
+      <div class="bento-card list-card">
+        <div class="list-head">
+          <div>
+            <h3>Pending Payments &mdash; Unpaid Invoices</h3>
+            <p class="sub-muted">Unpaid &amp; partial project balances</p>
+          </div>
+          <span class="pill-orange tabular-nums">{{ totalPendingInvoicesCount }} Open</span>
         </div>
 
-        <!-- Bars + Horizontal Gridlines -->
-        <div class="chart-canvas">
-          <div class="chart-gridlines" aria-hidden="true">
-            <div *ngFor="let tick of yAxisTicks; trackBy: trackByTick" class="gridline" [style.bottom.%]="tick.pct"></div>
-          </div>
+        <div *ngIf="!pendingInvoices.length" class="empty-state slim-empty">
+          All invoices are settled. No pending payments.
+        </div>
 
-          <div class="gradient-bar-chart" [class.has-active]="activeBarKey !== null">
-            <div
-              *ngFor="let bar of revenueChartBars; trackBy: trackByBarKey; let i = index"
-              class="bar-col"
-              [class.is-active]="activeBarKey === bar.key"
-              [class.tip-left]="i === 0"
-              [class.tip-right]="i === revenueChartBars.length - 1"
-              tabindex="0"
-              role="button"
-              [attr.aria-label]="bar.fullTitle + ': ' + bar.exactValue + ', ' + bar.pctBadge"
-              (mouseenter)="setActiveBar(bar.key)"
-              (mouseleave)="setActiveBar(null)"
-              (focus)="setActiveBar(bar.key)"
-              (blur)="setActiveBar(null)"
-              (click)="toggleBarTooltip(bar.key, $event)"
-              (keydown.enter)="toggleBarTooltip(bar.key, $event)"
-            >
-              <!-- Interactive Tooltip -->
-              <div class="bar-tooltip" *ngIf="activeBarKey === bar.key" role="tooltip">
-                <div class="tip-header">
-                  <span class="legend-dot" [ngClass]="bar.key"></span>
-                  <span class="tip-title">{{ bar.fullTitle }}</span>
-                </div>
-                <div class="tip-amount tabular-nums">{{ bar.exactValue }}</div>
-                <div class="tip-meta-row">
-                  <span class="tip-pct" [ngClass]="'pct-' + bar.key">{{ bar.pctBadge }}</span>
-                </div>
-                <div class="tip-detail">{{ bar.metaDetail }}</div>
-              </div>
-
-              <div class="bar-val tabular-nums">{{ bar.displayValue }}</div>
-              <div class="bar-track">
-                <div
-                  class="bar-fill"
-                  [ngClass]="'bar-' + bar.key"
-                  [style.height.%]="chartAnimated ? bar.heightPct : 0"
-                  [style.transition-delay.ms]="chartAnimated ? bar.delayMs : 0"
-                ></div>
-              </div>
-              <div class="bar-label">{{ bar.label }}</div>
+        <div *ngIf="pendingInvoices.length" class="rows-stack">
+          <div
+            *ngFor="let inv of pendingInvoices; trackBy: trackById"
+            class="slim-row inv-row"
+            [ngClass]="getInvoiceUrgencyClass(inv)"
+            (click)="goToClients(inv.client_id, inv.project_id, 'billing')"
+          >
+            <div class="row-main">
+              <span class="row-title">{{ inv.client?.name || 'Client' }} &mdash; {{ inv.project_name }}</span>
+              <span class="status-pill" [ngClass]="getInvoiceUrgencyClass(inv)">
+                <span class="sp-dot"></span>{{ getInvoiceStatusLabel(inv) }}
+              </span>
+            </div>
+            <div class="row-right" (click)="$event.stopPropagation()">
+              <strong class="row-amt orange tabular-nums">{{ inv.remaining_amount | inr }}</strong>
+              <button
+                type="button"
+                class="btn-sm remind"
+                [disabled]="remindingInvoiceId === inv.id"
+                (click)="sendQuickRemind(inv, $event)"
+              >
+                <i [class]="remindingInvoiceId === inv.id ? 'pi pi-spin pi-spinner' : 'pi pi-bell'"></i> Remind
+              </button>
+              <button
+                type="button"
+                class="btn-sm pay"
+                (click)="goToClients(inv.client_id, inv.project_id, 'billing')"
+              >
+                Pay
+              </button>
             </div>
           </div>
         </div>
-      </div>
-    </div>
 
-    <!-- UPCOMING RENEWALS & PENDING PAYMENTS -->
-    <div class="dash-grid-2">
-      <div class="dash-card">
-        <div class="dash-card-header">
-          <div>
-            <h3>Upcoming Renewals</h3>
-            <p class="card-sub">Next 30 days schedule (DD/MM/YYYY)</p>
-          </div>
-          <span class="count-pill teal">{{ dashboard.upcoming_renewals?.length || 0 }} Upcoming</span>
-        </div>
-
-        <div *ngIf="!dashboard.upcoming_renewals?.length" class="empty-state">
-          No renewals due in the next 30 days.
-        </div>
-
-        <div *ngIf="dashboard.upcoming_renewals?.length" class="table-scroll">
-          <p-table
-            [value]="dashboard.upcoming_renewals"
-            dataKey="id"
-            sortField="renewal_date"
-            [sortOrder]="1"
-            styleClass="p-datatable-sm p-datatable-striped"
-          >
-            <ng-template #header>
-              <tr>
-                <th pSortableColumn="service_name">Service / Project <p-sortIcon field="service_name"></p-sortIcon></th>
-                <th pSortableColumn="renewal_date" class="whitespace-nowrap">Renewal Date <p-sortIcon field="renewal_date"></p-sortIcon></th>
-                <th pSortableColumn="total_cost" class="text-right whitespace-nowrap">Amount <p-sortIcon field="total_cost"></p-sortIcon></th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-item>
-              <tr>
-                <td>
-                  <div class="cell-primary">{{ item.service_name || item.domain_or_project || item.service?.name || '-' }}</div>
-                  <div *ngIf="item.client?.name" class="cell-sub">{{ item.client.name }}</div>
-                </td>
-                <td class="whitespace-nowrap">
-                  <span class="status-pill teal tabular-nums">{{ item.renewal_date | ddmmyyyy }}</span>
-                </td>
-                <td class="text-right whitespace-nowrap cell-amount tabular-nums">
-                  {{ (item.total_cost ?? item.amount ?? 0) | inr }}
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
-        </div>
-      </div>
-
-      <div class="dash-card">
-        <div class="dash-card-header">
-          <div>
-            <h3>Pending Payments</h3>
-            <p class="card-sub">Unpaid &amp; due client invoices</p>
-          </div>
-          <span class="count-pill danger">{{ pendingPayments.length }} Open</span>
-        </div>
-
-        <div *ngIf="!pendingPayments.length" class="empty-state">
-          All bills are up to date. No pending payments.
-        </div>
-
-        <div *ngIf="pendingPayments.length" class="table-scroll">
-          <p-table
-            [value]="pendingPayments"
-            dataKey="id"
-            sortField="amount"
-            [sortOrder]="-1"
-            styleClass="p-datatable-sm p-datatable-striped"
-          >
-            <ng-template #header>
-              <tr>
-                <th pSortableColumn="client.name">Client <p-sortIcon field="client.name"></p-sortIcon></th>
-                <th>Project / Service</th>
-                <th pSortableColumn="renewal_date" class="whitespace-nowrap">Due Date <p-sortIcon field="renewal_date"></p-sortIcon></th>
-                <th pSortableColumn="status" class="whitespace-nowrap">Status <p-sortIcon field="status"></p-sortIcon></th>
-                <th pSortableColumn="amount" class="text-right whitespace-nowrap">Amount <p-sortIcon field="amount"></p-sortIcon></th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-b>
-              <tr>
-                <td class="cell-primary whitespace-nowrap">{{ b.client?.name || ('Client #' + b.client_id) }}</td>
-                <td>{{ b.domain_or_project || b.service?.name || '-' }}</td>
-                <td class="whitespace-nowrap tabular-nums">{{ (b.renewal_date || b.billing_date) | ddmmyyyy }}</td>
-                <td class="whitespace-nowrap">
-                  <span class="status-pill" [ngClass]="b.status === 'overdue' ? 'danger' : 'warning'">
-                    {{ b.status === 'overdue' ? 'Due' : (b.status | titlecase) }}
-                  </span>
-                </td>
-                <td class="text-right whitespace-nowrap cell-amount danger tabular-nums">
-                  {{ (b.amount ?? 0) | inr }}
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
+        <div class="card-foot">
+          <button type="button" class="foot-link" (click)="goToBillings()">
+            View All Invoices <i class="pi pi-arrow-right"></i>
+          </button>
         </div>
       </div>
     </div>

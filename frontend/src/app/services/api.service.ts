@@ -73,6 +73,28 @@ export class ApiService {
     return this.http.patch(`${this.baseUrl}/billings/${id}/mark-paid`, {});
   }
 
+  sendProjectEmail(payload: {
+    client_id: number;
+    project_id: number;
+    payment_id?: number | null;
+    due_label?: string | null;
+    due_amount?: number | null;
+    total_due_override?: number | null;
+    total_paid_override?: number | null;
+    frequency?: string | null;
+    is_paid_invoice?: boolean;
+    history?: Array<{
+      date: string;
+      amount: number;
+      frequency?: string;
+      status: string;
+      notes: string;
+      is_due?: boolean;
+    }>;
+  }): Observable<any> {
+    return this.http.post(`${this.baseUrl}/billings/send-project-email`, payload);
+  }
+
   getProjects(): Observable<any> {
     return this.http.get<any>(`${this.baseUrl}/projects`);
   }
