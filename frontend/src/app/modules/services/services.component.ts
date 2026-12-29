@@ -12,7 +12,8 @@ import { TagModule } from 'primeng/tag';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
 import { SearchService } from '../../services/search.service';
-import { getCapitalizationError } from '../../shared/validation';
+import { capitalizeFirst } from '../../shared/validation';
+import { CapitalizeFirstDirective } from '../../shared/capitalize-first.directive';
 
 @Component({
   selector: 'app-services',
@@ -27,6 +28,7 @@ import { getCapitalizationError } from '../../shared/validation';
     InputNumberModule,
     TableModule,
     TagModule,
+    CapitalizeFirstDirective,
   ],
   templateUrl: './services.component.html',
   styleUrl: './services.component.scss',
@@ -126,14 +128,10 @@ export class ServicesComponent implements OnInit, OnDestroy {
   saveService(): void {
     this.serviceNameError = '';
     this.formError = '';
-    const sname = this.newService.name.trim();
+    const sname = capitalizeFirst(this.newService.name.trim());
+    this.newService.name = sname;
     if (!sname) {
       this.serviceNameError = 'Service name is required.';
-      return;
-    }
-    const capErr = getCapitalizationError(sname, 'Service name');
-    if (capErr) {
-      this.serviceNameError = capErr;
       return;
     }
     if (this.isSubmitting) return;

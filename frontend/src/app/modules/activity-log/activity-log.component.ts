@@ -100,7 +100,7 @@ export class ActivityLogComponent implements OnInit, OnDestroy {
         return false;
       }
       if (!q) return true;
-      return [l.module, l.action_type, l.actor, l.description].some((v) =>
+      return [l.module, this.getDisplayActionType(l), l.action_type, l.actor, l.description].some((v) =>
         (v || '').toString().toLowerCase().includes(q)
       );
     });
@@ -111,6 +111,19 @@ export class ActivityLogComponent implements OnInit, OnDestroy {
     this.moduleFilter = 'all';
     this.dateFilter = '';
     this.loadLogs();
+  }
+
+  getDisplayActionType(log: any): string {
+    const action = String(log?.action_type || '');
+    const isAuthModule = String(log?.module || '').toLowerCase() === 'auth';
+    if (isAuthModule && (action === 'Admin Login' || action === 'Admin Logout')) {
+      const role = String(log?.meta?.user_role || '').toLowerCase();
+      const actor = String(log?.actor || '');
+      if (role === 'staff' || (role && role !== 'admin' && role !== 'super_admin') || actor.includes('(Staff)')) {
+        return action === 'Admin Login' ? 'Staff Login' : 'Staff Logout';
+      }
+    }
+    return action;
   }
 
   getActionSeverity(actionType: string): 'success' | 'warn' | 'danger' | 'info' {

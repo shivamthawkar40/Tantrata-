@@ -83,7 +83,7 @@
     [(visible)]="showStaffModal"
     [modal]="true"
     appendTo="body"
-    [style]="{ width: '30rem' }"
+    [style]="{ width: '30rem', maxWidth: '95vw' }"
     [draggable]="false"
     [resizable]="false"
   >
@@ -96,7 +96,8 @@
           pInputText
           id="stName"
           [(ngModel)]="newStaff.name"
-          (ngModelChange)="staffNameError = ''"
+          (ngModelChange)="onStaffNameChange($event)"
+          (blur)="onStaffNameBlur()"
           [class.input-invalid]="!!staffNameError"
           name="stName"
           placeholder="e.g. Amit Verma"

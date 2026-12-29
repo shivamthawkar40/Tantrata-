@@ -169,7 +169,7 @@
             <div class="proj-form-strip">
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
                 <label for="projName" class="proj-field-label">Project Name</label>
-                <input pInputText id="projName" [(ngModel)]="newProject.project_name" (ngModelChange)="projectNameError = ''" [class.input-invalid]="!!projectNameError" name="projName" placeholder="e.g. E-commerce Site" style="width: 100%;" />
+                <input pInputText appCapitalizeFirst id="projName" [(ngModel)]="newProject.project_name" (ngModelChange)="projectNameError = ''" [class.input-invalid]="!!projectNameError" name="projName" placeholder="e.g. E-commerce Site" style="width: 100%;" />
                 <span *ngIf="projectNameError" class="field-error-msg">{{ projectNameError }}</span>
               </div>
 
@@ -584,7 +584,7 @@
           <div *ngIf="reminderModalStep === 1" style="display: flex; flex-direction: column; gap: 0.9rem;">
             <div style="display: flex; flex-direction: column; gap: 0.25rem;">
               <label style="font-weight: 600; font-size: 0.82rem;">Title <span class="req-star">*</span></label>
-              <input pInputText [(ngModel)]="projectReminder.title" (ngModelChange)="reminderTitleError = ''" [class.input-invalid]="!!reminderTitleError" name="prTitle" style="width: 100%;" />
+              <input pInputText appCapitalizeFirst [(ngModel)]="projectReminder.title" (ngModelChange)="reminderTitleError = ''" [class.input-invalid]="!!reminderTitleError" name="prTitle" style="width: 100%;" />
               <span *ngIf="reminderTitleError" class="field-error-msg">{{ reminderTitleError }}</span>
             </div>
             <div style="display: flex; flex-direction: column; gap: 0.25rem;">
@@ -786,7 +786,7 @@
               </div>
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
                 <label style="font-weight: 600; font-size: 0.82rem;">Service Name <span class="req-star">*</span></label>
-                <input pInputText [(ngModel)]="serviceForm.service_name" (ngModelChange)="serviceNameError = ''" [class.input-invalid]="!!serviceNameError" name="sfName" placeholder="e.g. Domain Renewal" required style="width: 100%;" />
+                <input pInputText appCapitalizeFirst [(ngModel)]="serviceForm.service_name" (ngModelChange)="serviceNameError = ''" [class.input-invalid]="!!serviceNameError" name="sfName" placeholder="e.g. Domain Renewal" required style="width: 100%;" />
                 <span *ngIf="serviceNameError" class="field-error-msg">{{ serviceNameError }}</span>
               </div>
             </div>
@@ -942,7 +942,7 @@
     <form (ngSubmit)="saveQuickClient()" style="display: flex; flex-direction: column; gap: 0.8rem; padding-top: 0.4rem;" novalidate>
       <div style="display: flex; flex-direction: column; gap: 0.25rem;">
         <label style="font-size: 0.8rem; font-weight: 600;">Client Name <span class="req-star">*</span></label>
-        <input pInputText [(ngModel)]="quickClient.name" (ngModelChange)="quickClientNameError = ''" [class.input-invalid]="!!quickClientNameError" name="qcName" placeholder="e.g. Rahul Sharma" required style="width: 100%;" />
+        <input pInputText appCapitalizeFirst [(ngModel)]="quickClient.name" (ngModelChange)="quickClientNameError = ''" [class.input-invalid]="!!quickClientNameError" name="qcName" placeholder="e.g. Rahul Sharma" required style="width: 100%;" />
         <span *ngIf="quickClientNameError" class="field-error-msg">{{ quickClientNameError }}</span>
       </div>
       <div style="display: flex; flex-direction: column; gap: 0.25rem;">
@@ -968,7 +968,7 @@
     <form (ngSubmit)="saveQuickService()" style="display: flex; flex-direction: column; gap: 0.8rem; padding-top: 0.4rem;" novalidate>
       <div style="display: flex; flex-direction: column; gap: 0.25rem;">
         <label style="font-size: 0.8rem; font-weight: 600;">Service Name <span class="req-star">*</span></label>
-        <input pInputText [(ngModel)]="quickService.name" (ngModelChange)="quickServiceNameError = ''" [class.input-invalid]="!!quickServiceNameError" name="qsName" placeholder="e.g. SSL Certificate" required style="width: 100%;" />
+        <input pInputText appCapitalizeFirst [(ngModel)]="quickService.name" (ngModelChange)="quickServiceNameError = ''" [class.input-invalid]="!!quickServiceNameError" name="qsName" placeholder="e.g. SSL Certificate" required style="width: 100%;" />
         <span *ngIf="quickServiceNameError" class="field-error-msg">{{ quickServiceNameError }}</span>
       </div>
       <div style="display: flex; justify-content: flex-end; gap: 0.45rem;">

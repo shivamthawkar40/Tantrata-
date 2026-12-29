@@ -310,6 +310,7 @@
         <label for="admName">Admin Name <span class="req-star">*</span></label>
         <input
           pInputText
+          appCapitalizeFirst
           id="admName"
           [(ngModel)]="profileForm.name"
           (ngModelChange)="profileNameError = ''"

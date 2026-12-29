@@ -9,7 +9,7 @@ use App\Models\ApiToken;
 use App\Models\NotificationLog;
 use App\Models\Reminder;
 use App\Models\User;
-use App\Rules\StartsWithCapital;
+use App\Support\TextFormat;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -43,7 +43,7 @@ class AuthController extends Controller
 
         ActivityLog::create([
             'module' => 'auth',
-            'action_type' => 'Admin Login',
+            'action_type' => $user->isAdmin() ? 'Admin Login' : 'Staff Login',
             'actor' => $this->formatActor($user),
             'description' => "Signed in to Tantrata CRM ({$user->email})",
             'meta' => ['user_id' => $user->id, 'user_role' => $user->role],
@@ -75,7 +75,7 @@ class AuthController extends Controller
         if ($user) {
             ActivityLog::create([
                 'module' => 'auth',
-                'action_type' => 'Admin Logout',
+                'action_type' => $user->isAdmin() ? 'Admin Logout' : 'Staff Logout',
                 'actor' => $this->formatActor($user),
                 'description' => "Signed out of Tantrata CRM ({$user->email})",
                 'meta' => ['user_id' => $user->id, 'user_role' => $user->role],
@@ -90,7 +90,7 @@ class AuthController extends Controller
         $user = $request->user();
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:120', new StartsWithCapital('admin name')],
+            'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
             'phone' => ['nullable', 'string', 'max:20', 'regex:/^(\+91[\-\s]?)?[6-9]\d{9}$/'],
             'email_notifications_enabled' => ['sometimes', 'boolean'],
@@ -98,6 +98,7 @@ class AuthController extends Controller
             'phone.regex' => 'Enter a valid 10-digit Indian mobile number (with optional +91 prefix).',
         ]);
 
+        $validated['name'] = TextFormat::capitalizeFirst($validated['name']);
         $validated['email'] = strtolower(trim($validated['email']));
         if (!empty($validated['phone'])) {
             $digits = preg_replace('/\D/', '', $validated['phone']) ?? '';

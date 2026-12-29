@@ -14,7 +14,8 @@ import { ApiService } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
 import { DdmmyyyyPipe, DdmmyyyyTimePipe, parseDDMMYYYYToISO } from '../../shared/date-format';
 import { formatINR } from '../../shared/currency-format';
-import { getCapitalizationError } from '../../shared/validation';
+import { capitalizeFirst } from '../../shared/validation';
+import { CapitalizeFirstDirective } from '../../shared/capitalize-first.directive';
 import { DateInputComponent } from '../../shared/date-input.component';
 
 @Component({
@@ -32,6 +33,7 @@ import { DateInputComponent } from '../../shared/date-input.component';
     TagModule,
     DdmmyyyyPipe,
     DdmmyyyyTimePipe,
+    CapitalizeFirstDirective,
     DateInputComponent,
   ],
   templateUrl: './notifications.component.html',
@@ -356,15 +358,8 @@ export class NotificationsComponent implements OnInit {
       this.messageService.add({ severity: 'warn', summary: 'Required', detail: 'Please enter a reminder title in Step 1.' });
       return;
     }
-    const capErr = getCapitalizationError(title, 'Reminder title');
-    if (capErr) {
-      this.reminderModalStep = 1;
-      this.reminderTitleError = capErr;
-      this.reminderFormError = capErr;
-      this.messageService.add({ severity: 'error', summary: 'Validation Error', detail: capErr });
-      return;
-    }
-
+    const normalizedTitle = capitalizeFirst(title);
+    this.newReminder.title = normalizedTitle;
     const daysBefore = Math.max(0, Number(this.newReminder.days_before_due ?? 5));
     const emailsPerDay = Math.max(1, Number(this.newReminder.emails_per_day ?? 1));
     let reminderDate = this.normalizeIsoDate(this.newReminder.reminder_date);
@@ -389,7 +384,7 @@ export class NotificationsComponent implements OnInit {
       client_id: clientId,
       related_type: this.newReminder.related_type || 'custom',
       related_id: this.newReminder.related_type === 'custom' ? null : (this.newReminder.related_id ? Number(this.newReminder.related_id) : null),
-      title,
+      title: normalizedTitle,
       description: (this.newReminder.description || '').trim() || null,
       category: this.newReminder.category || 'Custom Reminder',
       due_date: dueDate,

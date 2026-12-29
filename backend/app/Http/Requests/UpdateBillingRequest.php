@@ -16,12 +16,20 @@ class UpdateBillingRequest extends FormRequest
         return [
             'client_id' => 'sometimes|required|exists:clients,id',
             'service_id' => 'sometimes|required|exists:services,id',
+            'project_id' => 'nullable|exists:projects,id',
             'domain_or_project' => 'nullable|string|max:255',
-            'amount' => 'sometimes|required|numeric|min:0',
+            'amount' => 'sometimes|required|numeric|gt:0',
             'billing_date' => 'sometimes|required|date',
             'renewal_date' => 'nullable|date',
             'status' => 'sometimes|in:pending,paid,overdue',
             'notes' => 'nullable|string',
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'amount.gt' => 'Payment amount must be greater than ₹0.00.',
         ];
     }
 }

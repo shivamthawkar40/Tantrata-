@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Rules\StartsWithCapital;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -36,7 +35,7 @@ class StaffController extends Controller
         }
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255', new StartsWithCapital('staff name')],
+            'name' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:14', 'regex:/^(\+91[\-\s]?)?[6-9]\d{9}$/'],
             'email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')],
             'role' => 'sometimes|in:super_admin,admin,staff',
@@ -46,6 +45,7 @@ class StaffController extends Controller
             'password' => 'required|string|min:6|confirmed',
         ]);
 
+        $validated['name'] = $this->capitalizeName($validated['name']);
         if (!empty($validated['email'])) {
             $validated['email'] = strtolower(trim($validated['email']));
         }
@@ -73,7 +73,7 @@ class StaffController extends Controller
         }
 
         $validated = $request->validate([
-            'name' => ['sometimes', 'required', 'string', 'max:255', new StartsWithCapital('staff name')],
+            'name' => ['sometimes', 'required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:14', 'regex:/^(\+91[\-\s]?)?[6-9]\d{9}$/'],
             'email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($staff->id)],
             'role' => 'sometimes|in:super_admin,admin,staff',
@@ -83,6 +83,9 @@ class StaffController extends Controller
             'password' => 'nullable|string|min:6|confirmed',
         ]);
 
+        if (isset($validated['name'])) {
+            $validated['name'] = $this->capitalizeName($validated['name']);
+        }
         if (!empty($validated['email'])) {
             $validated['email'] = strtolower(trim($validated['email']));
         }
@@ -115,5 +118,19 @@ class StaffController extends Controller
         $staff->delete();
 
         return response()->json(['message' => 'Staff deleted']);
+    }
+
+    private function capitalizeName(string $name): string
+    {
+        $trimmed = trim($name);
+        if ($trimmed === '') {
+            return '';
+        }
+
+        return (string) preg_replace_callback(
+            '/(^|\s)(\p{L})/u',
+            static fn (array $m): string => $m[1] . mb_strtoupper($m[2], 'UTF-8'),
+            $trimmed
+        );
     }
 }

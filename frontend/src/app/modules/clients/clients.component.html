@@ -224,6 +224,7 @@
                         <label>Client Name <span class="req-star">*</span></label>
                         <input
                           pInputText
+                          appCapitalizeFirst
                           [(ngModel)]="clientDetailsForm.name"
                           (ngModelChange)="clientDetailsNameError = ''"
                           [class.input-invalid]="!!clientDetailsNameError"
@@ -233,11 +234,11 @@
                       </div>
                       <div class="kv-field">
                         <label>Contact Person</label>
-                        <input pInputText [(ngModel)]="clientDetailsForm.contact_person" placeholder="Contact Person" />
+                        <input pInputText appCapitalizeFirst [(ngModel)]="clientDetailsForm.contact_person" placeholder="Contact Person" />
                       </div>
                       <div class="kv-field">
                         <label>Company Name</label>
-                        <input pInputText [(ngModel)]="clientDetailsForm.company_name" placeholder="Company Name" />
+                        <input pInputText appCapitalizeFirst [(ngModel)]="clientDetailsForm.company_name" placeholder="Company Name" />
                       </div>
                       <div class="kv-field">
                         <label>Phone Number (+91)</label>
@@ -292,6 +293,7 @@
                             <i class="pi acc-chevron" [ngClass]="expandedProjectAccordionId === p.id ? 'pi-chevron-down' : 'pi-chevron-right'"></i>
                             <span class="acc-title">{{ p.project_name || ('Project #' + p.id) }}</span>
                             <span class="service-pill">{{ pMeta.serviceType }}</span>
+                            <span class="freq-pill">{{ pMeta.frequencyLabel }}</span>
                           </div>
 
                           <div class="acc-head-right" (click)="$event.stopPropagation()">
@@ -314,7 +316,10 @@
                               </div>
                               <div class="kv-item">
                                 <span class="kv-label">Service Name</span>
-                                <span class="kv-value"><span class="service-pill">{{ pMeta.serviceType }}</span></span>
+                                <span class="kv-value service-freq-inline">
+                                  <span class="service-pill">{{ pMeta.serviceType }}</span>
+                                  <span class="freq-pill">{{ pMeta.frequencyLabel }}</span>
+                                </span>
                               </div>
                               <div class="kv-item">
                                 <span class="kv-label">Start Date</span>
@@ -327,6 +332,10 @@
                               <div class="kv-item">
                                 <span class="kv-label">Assign To</span>
                                 <span class="kv-value">{{ pMeta.staffName }}</span>
+                              </div>
+                              <div class="kv-item">
+                                <span class="kv-label">Total Quoted</span>
+                                <span class="kv-value tabular-nums">{{ pMeta.quoted | inr }}</span>
                               </div>
                               <div class="kv-item kv-full">
                                 <span class="kv-label">Notes</span>
@@ -341,6 +350,7 @@
                                 <label>Project Name <span class="req-star">*</span></label>
                                 <input
                                   pInputText
+                                  appCapitalizeFirst
                                   [(ngModel)]="inlineProjectForm.project_name"
                                   (ngModelChange)="inlineProjectNameError = ''"
                                   [class.input-invalid]="!!inlineProjectNameError"
@@ -379,6 +389,19 @@
                                   appendTo="body"
                                   [style]="{ width: '100%' }"
                                 ></p-select>
+                              </div>
+                              <div class="kv-field">
+                                <label>Total Quoted (&#8377;)</label>
+                                <p-inputnumber
+                                  [(ngModel)]="inlineProjectForm.total_price_quoted"
+                                  (onInput)="inlineProjectForm.total_price_quoted = $event.value"
+                                  mode="currency"
+                                  currency="INR"
+                                  locale="en-IN"
+                                  [min]="0"
+                                  placeholder="Enter amount"
+                                  [style]="{ width: '100%' }"
+                                ></p-inputnumber>
                               </div>
                               <div class="kv-field kv-full">
                                 <label>Notes</label>
@@ -533,7 +556,7 @@
                                           <td class="col-frequency missed-text whitespace-nowrap">Monthly</td>
                                           <td class="col-notes"><span class="missed-pill">Missed: {{ b.monthLabel }}</span></td>
                                           <td class="col-actions text-right">
-                                            <button type="button" class="icon-btn success" title="Record Payment" (click)="openAddPaymentModal(p, $event)">
+                                            <button *ngIf="getCachedProjectMeta(p).canAddPayment" type="button" class="icon-btn success" title="Record Payment" (click)="openAddPaymentModal(p, $event)">
                                               <i class="pi pi-plus"></i>
                                             </button>
                                           </td>
@@ -591,7 +614,7 @@
     [(visible)]="showClientModal"
     [modal]="true"
     appendTo="body"
-    [style]="{ width: '34rem' }"
+    [style]="{ width: '34rem', maxWidth: '95vw' }"
     [draggable]="false"
     [resizable]="false"
   >
@@ -602,6 +625,7 @@
           <label for="cName">Client Name <span class="req-star">*</span></label>
           <input
             pInputText
+            appCapitalizeFirst
             id="cName"
             [(ngModel)]="newClient.name"
             (ngModelChange)="clientNameError = ''"
@@ -614,7 +638,7 @@
         </div>
         <div class="kv-field">
           <label for="cCompany">Company Name</label>
-          <input pInputText id="cCompany" [(ngModel)]="newClient.company_name" name="cCompany" placeholder="e.g. Sharma Enterprises" />
+          <input pInputText appCapitalizeFirst id="cCompany" [(ngModel)]="newClient.company_name" name="cCompany" placeholder="e.g. Sharma Enterprises" />
         </div>
         <div class="kv-field">
           <label for="cPhone">Phone (India +91)</label>
@@ -667,7 +691,7 @@
     [(visible)]="showAddProjectModal"
     [modal]="true"
     [appendTo]="'body'"
-    [style]="{ width: '32rem' }"
+    [style]="{ width: '32rem', maxWidth: '95vw' }"
     [draggable]="false"
     [resizable]="false"
   >
@@ -678,6 +702,7 @@
           <label>Project Name <span class="req-star">*</span></label>
           <input
             pInputText
+            appCapitalizeFirst
             [(ngModel)]="projectForm.project_name"
             (ngModelChange)="projectNameError = ''"
             [class.input-invalid]="!!projectNameError"
@@ -726,6 +751,7 @@
           <label>Total Quoted (&#8377;)</label>
           <p-inputnumber
             [(ngModel)]="projectForm.total_price_quoted"
+            (onInput)="projectForm.total_price_quoted = $event.value"
             mode="currency"
             currency="INR"
             locale="en-IN"
@@ -841,7 +867,8 @@
           <label>Enter Amount (&#8377;) <span class="req-star">*</span></label>
           <p-inputnumber
             [(ngModel)]="paymentEntryForm.total_price_quoted"
-            (ngModelChange)="paymentAmountError = ''"
+            (ngModelChange)="onPaymentAmountChange($event)"
+            (onInput)="onPaymentAmountChange($event.value)"
             mode="currency"
             currency="INR"
             locale="en-IN"
@@ -850,13 +877,15 @@
             [style]="{ width: '100%' }"
             [inputStyleClass]="paymentAmountError ? 'input-invalid' : ''"
           ></p-inputnumber>
+          <span *ngIf="modalHasQuotedCap" class="field-hint-msg tabular-nums">Max payable: {{ modalMaxPayable | inr }}</span>
           <span *ngIf="paymentAmountError" class="field-error-msg">{{ paymentAmountError }}</span>
         </div>
         <div class="kv-field" *ngIf="!editingPaymentEntry.isNew">
           <label>Enter Amount (&#8377;) <span class="req-star">*</span></label>
           <p-inputnumber
             [(ngModel)]="paymentEntryForm.amount"
-            (ngModelChange)="paymentAmountError = ''"
+            (ngModelChange)="onPaymentAmountChange($event)"
+            (onInput)="onPaymentAmountChange($event.value)"
             mode="currency"
             currency="INR"
             locale="en-IN"
@@ -865,6 +894,7 @@
             [style]="{ width: '100%' }"
             [inputStyleClass]="paymentAmountError ? 'input-invalid' : ''"
           ></p-inputnumber>
+          <span *ngIf="modalHasQuotedCap" class="field-hint-msg tabular-nums">Max payable: {{ modalMaxPayable | inr }}</span>
           <span *ngIf="paymentAmountError" class="field-error-msg">{{ paymentAmountError }}</span>
         </div>
         <div class="kv-field">
@@ -879,14 +909,14 @@
             [style]="{ width: '100%' }"
           ></p-select>
         </div>
-        <div class="kv-field">
+        <div class="kv-field" [class.kv-full]="paymentEntryForm.frequency === 'one_time'">
           <label class="label-with-auto">
-            <span>Payment Start Date</span>
-            <app-auto-set-badge *ngIf="paymentAutoStart"></app-auto-set-badge>
+            <span>{{ paymentEntryForm.frequency === 'one_time' ? 'Payment Date' : 'Payment Start Date' }}</span>
+            <app-auto-set-badge *ngIf="paymentAutoStart && paymentEntryForm.frequency !== 'one_time'"></app-auto-set-badge>
           </label>
           <app-date-input [(ngModel)]="paymentEntryForm.billing_date" (ngModelChange)="onPaymentStartDateChange(true)"></app-date-input>
         </div>
-        <div class="kv-field kv-full">
+        <div class="kv-field kv-full" *ngIf="paymentEntryForm.frequency !== 'one_time'">
           <label class="label-with-auto">
             <span>Due Date</span>
             <app-auto-set-badge *ngIf="paymentAutoDue"></app-auto-set-badge>
@@ -901,8 +931,14 @@
     </div>
 
     <ng-template #footer>
-      <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="editingPaymentEntry = null"></p-button>
-      <p-button label="Save Payment" icon="pi pi-check" (onClick)="savePaymentEntry()"></p-button>
+      <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="editingPaymentEntry = null" [disabled]="isSavingPayment"></p-button>
+      <p-button
+        label="Save Payment"
+        icon="pi pi-check"
+        (onClick)="savePaymentEntry()"
+        [loading]="isSavingPayment"
+        [disabled]="isSavingPayment || paymentAmountExceedsLimit || (modalHasQuotedCap && modalMaxPayable <= 0)"
+      ></p-button>
     </ng-template>
   </p-dialog>
 </section>

@@ -25,6 +25,12 @@
   border-radius: 10px;
   overflow: hidden;
   background: #FFFFFF;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.group-card:hover {
+  border-color: var(--teal-border);
+  box-shadow: var(--shadow-card-hover);
 }
 
 .group-head {
@@ -35,7 +41,7 @@
   padding: 0.72rem 1rem;
   cursor: pointer;
   background: var(--bg-subtle);
-  transition: background-color 0.14s ease;
+  transition: background-color 0.2s ease;
   flex-wrap: wrap;
 }
 

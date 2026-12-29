@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Rules\StartsWithCapital;
+use App\Support\TextFormat;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreReminderRequest extends FormRequest
@@ -12,13 +12,22 @@ class StoreReminderRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('title') && is_string($this->input('title'))) {
+            $this->merge([
+                'title' => TextFormat::capitalizeFirst($this->input('title')),
+            ]);
+        }
+    }
+
     public function rules(): array
     {
         return [
             'client_id' => 'required|exists:clients,id',
             'related_type' => 'nullable|string|in:billings,services,projects,custom,Billing,Service,Project',
             'related_id' => 'nullable|integer',
-            'title' => ['required', 'string', 'max:255', new StartsWithCapital('reminder title')],
+            'title' => ['required', 'string', 'max:255'],
             'description' => 'nullable|string',
             'category' => 'required|string|max:100',
             'due_date' => 'required|date',

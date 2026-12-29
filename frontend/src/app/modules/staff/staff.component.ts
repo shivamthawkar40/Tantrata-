@@ -14,10 +14,10 @@ import { ApiService } from '../../services/api.service';
 import { AuthService, ALL_MODULES } from '../../services/auth.service';
 import { SearchService } from '../../services/search.service';
 import {
+  autoCapitalizeName,
   extractIndianPhoneDigits,
   formatIndianPhoneDisplay,
   formatPhoneForMask,
-  getCapitalizationError,
 } from '../../shared/validation';
 
 @Component({
@@ -190,22 +190,31 @@ export class StaffComponent implements OnInit, OnDestroy {
     }
   }
 
+  onStaffNameChange(value: string): void {
+    const capitalized = autoCapitalizeName(value);
+    if (this.newStaff.name !== capitalized) {
+      this.newStaff.name = capitalized;
+    }
+    if (this.staffNameError) {
+      this.staffNameError = '';
+    }
+  }
+
+  onStaffNameBlur(): void {
+    this.newStaff.name = autoCapitalizeName((this.newStaff.name || '').trim());
+  }
+
   saveStaff(): void {
     if (this.isSubmitting) return;
     this.formError = '';
     this.staffNameError = '';
-    const name = this.newStaff.name.trim();
+    const name = autoCapitalizeName((this.newStaff.name || '').trim());
+    this.newStaff.name = name;
     const digits = extractIndianPhoneDigits(this.newStaff.phone);
 
     if (!name) {
       this.staffNameError = 'Staff name is required.';
       this.formError = this.staffNameError;
-      return;
-    }
-    const capErr = getCapitalizationError(name, 'Staff name');
-    if (capErr) {
-      this.staffNameError = capErr;
-      this.formError = capErr;
       return;
     }
     if (digits && !/^[6-9]\d{9}$/.test(digits)) {

@@ -18,9 +18,10 @@ import { SearchService } from '../../services/search.service';
 import { DdmmyyyyPipe, DdmmyyyyTimePipe } from '../../shared/date-format';
 import { InrPipe } from '../../shared/currency-format';
 import {
+  capitalizeFirst,
   extractIndianPhoneDigits,
-  getCapitalizationError,
 } from '../../shared/validation';
+import { CapitalizeFirstDirective } from '../../shared/capitalize-first.directive';
 import { DateInputComponent } from '../../shared/date-input.component';
 
 @Component({
@@ -42,6 +43,7 @@ import { DateInputComponent } from '../../shared/date-input.component';
     DdmmyyyyPipe,
     DdmmyyyyTimePipe,
     InrPipe,
+    CapitalizeFirstDirective,
     DateInputComponent,
   ],
   templateUrl: './projects.component.html',
@@ -444,6 +446,10 @@ export class ProjectsComponent implements OnInit, OnDestroy {
           );
           this.cdr.markForCheck();
         },
+        error: () => {
+          this.projectClientBillings = [];
+          this.cdr.markForCheck();
+        },
       });
     }
   }
@@ -600,16 +606,8 @@ export class ProjectsComponent implements OnInit, OnDestroy {
   saveProject(): void {
     this.projectNameError = '';
     if (this.isSubmitting || !this.newProject.client_id || !this.newProject.service_id) return;
-    const pname = (this.newProject.project_name || '').trim();
-    if (pname) {
-      const capErr = getCapitalizationError(pname, 'Project name');
-      if (capErr) {
-        this.projectNameError = capErr;
-        this.projectModalStep = 1;
-        this.messageService.add({ severity: 'error', summary: 'Validation Error', detail: capErr });
-        return;
-      }
-    }
+    const pname = capitalizeFirst((this.newProject.project_name || '').trim());
+    this.newProject.project_name = pname;
     this.isSubmitting = true;
     const payload = {
       ...this.newProject,
@@ -760,13 +758,7 @@ export class ProjectsComponent implements OnInit, OnDestroy {
       this.reminderModalStep = 1;
       return;
     }
-    const capErr = getCapitalizationError(this.projectReminder.title, 'Reminder title');
-    if (capErr) {
-      this.reminderTitleError = capErr;
-      this.reminderModalStep = 1;
-      this.messageService.add({ severity: 'error', summary: 'Validation Error', detail: capErr });
-      return;
-    }
+    this.projectReminder.title = capitalizeFirst(this.projectReminder.title.trim());
     this.isSubmitting = true;
     this.api.createReminder(this.projectReminder).subscribe({
       next: () => {
@@ -783,14 +775,10 @@ export class ProjectsComponent implements OnInit, OnDestroy {
 
   saveQuickClient(): void {
     this.quickClientNameError = '';
-    const cname = this.quickClient.name.trim();
+    const cname = capitalizeFirst(this.quickClient.name.trim());
+    this.quickClient.name = cname;
     if (this.isSubmitting || !cname) {
       this.quickClientNameError = 'Client name is required.';
-      return;
-    }
-    const capErr = getCapitalizationError(cname, 'Client name');
-    if (capErr) {
-      this.quickClientNameError = capErr;
       return;
     }
     const phoneDigits = extractIndianPhoneDigits(this.quickClient.phone);
@@ -814,14 +802,10 @@ export class ProjectsComponent implements OnInit, OnDestroy {
 
   saveQuickService(): void {
     this.quickServiceNameError = '';
-    const sname = this.quickService.name.trim();
+    const sname = capitalizeFirst(this.quickService.name.trim());
+    this.quickService.name = sname;
     if (this.isSubmitting || !sname) {
       this.quickServiceNameError = 'Service name is required.';
-      return;
-    }
-    const capErr = getCapitalizationError(sname, 'Service name');
-    if (capErr) {
-      this.quickServiceNameError = capErr;
       return;
     }
     this.isSubmitting = true;
@@ -956,13 +940,7 @@ export class ProjectsComponent implements OnInit, OnDestroy {
       this.serviceModalStep = 1;
       return;
     }
-    const capErr = getCapitalizationError(this.serviceForm.service_name, 'Service name');
-    if (capErr) {
-      this.serviceNameError = capErr;
-      this.serviceModalStep = 1;
-      this.messageService.add({ severity: 'error', summary: 'Validation Error', detail: capErr });
-      return;
-    }
+    this.serviceForm.service_name = capitalizeFirst(this.serviceForm.service_name.trim());
     this.isSubmitting = true;
     const req$ = this.editingProjectServiceId
       ? this.api.updateProjectService(this.editingProjectServiceId, this.serviceForm)

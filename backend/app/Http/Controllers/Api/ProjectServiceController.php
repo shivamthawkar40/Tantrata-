@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\ProjectServiceItem;
-use App\Rules\StartsWithCapital;
 use App\Services\ProjectServiceManager;
+use App\Support\TextFormat;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -33,7 +33,7 @@ class ProjectServiceController extends Controller
         $validated = $request->validate([
             'service_id' => 'nullable|exists:services,id',
             'staff_id' => 'nullable|exists:users,id',
-            'service_name' => ['required', 'string', 'max:255', new StartsWithCapital('service name')],
+            'service_name' => ['required', 'string', 'max:255'],
             'description' => 'nullable|string',
             'start_date' => 'required|date',
             'renewal_date' => 'required|date|after_or_equal:start_date',
@@ -45,6 +45,7 @@ class ProjectServiceController extends Controller
             'service_status' => 'sometimes|in:active,pending,expired,cancelled',
         ]);
 
+        $validated['service_name'] = TextFormat::capitalizeFirst($validated['service_name']);
         $created = $this->manager->create($project, $validated);
         try { \Illuminate\Support\Facades\Artisan::call('services:payment-reminders'); } catch (\Throwable $e) {}
         return response()->json($created, 201);
@@ -60,7 +61,7 @@ class ProjectServiceController extends Controller
         $validated = $request->validate([
             'service_id' => 'nullable|exists:services,id',
             'staff_id' => 'nullable|exists:users,id',
-            'service_name' => ['sometimes', 'required', 'string', 'max:255', new StartsWithCapital('service name')],
+            'service_name' => ['sometimes', 'required', 'string', 'max:255'],
             'description' => 'nullable|string',
             'start_date' => 'sometimes|required|date',
             'renewal_date' => 'sometimes|required|date',
@@ -72,6 +73,9 @@ class ProjectServiceController extends Controller
             'service_status' => 'sometimes|in:active,pending,expired,cancelled',
         ]);
 
+        if (isset($validated['service_name'])) {
+            $validated['service_name'] = TextFormat::capitalizeFirst($validated['service_name']);
+        }
         $updated = $this->manager->update($projectService, $validated);
         try { \Illuminate\Support\Facades\Artisan::call('services:payment-reminders'); } catch (\Throwable $e) {}
         return response()->json($updated);

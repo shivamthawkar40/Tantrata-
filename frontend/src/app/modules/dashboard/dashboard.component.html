@@ -56,32 +56,83 @@
       </div>
     </div>
 
-    <!-- BILLING OVERVIEW GRADIENT BAR CHART -->
-    <div class="dash-card">
+    <!-- BILLING OVERVIEW INTERACTIVE GRADIENT BAR CHART -->
+    <div class="dash-card chart-card">
       <div class="dash-card-header">
         <div>
           <h3>Billing Overview</h3>
-          <p class="card-sub">Snapshot of quoted, paid, pending balances, and open bills</p>
+          <p class="card-sub">Hover or tap any bar for exact breakdown &amp; percentage of Total Quoted</p>
         </div>
         <div class="chart-legend">
-          <span class="legend-item"><span class="legend-dot quoted"></span>Quoted</span>
-          <span class="legend-item"><span class="legend-dot paid"></span>Paid</span>
-          <span class="legend-item"><span class="legend-dot pending"></span>Pending</span>
-          <span class="legend-item"><span class="legend-dot bills"></span>Bills</span>
+          <button
+            *ngFor="let bar of revenueChartBars; trackBy: trackByBarKey"
+            type="button"
+            class="legend-item"
+            [class.is-active]="activeBarKey === bar.key"
+            (mouseenter)="setActiveBar(bar.key)"
+            (mouseleave)="setActiveBar(null)"
+            (click)="toggleBarTooltip(bar.key, $event)"
+          >
+            <span class="legend-dot" [ngClass]="bar.key"></span>
+            <span>{{ bar.key === 'bills' ? 'Bills' : bar.label }}</span>
+          </button>
         </div>
       </div>
 
-      <div class="gradient-bar-chart">
-        <div *ngFor="let bar of revenueChartBars; trackBy: trackByBarKey" class="bar-col">
-          <div class="bar-val tabular-nums">{{ bar.displayValue }}</div>
-          <div class="bar-track">
-            <div
-              class="bar-fill"
-              [ngClass]="'bar-' + bar.key"
-              [style.height.%]="bar.heightPct"
-            ></div>
+      <div class="chart-plot-wrap">
+        <!-- Y-Axis Labels -->
+        <div class="chart-y-axis" aria-hidden="true">
+          <span *ngFor="let tick of yAxisTicks; trackBy: trackByTick" class="y-tick-label tabular-nums">{{ tick.label }}</span>
+        </div>
+
+        <!-- Bars + Horizontal Gridlines -->
+        <div class="chart-canvas">
+          <div class="chart-gridlines" aria-hidden="true">
+            <div *ngFor="let tick of yAxisTicks; trackBy: trackByTick" class="gridline" [style.bottom.%]="tick.pct"></div>
           </div>
-          <div class="bar-label">{{ bar.label }}</div>
+
+          <div class="gradient-bar-chart" [class.has-active]="activeBarKey !== null">
+            <div
+              *ngFor="let bar of revenueChartBars; trackBy: trackByBarKey; let i = index"
+              class="bar-col"
+              [class.is-active]="activeBarKey === bar.key"
+              [class.tip-left]="i === 0"
+              [class.tip-right]="i === revenueChartBars.length - 1"
+              tabindex="0"
+              role="button"
+              [attr.aria-label]="bar.fullTitle + ': ' + bar.exactValue + ', ' + bar.pctBadge"
+              (mouseenter)="setActiveBar(bar.key)"
+              (mouseleave)="setActiveBar(null)"
+              (focus)="setActiveBar(bar.key)"
+              (blur)="setActiveBar(null)"
+              (click)="toggleBarTooltip(bar.key, $event)"
+              (keydown.enter)="toggleBarTooltip(bar.key, $event)"
+            >
+              <!-- Interactive Tooltip -->
+              <div class="bar-tooltip" *ngIf="activeBarKey === bar.key" role="tooltip">
+                <div class="tip-header">
+                  <span class="legend-dot" [ngClass]="bar.key"></span>
+                  <span class="tip-title">{{ bar.fullTitle }}</span>
+                </div>
+                <div class="tip-amount tabular-nums">{{ bar.exactValue }}</div>
+                <div class="tip-meta-row">
+                  <span class="tip-pct" [ngClass]="'pct-' + bar.key">{{ bar.pctBadge }}</span>
+                </div>
+                <div class="tip-detail">{{ bar.metaDetail }}</div>
+              </div>
+
+              <div class="bar-val tabular-nums">{{ bar.displayValue }}</div>
+              <div class="bar-track">
+                <div
+                  class="bar-fill"
+                  [ngClass]="'bar-' + bar.key"
+                  [style.height.%]="chartAnimated ? bar.heightPct : 0"
+                  [style.transition-delay.ms]="chartAnimated ? bar.delayMs : 0"
+                ></div>
+              </div>
+              <div class="bar-label">{{ bar.label }}</div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

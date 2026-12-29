@@ -298,6 +298,7 @@
                 <label style="font-weight: 600; font-size: 0.8rem;">Title <span class="req-star">*</span></label>
                 <input
                   pInputText
+                  appCapitalizeFirst
                   [(ngModel)]="newReminder.title"
                   (ngModelChange)="reminderTitleError = ''"
                   [class.input-invalid]="!!reminderTitleError"

@@ -173,6 +173,14 @@ body {
   gap: 0.25rem;
 }
 
+.field-hint-msg {
+  color: var(--text-muted);
+  font-size: 0.71rem;
+  font-weight: 500;
+  margin-top: 2px;
+  line-height: 1.3;
+}
+
 .input-invalid,
 .p-inputtext.input-invalid,
 .p-inputtext.ng-invalid.ng-touched,
@@ -191,6 +199,9 @@ textarea.is-invalid {
   border-radius: 12px;
   padding: 0.95rem 1.1rem;
   box-shadow: var(--shadow-card);
+  min-width: 0;
+  max-width: 100%;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .card-header {
@@ -565,11 +576,13 @@ textarea.is-invalid {
 
 .p-dialog .p-dialog-header-actions button {
   color: var(--taupe);
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.16s ease;
 }
 
 .p-dialog .p-dialog-header-actions button:hover {
   color: var(--teal-deep);
   background: var(--teal-soft);
+  transform: scale(1.06);
 }
 
 .p-dialog .p-dialog-content {
@@ -716,7 +729,7 @@ textarea.is-invalid {
 .p-datatable .p-datatable-tbody > tr {
   background: var(--bg-surface);
   color: var(--text-secondary);
-  transition: background-color 0.12s ease;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .p-datatable.p-datatable-striped .p-datatable-tbody > tr:nth-child(even) {
@@ -783,12 +796,14 @@ textarea.is-invalid {
 .p-select,
 .p-multiselect,
 .p-inputnumber-input,
-.p-inputmask {
+.p-inputmask,
+textarea {
   background: var(--bg-input);
   border-color: #DCE6E6;
   color: var(--text-primary);
   border-radius: var(--radius-md);
   font-size: 0.82rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 .p-inputtext {
@@ -977,6 +992,11 @@ textarea.is-invalid {
   font-size: 0.8rem;
   padding: 0.44rem 0.85rem;
   border-radius: var(--radius-md);
+  transition: transform 0.16s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.p-button:enabled:active {
+  transform: scale(0.97);
 }
 
 .p-button-sm {
@@ -994,6 +1014,7 @@ textarea.is-invalid {
   background: var(--teal-gradient-hover);
   border-color: #178F87;
   color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(28, 169, 159, 0.24);
 }
 
 .p-button-outlined:not(.p-button-secondary):not(.p-button-success):not(.p-button-info):not(.p-button-warn):not(.p-button-danger) {
@@ -1192,6 +1213,17 @@ input[type="checkbox"] {
     gap: 0.45rem !important;
   }
 
+  .p-dialog .modal-actions,
+  .p-dialog .profile-modal-actions {
+    position: sticky;
+    bottom: -0.75rem;
+    background: var(--bg-surface);
+    padding: 0.65rem 0 0.75rem;
+    margin-bottom: -0.75rem;
+    border-top: 1px solid var(--border-soft);
+    z-index: 3;
+  }
+
   .p-dialog .p-dialog-footer .p-button,
   .modal-actions .p-button,
   .profile-modal-actions .p-button {
@@ -1281,4 +1313,14 @@ input[type="checkbox"] {
   max-width: 100%;
   overflow-x: clip;
   box-sizing: border-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

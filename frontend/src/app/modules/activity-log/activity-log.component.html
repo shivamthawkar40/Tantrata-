@@ -73,7 +73,7 @@
           <td class="time-cell tabular-nums">{{ log.created_at | ddmmyyyyTime }}</td>
           <td><span class="service-pill">{{ log.module | titlecase }}</span></td>
           <td>
-            <p-tag [value]="log.action_type" [severity]="getActionSeverity(log.action_type)"></p-tag>
+            <p-tag [value]="getDisplayActionType(log)" [severity]="getActionSeverity(getDisplayActionType(log))"></p-tag>
           </td>
           <td class="actor-cell">{{ log.actor || 'Admin' }}</td>
           <td class="desc-cell">{{ log.description }}</td>

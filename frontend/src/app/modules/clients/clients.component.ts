@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, inject, ChangeDetectorRef, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin, Subscription } from 'rxjs';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
@@ -17,11 +17,12 @@ import { SearchService } from '../../services/search.service';
 import { formatDateDDMMYYYY } from '../../shared/date-format';
 import { InrPipe, formatINR } from '../../shared/currency-format';
 import {
+  capitalizeFirst,
   extractIndianPhoneDigits,
   formatIndianPhoneDisplay,
   formatPhoneForMask,
-  getCapitalizationError,
 } from '../../shared/validation';
+import { CapitalizeFirstDirective } from '../../shared/capitalize-first.directive';
 import { DateInputComponent } from '../../shared/date-input.component';
 import { AutoSetBadgeComponent } from '../../shared/auto-set-badge.component';
 
@@ -40,6 +41,7 @@ import { AutoSetBadgeComponent } from '../../shared/auto-set-badge.component';
     TableModule,
     TagModule,
     InrPipe,
+    CapitalizeFirstDirective,
     DateInputComponent,
     AutoSetBadgeComponent,
   ],
@@ -50,6 +52,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private searchService = inject(SearchService);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private messageService = inject(MessageService);
   private confirmationService = inject(ConfirmationService);
@@ -202,6 +205,9 @@ export class ClientsComponent implements OnInit, OnDestroy {
   };
   isSavingPayment = false;
   paymentAmountError = '';
+  modalHasQuotedCap = false;
+  modalMaxPayable = 0;
+  paymentAmountExceedsLimit = false;
   billingEditAutoStart = false;
   billingEditAutoDue = false;
   paymentAutoStart = false;
@@ -240,6 +246,10 @@ export class ClientsComponent implements OnInit, OnDestroy {
               }
               this.pendingSelectClientId = null;
               this.pendingSelectProjectId = null;
+            } else {
+              this.pendingSelectClientId = null;
+              this.pendingSelectProjectId = null;
+              this.clearStaleClientQueryParam(cid);
             }
           }
         }
@@ -282,12 +292,17 @@ export class ClientsComponent implements OnInit, OnDestroy {
           const pid = this.pendingSelectProjectId;
           this.pendingSelectClientId = null;
           this.pendingSelectProjectId = null;
-          this.selectedClientId = cid;
-          if (pid) {
-            this.expandedProjectAccordionId = pid;
-            this.expandedBillingProjectId = pid;
+          const match = this.clients.find((c) => Number(c.id) === cid);
+          if (match) {
+            this.selectedClientId = cid;
+            if (pid) {
+              this.expandedProjectAccordionId = pid;
+              this.expandedBillingProjectId = pid;
+            }
+            this.loadClientDetail(cid);
+          } else {
+            this.clearStaleClientQueryParam(cid);
           }
-          this.loadClientDetail(cid);
         }
         this.cdr.markForCheck();
       },
@@ -441,8 +456,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
         };
       });
       const missedLabels = this.getMissedMonthlyLabels(p);
-      const realPaymentCount = historyRows.filter((r: any) => !r.isMissedPlaceholder).length;
-      const canAddPayment = freq !== 'one_time' || (paid <= 0 && realPaymentCount === 0);
+      const canAddPayment = status !== 'Full Paid' && (quoted <= 0 || remaining > 0.001);
 
       this.projectHistoryMap.set(pid, historyRows);
       this.projectMissedLabelsMap.set(pid, missedLabels);
@@ -558,6 +572,23 @@ export class ClientsComponent implements OnInit, OnDestroy {
     this.inlineEditingProjectId = null;
   }
 
+  private clearStaleClientQueryParam(clientId: number): void {
+    if (this.selectedClientId === clientId) {
+      this.closeClientDetail();
+    }
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { clientId: null, projectId: null, tab: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+    this.messageService.add({
+      severity: 'warn',
+      summary: 'Client Not Found',
+      detail: `Client #${clientId} no longer exists or has been deleted.`,
+    });
+  }
+
   loadClientDetail(id: number): void {
     this.isLoadingDetail = true;
     this.ensureProjectDropdownsLoaded();
@@ -569,9 +600,19 @@ export class ClientsComponent implements OnInit, OnDestroy {
         this.rebuildSelectedClientView();
         this.cdr.markForCheck();
       },
-      error: () => {
+      error: (err: any) => {
         this.isLoadingDetail = false;
-        this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Could not load client details.' });
+        if (err?.status === 404) {
+          this.clients = this.clients.filter((c) => Number(c.id) !== Number(id));
+          this.rebuildDisplayedClients();
+          this.clearStaleClientQueryParam(id);
+        } else {
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: err?.error?.message || 'Could not load client details.',
+          });
+        }
         this.cdr.markForCheck();
       },
     });
@@ -609,19 +650,14 @@ export class ClientsComponent implements OnInit, OnDestroy {
     this.clientDetailsError = '';
     this.clientDetailsNameError = '';
 
-    const name = (this.clientDetailsForm.name || '').trim();
+    const name = capitalizeFirst((this.clientDetailsForm.name || '').trim());
+    this.clientDetailsForm.name = name;
     const email = (this.clientDetailsForm.email || '').trim();
     const phoneDigits = extractIndianPhoneDigits(this.clientDetailsForm.phone);
 
     if (!name || !this.nameRegex.test(name)) {
       this.clientDetailsNameError = 'Client name can only contain letters and spaces.';
       this.clientDetailsError = this.clientDetailsNameError;
-      return;
-    }
-    const capErr = getCapitalizationError(name, 'Client name');
-    if (capErr) {
-      this.clientDetailsNameError = capErr;
-      this.clientDetailsError = capErr;
       return;
     }
     if (phoneDigits && !/^[6-9]\d{9}$/.test(phoneDigits)) {
@@ -701,19 +737,14 @@ export class ClientsComponent implements OnInit, OnDestroy {
   saveClient(): void {
     this.formError = '';
     this.clientNameError = '';
-    const name = (this.newClient.name || '').trim();
+    const name = capitalizeFirst((this.newClient.name || '').trim());
+    this.newClient.name = name;
     const emailVal = (this.newClient.email || '').trim();
     const phoneDigits = extractIndianPhoneDigits(this.newClient.phone);
 
     if (!name || !this.nameRegex.test(name)) {
       this.clientNameError = 'Client name can only contain letters and spaces.';
       this.formError = this.clientNameError;
-      return;
-    }
-    const capErr = getCapitalizationError(name, 'Client name');
-    if (capErr) {
-      this.clientNameError = capErr;
-      this.formError = capErr;
       return;
     }
     if (phoneDigits && !/^[6-9]\d{9}$/.test(phoneDigits)) {
@@ -864,6 +895,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
       project_name: p.project_name || '',
       service_id: p.service_id || p.service?.id || null,
       staff_id: p.staff_id || p.staff?.id || null,
+      total_price_quoted: this.getProjectQuoted(p),
       start_date: p.start_date ? String(p.start_date).slice(0, 10) : '',
       end_date: (p.end_date || p.due_date) ? String(p.end_date || p.due_date).slice(0, 10) : '',
       project_notes: p.project_notes || '',
@@ -878,16 +910,11 @@ export class ClientsComponent implements OnInit, OnDestroy {
   saveInlineProject(p: any): void {
     if (!this.selectedClientHistory?.id || this.isSavingProject) return;
     this.inlineProjectNameError = '';
-    const pname = (this.inlineProjectForm.project_name || '').trim();
+    const pname = capitalizeFirst((this.inlineProjectForm.project_name || '').trim());
+    this.inlineProjectForm.project_name = pname;
     if (!pname) {
       this.inlineProjectNameError = 'Project name is required.';
       this.messageService.add({ severity: 'warn', summary: 'Required', detail: 'Project name is required.' });
-      return;
-    }
-    const capErr = getCapitalizationError(pname, 'Project name');
-    if (capErr) {
-      this.inlineProjectNameError = capErr;
-      this.messageService.add({ severity: 'error', summary: 'Validation Error', detail: capErr });
       return;
     }
     if (!this.inlineProjectForm.service_id) {
@@ -903,11 +930,15 @@ export class ClientsComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const quoted = this.inlineProjectForm.total_price_quoted !== '' && this.inlineProjectForm.total_price_quoted !== null && this.inlineProjectForm.total_price_quoted !== undefined
+      ? Number(this.inlineProjectForm.total_price_quoted)
+      : this.getProjectQuoted(p);
     const payload = {
       client_id: this.selectedClientHistory.id,
       project_name: pname,
       service_id: Number(this.inlineProjectForm.service_id),
       staff_id: this.inlineProjectForm.staff_id ? Number(this.inlineProjectForm.staff_id) : null,
+      total_price_quoted: isNaN(quoted) || quoted < 0 ? 0 : quoted,
       start_date: this.inlineProjectForm.start_date || null,
       end_date: this.inlineProjectForm.end_date || null,
       project_notes: this.inlineProjectForm.project_notes || null,
@@ -919,7 +950,16 @@ export class ClientsComponent implements OnInit, OnDestroy {
         const saved = res?.data || res;
         const serviceObj = this.servicesList.find((s) => Number(s.id) === Number(payload.service_id)) || p.service;
         const staffObj = this.staffList.find((st) => Number(st.id) === Number(payload.staff_id)) || null;
-        const merged = { ...p, ...payload, ...saved, service: saved?.service || serviceObj, staff: saved?.staff || staffObj };
+        const merged = {
+          ...p,
+          ...payload,
+          ...saved,
+          total_price_quoted: saved?.total_price_quoted !== undefined && saved?.total_price_quoted !== null
+            ? Number(saved.total_price_quoted)
+            : payload.total_price_quoted,
+          service: saved?.service || serviceObj,
+          staff: saved?.staff || staffObj,
+        };
         this.selectedClientHistory.projects = this.selectedClientHistory.projects.map((x: any) =>
           x.id === p.id ? merged : x
         );
@@ -969,16 +1009,11 @@ export class ClientsComponent implements OnInit, OnDestroy {
     this.projectFormError = '';
     this.projectNameError = '';
     if (!this.selectedClientHistory?.id || this.isSavingProject) return;
-    const pname = (this.projectForm.project_name || '').trim();
+    const pname = capitalizeFirst((this.projectForm.project_name || '').trim());
+    this.projectForm.project_name = pname;
     if (!pname) {
       this.projectNameError = 'Project name is required.';
       this.projectFormError = this.projectNameError;
-      return;
-    }
-    const capErr = getCapitalizationError(pname, 'Project name');
-    if (capErr) {
-      this.projectNameError = capErr;
-      this.projectFormError = capErr;
       return;
     }
     if (!this.projectForm.service_id) {
@@ -1012,7 +1047,15 @@ export class ClientsComponent implements OnInit, OnDestroy {
         const saved = res?.data || res;
         const serviceObj = this.servicesList.find((s) => Number(s.id) === Number(payload.service_id)) || null;
         const staffObj = this.staffList.find((st) => Number(st.id) === Number(payload.staff_id)) || null;
-        const merged = { ...payload, ...saved, service: saved?.service || serviceObj, staff: saved?.staff || staffObj };
+        const merged = {
+          ...payload,
+          ...saved,
+          total_price_quoted: saved?.total_price_quoted !== undefined && saved?.total_price_quoted !== null
+            ? Number(saved.total_price_quoted)
+            : quoted,
+          service: saved?.service || serviceObj,
+          staff: saved?.staff || staffObj,
+        };
         if (!this.selectedClientHistory.projects) this.selectedClientHistory.projects = [];
         this.selectedClientHistory.projects = [merged, ...this.selectedClientHistory.projects];
         this.allProjects = [merged, ...this.allProjects];
@@ -1105,9 +1148,12 @@ export class ClientsComponent implements OnInit, OnDestroy {
   }
 
   getProjectFrequency(p: any): string {
+    if (p?.frequency) {
+      return p.frequency;
+    }
     const bills = this.getBillingsForProject(p);
     const latestBill = bills?.[0];
-    return latestBill?.frequency || p?.frequency || p?.billing_cycle || p?.payment_plan || 'one_time';
+    return p?.payment_plan || latestBill?.frequency || p?.billing_cycle || 'one_time';
   }
 
   getProjectFrequencyLabel(p: any): string {
@@ -1468,11 +1514,26 @@ export class ClientsComponent implements OnInit, OnDestroy {
     const bills = this.getBillingsForProject(p);
     const lastBill = bills?.[0];
     const freq = this.normalizeFrequency(this.getProjectFrequency(p));
+    const totalQuoted = this.getProjectQuoted(p);
+    const alreadyPaid = this.getProjectPaid(p);
+    const remaining = Math.max(0, Math.round((totalQuoted - alreadyPaid) * 100) / 100);
+    if (totalQuoted > 0 && remaining <= 0) {
+      this.messageService.add({
+        severity: 'info',
+        summary: 'Fully Paid',
+        detail: 'This project is already fully paid. No additional payment can be recorded.',
+      });
+      return;
+    }
+
     const chainedStart = !!lastBill?.renewal_date;
     const startDate = (lastBill?.renewal_date || p.start_date || new Date().toISOString().slice(0, 10)).slice(0, 10);
     const nextDue = this.calcNextDueDate(startDate, freq);
 
     this.paymentAmountError = '';
+    this.paymentAmountExceedsLimit = false;
+    this.modalHasQuotedCap = totalQuoted > 0;
+    this.modalMaxPayable = remaining;
     this.editingPaymentEntry = { isNew: true, project: p };
     this.paymentAutoStart = chainedStart && (freq === 'monthly' || freq === 'yearly');
     this.paymentAutoDue = !!nextDue && (freq === 'monthly' || freq === 'yearly');
@@ -1489,7 +1550,14 @@ export class ClientsComponent implements OnInit, OnDestroy {
   openEditPaymentEntry(b: any, p: any, event?: Event): void {
     event?.stopPropagation();
     const currentQuoted = this.getProjectQuoted(p);
+    const alreadyPaid = this.getProjectPaid(p);
+    const oldAmt = Number(b?.amount || 0);
+    const remaining = Math.max(0, Math.round((currentQuoted - Math.max(0, alreadyPaid - oldAmt)) * 100) / 100);
+
     this.paymentAmountError = '';
+    this.paymentAmountExceedsLimit = false;
+    this.modalHasQuotedCap = currentQuoted > 0;
+    this.modalMaxPayable = remaining;
     this.editingPaymentEntry = { isNew: false, entry: b, project: p };
     this.paymentAutoStart = b?.auto_payment_date === true;
     this.paymentAutoDue = b?.auto_due_date === true;
@@ -1503,13 +1571,50 @@ export class ClientsComponent implements OnInit, OnDestroy {
     };
   }
 
+  onPaymentAmountChange(rawVal: any): void {
+    if (this.editingPaymentEntry?.isNew) {
+      this.paymentEntryForm.total_price_quoted = rawVal;
+    } else if (this.editingPaymentEntry) {
+      this.paymentEntryForm.amount = rawVal;
+    }
+
+    this.paymentAmountError = '';
+    this.paymentAmountExceedsLimit = false;
+
+    if (rawVal === '' || rawVal === null || rawVal === undefined) {
+      return;
+    }
+    const num = Number(rawVal);
+    if (isNaN(num)) {
+      return;
+    }
+    if (this.modalHasQuotedCap && num > this.modalMaxPayable + 0.001) {
+      this.paymentAmountExceedsLimit = true;
+      this.paymentAmountError = `Amount cannot exceed the remaining balance of ${formatINR(this.modalMaxPayable)}.`;
+    }
+  }
+
+  private extractPaymentErrorMessage(err: any): string {
+    return (
+      err?.error?.errors?.amount?.[0] ||
+      err?.error?.message ||
+      'Could not save payment. Please check the amount and try again.'
+    );
+  }
+
   onPaymentStartDateChange(isManualStartChange: boolean = false): void {
     if (isManualStartChange) {
       this.paymentAutoStart = false;
     }
     const start = this.paymentEntryForm?.billing_date;
     const freq = this.paymentEntryForm?.frequency;
-    if (!start || freq === 'custom' || freq === 'one_time') {
+    if (freq === 'one_time') {
+      this.paymentAutoStart = false;
+      this.paymentAutoDue = false;
+      this.paymentEntryForm.renewal_date = start || '';
+      return;
+    }
+    if (!start || freq === 'custom') {
       this.paymentAutoDue = false;
       return;
     }
@@ -1525,14 +1630,12 @@ export class ClientsComponent implements OnInit, OnDestroy {
     const f = this.paymentEntryForm;
     const p = this.editingPaymentEntry.project;
 
-    const rawQuoted = f.total_price_quoted;
-    const hasQuoted = rawQuoted !== '' && rawQuoted !== null && rawQuoted !== undefined;
-    const quotedNum = hasQuoted ? Number(rawQuoted) : NaN;
-    const rawAmount = f.amount;
-    const hasAmount = rawAmount !== '' && rawAmount !== null && rawAmount !== undefined;
-    const amountNum = hasAmount ? Number(rawAmount) : 0;
+    const totalQuoted = this.getProjectQuoted(p);
+    const alreadyPaid = this.getProjectPaid(p);
+    const hasQuotedCap = totalQuoted > 0;
 
     this.paymentAmountError = '';
+    this.paymentAmountExceedsLimit = false;
 
     if (this.editingPaymentEntry.isNew) {
       const enteredRaw = f.total_price_quoted;
@@ -1540,102 +1643,117 @@ export class ClientsComponent implements OnInit, OnDestroy {
       const enteredNum = hasEntered ? Number(enteredRaw) : NaN;
       if (!hasEntered || isNaN(enteredNum) || enteredNum <= 0) {
         this.paymentAmountError = 'Please enter a valid payment amount.';
-        this.messageService.add({ severity: 'error', summary: 'Validation Error', detail: 'Please enter a valid payment amount.' });
+        this.messageService.add({ severity: 'error', summary: 'Validation Error', detail: this.paymentAmountError });
         return;
       }
 
-      const safeStart = f.billing_date || p.start_date || null;
-      const safeEnd = f.renewal_date || p.end_date || null;
+      const remaining = Math.max(0, Math.round((totalQuoted - alreadyPaid) * 100) / 100);
+      if (hasQuotedCap && enteredNum > remaining + 0.001) {
+        this.modalHasQuotedCap = true;
+        this.modalMaxPayable = remaining;
+        this.paymentAmountExceedsLimit = true;
+        this.paymentAmountError = `Amount cannot exceed the remaining balance of ${formatINR(remaining)}.`;
+        this.messageService.add({ severity: 'error', summary: 'Overpayment Blocked', detail: this.paymentAmountError });
+        return;
+      }
+
+      const safeStart = f.billing_date || p.start_date || new Date().toISOString().slice(0, 10);
+      const safeEnd = f.frequency === 'one_time' ? safeStart : (f.renewal_date || p.end_date || null);
       const safePlan = f.frequency === 'custom' ? 'one_time' : (f.frequency || p.payment_plan || 'one_time');
-      const existingQuoted = this.getProjectQuoted(p);
-      const updatedQuoted = existingQuoted > 0 ? existingQuoted : enteredNum;
-      p.total_price_quoted = updatedQuoted;
-      p.payment_plan = safePlan;
-      p.frequency = f.frequency || p.frequency;
-      p.auto_start_date = this.paymentAutoStart;
-      p.auto_due_date = this.paymentAutoDue;
-      if (safeStart && (!p.start_date || this.getBillingsForProject(p).length === 0)) {
-        p.start_date = safeStart;
-      }
-      if (safeEnd) {
-        p.end_date = safeEnd;
-      }
+      const updatedQuoted = totalQuoted > 0 ? totalQuoted : enteredNum;
+      const billingRenewal = f.frequency === 'one_time' ? safeStart : (f.renewal_date || null);
+      const serviceId = p.service_id || p.service?.id;
 
-      this.allProjects = this.allProjects.map((x: any) =>
-        x.id === p.id ? { ...x, total_price_quoted: updatedQuoted, payment_plan: safePlan, start_date: p.start_date, end_date: p.end_date } : x
-      );
-      if (this.selectedClientHistory?.projects) {
-        this.selectedClientHistory.projects = [...this.selectedClientHistory.projects];
-      }
+      this.isSavingPayment = true;
+      this.persistBillingEntry(p, {
+        ...f,
+        amount: enteredNum,
+        billing_date: safeStart,
+        renewal_date: billingRenewal,
+      }, () => {
+        p.total_price_quoted = updatedQuoted;
+        p.payment_plan = safePlan;
+        p.frequency = f.frequency || p.frequency;
+        p.auto_start_date = this.paymentAutoStart;
+        p.auto_due_date = this.paymentAutoDue;
+        if (safeStart && (!p.start_date || this.getBillingsForProject(p).length <= 1)) {
+          p.start_date = safeStart;
+        }
+        if (safeEnd) {
+          p.end_date = safeEnd;
+        }
 
-      const projectUpdatePayload: any = {
-        client_id: this.selectedClientHistory.id,
-        service_id: p.service_id || p.service?.id,
-        payment_plan: safePlan,
-        total_price_quoted: updatedQuoted,
-        start_date: p.start_date || null,
-        end_date: p.end_date && p.start_date && p.end_date < p.start_date ? p.start_date : (p.end_date || null),
-        project_notes: p.project_notes || null,
-      };
-      this.api.updateProject(p.id, projectUpdatePayload).subscribe({
-        next: (saved: any) => {
-          const data = saved?.data || saved;
-          if (data?.total_price_quoted !== undefined) {
-            p.total_price_quoted = Number(data.total_price_quoted);
-            this.rebuildSelectedClientView();
-          }
-          this.cdr.markForCheck();
-        },
-        error: (err: any) => {
-          this.messageService.add({ severity: 'error', summary: 'Sync Error', detail: err?.error?.message || 'Could not update project billing.' });
-        },
-      });
-
-      this.expandedBillingProjectId = p.id;
-      this.persistBillingEntry(p, { ...f, amount: enteredNum });
-    } else {
-      if (!hasAmount || isNaN(amountNum) || amountNum <= 0) {
-        this.paymentAmountError = 'Please enter a valid payment amount.';
-        this.messageService.add({ severity: 'error', summary: 'Validation Error', detail: 'Please enter a valid payment amount.' });
-        return;
-      }
-
-      if (hasQuoted && !isNaN(quotedNum) && quotedNum >= 0) {
-        p.total_price_quoted = quotedNum;
         this.allProjects = this.allProjects.map((x: any) =>
-          x.id === p.id ? { ...x, total_price_quoted: quotedNum } : x
+          x.id === p.id ? { ...x, total_price_quoted: updatedQuoted, payment_plan: safePlan, frequency: p.frequency, start_date: p.start_date, end_date: p.end_date } : x
         );
-        this.api
-          .updateProject(p.id, {
-            client_id: this.selectedClientHistory.id,
-            service_id: p.service_id || p.service?.id,
-            total_price_quoted: quotedNum,
-          })
-          .subscribe({ next: () => {}, error: () => {} });
-      }
+        if (this.selectedClientHistory?.projects) {
+          this.selectedClientHistory.projects = [...this.selectedClientHistory.projects];
+        }
 
-      const b = this.editingPaymentEntry.entry;
-      b.amount = amountNum;
+        if (serviceId) {
+          const projectUpdatePayload: any = {
+            client_id: this.selectedClientHistory.id,
+            service_id: serviceId,
+            payment_plan: safePlan,
+            frequency: f.frequency || p.frequency || 'one_time',
+            total_price_quoted: updatedQuoted,
+            start_date: p.start_date || null,
+            end_date: p.end_date && p.start_date && p.end_date < p.start_date ? p.start_date : (p.end_date || null),
+            project_notes: p.project_notes || null,
+          };
+          this.api.updateProject(p.id, projectUpdatePayload).subscribe({
+            next: (saved: any) => {
+              const data = saved?.data || saved;
+              if (data?.total_price_quoted !== undefined) {
+                p.total_price_quoted = Number(data.total_price_quoted);
+                this.rebuildSelectedClientView();
+              }
+              this.cdr.markForCheck();
+            },
+            error: (err: any) => {
+              this.messageService.add({ severity: 'error', summary: 'Sync Error', detail: err?.error?.message || 'Could not update project billing.' });
+            },
+          });
+        }
+      });
+      return;
+    }
+
+    const rawAmount = f.amount;
+    const hasAmount = rawAmount !== '' && rawAmount !== null && rawAmount !== undefined;
+    const amountNum = hasAmount ? Number(rawAmount) : 0;
+    if (!hasAmount || isNaN(amountNum) || amountNum <= 0) {
+      this.paymentAmountError = 'Please enter a valid payment amount.';
+      this.messageService.add({ severity: 'error', summary: 'Validation Error', detail: this.paymentAmountError });
+      return;
+    }
+
+    const b = this.editingPaymentEntry.entry;
+    const oldAmt = Number(b?.amount || 0);
+    const remaining = Math.max(0, Math.round((totalQuoted - Math.max(0, alreadyPaid - oldAmt)) * 100) / 100);
+    if (hasQuotedCap && amountNum > remaining + 0.001) {
+      this.modalHasQuotedCap = true;
+      this.modalMaxPayable = remaining;
+      this.paymentAmountExceedsLimit = true;
+      this.paymentAmountError = `Amount cannot exceed the remaining balance of ${formatINR(remaining)}.`;
+      this.messageService.add({ severity: 'error', summary: 'Overpayment Blocked', detail: this.paymentAmountError });
+      return;
+    }
+
+    const effectiveRenewal = f.frequency === 'one_time' ? (f.billing_date || null) : (f.renewal_date || null);
+    const effectiveBillingDate = f.billing_date || b.billing_date || new Date().toISOString().slice(0, 10);
+
+    const finalizeEdit = (saved?: any) => {
+      b.amount = saved?.amount !== undefined ? Number(saved.amount) : amountNum;
       b.status = 'paid';
       b.frequency = f.frequency || b.frequency;
-      b.billing_date = f.billing_date || b.billing_date;
-      b.renewal_date = f.renewal_date || '';
+      b.billing_date = effectiveBillingDate;
+      b.renewal_date = effectiveRenewal || '';
       b.notes = f.notes || '';
       b.auto_payment_date = this.paymentAutoStart;
       b.auto_due_date = this.paymentAutoDue;
       b.paid_at = b.paid_at || new Date().toISOString().slice(0, 10);
 
-      if (b.id && b.id < 1000000000000) {
-        this.api
-          .updateBilling(b.id, {
-            amount: amountNum,
-            status: 'paid',
-            billing_date: f.billing_date || new Date().toISOString().slice(0, 10),
-            renewal_date: f.renewal_date || null,
-            notes: f.notes || null,
-          })
-          .subscribe({ next: () => {}, error: () => {} });
-      }
       this.selectedClientHistory.billings = [...(this.selectedClientHistory.billings || [])];
       this.expandedBillingProjectId = p.id;
       this.api.logActivity({
@@ -1644,36 +1762,80 @@ export class ClientsComponent implements OnInit, OnDestroy {
         description: `Updated payment ${formatINR(amountNum)} for "${p.project_name}" (${this.formatDateDDMMMYYYY(b.billing_date)})`,
       });
       this.messageService.add({ severity: 'success', summary: 'Updated', detail: 'Payment entry updated.' });
-    }
-
-    this.editingPaymentEntry = null;
-    this.rebuildSelectedClientView();
-    this.cdr.markForCheck();
-  }
-
-  private persistBillingEntry(p: any, f: any): void {
-    const amount = Number(f.amount || 0);
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const localEntry: any = {
-      id: Date.now(),
-      client_id: this.selectedClientHistory?.id,
-      service_id: p.service_id || p.service?.id,
-      project_id: p.id,
-      domain_or_project: p.project_name || p.domain_name || '',
-      amount,
-      status: 'paid',
-      frequency: f.frequency || this.getProjectFrequency(p),
-      billing_date: f.billing_date || todayStr,
-      renewal_date: f.renewal_date || '',
-      paid_at: todayStr,
-      notes: f.notes || '',
-      auto_payment_date: this.paymentAutoStart,
-      auto_due_date: this.paymentAutoDue,
+      this.isSavingPayment = false;
+      this.editingPaymentEntry = null;
+      this.rebuildSelectedClientView();
+      this.cdr.markForCheck();
     };
 
-    if (!this.selectedClientHistory.billings) this.selectedClientHistory.billings = [];
-    this.selectedClientHistory.billings = [localEntry, ...this.selectedClientHistory.billings];
-    this.expandedBillingProjectId = p.id;
+    if (b.id && b.id < 1000000000000) {
+      this.isSavingPayment = true;
+      this.api
+        .updateBilling(b.id, {
+          project_id: p.id,
+          amount: amountNum,
+          status: 'paid',
+          billing_date: effectiveBillingDate,
+          renewal_date: effectiveRenewal,
+          notes: f.notes || null,
+        })
+        .subscribe({
+          next: (res: any) => finalizeEdit(res?.data || res),
+          error: (err: any) => {
+            this.isSavingPayment = false;
+            const msg = this.extractPaymentErrorMessage(err);
+            this.paymentAmountError = msg;
+            this.paymentAmountExceedsLimit = msg.toLowerCase().includes('exceed');
+            this.messageService.add({ severity: 'error', summary: 'Payment Rejected', detail: msg });
+            this.cdr.markForCheck();
+          },
+        });
+    } else {
+      finalizeEdit();
+    }
+  }
+
+  private persistBillingEntry(p: any, f: any, onSaved?: () => void): void {
+    const amount = Number(f.amount || 0);
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const billingDate = f.billing_date || todayStr;
+    const renewalDate = f.renewal_date || null;
+
+    const finalizeCreate = (savedId?: number) => {
+      const localEntry: any = {
+        id: savedId || Date.now(),
+        client_id: this.selectedClientHistory?.id,
+        service_id: p.service_id || p.service?.id,
+        project_id: p.id,
+        domain_or_project: p.project_name || p.domain_name || '',
+        amount,
+        status: 'paid',
+        frequency: f.frequency || this.getProjectFrequency(p),
+        billing_date: billingDate,
+        renewal_date: renewalDate || '',
+        paid_at: todayStr,
+        notes: f.notes || '',
+        auto_payment_date: this.paymentAutoStart,
+        auto_due_date: this.paymentAutoDue,
+      };
+
+      if (!this.selectedClientHistory.billings) this.selectedClientHistory.billings = [];
+      this.selectedClientHistory.billings = [localEntry, ...this.selectedClientHistory.billings];
+      this.allBillings = [localEntry, ...this.allBillings];
+      this.expandedBillingProjectId = p.id;
+      onSaved?.();
+
+      this.api.logActivity({
+        module: 'billing',
+        action_type: 'Payment Recorded',
+        description: `Recorded payment of ${formatINR(amount)} for "${p.project_name}" (${this.formatDateDDMMMYYYY(billingDate)})`,
+      });
+      this.messageService.add({ severity: 'success', summary: 'Saved', detail: 'Payment recorded successfully.' });
+      this.isSavingPayment = false;
+      this.editingPaymentEntry = null;
+      this.rebuildSelectedClientView();
+      this.cdr.markForCheck();
+    };
 
     if (p.service_id || p.service?.id) {
       this.api
@@ -1683,29 +1845,28 @@ export class ClientsComponent implements OnInit, OnDestroy {
           project_id: p.id,
           domain_or_project: p.project_name || null,
           amount,
-          billing_date: localEntry.billing_date,
-          renewal_date: localEntry.renewal_date || null,
+          billing_date: billingDate,
+          renewal_date: renewalDate,
           status: 'paid',
           notes: f.notes || null,
         })
         .subscribe({
           next: (res: any) => {
             const saved = res?.data || res;
-            if (saved?.id) {
-              localEntry.id = saved.id;
-            }
+            finalizeCreate(saved?.id);
           },
-          error: () => {},
+          error: (err: any) => {
+            this.isSavingPayment = false;
+            const msg = this.extractPaymentErrorMessage(err);
+            this.paymentAmountError = msg;
+            this.paymentAmountExceedsLimit = msg.toLowerCase().includes('exceed');
+            this.messageService.add({ severity: 'error', summary: 'Payment Rejected', detail: msg });
+            this.cdr.markForCheck();
+          },
         });
+    } else {
+      finalizeCreate();
     }
-
-    this.api.logActivity({
-      module: 'billing',
-      action_type: 'Payment Recorded',
-      description: `Recorded payment of ${formatINR(amount)} for "${p.project_name}" (${this.formatDateDDMMMYYYY(localEntry.billing_date)})`,
-    });
-    this.allBillings = [localEntry, ...this.allBillings];
-    this.messageService.add({ severity: 'success', summary: 'Saved', detail: 'Payment recorded successfully.' });
   }
 
   deletePaymentEntry(b: any, p: any, event?: Event): void {

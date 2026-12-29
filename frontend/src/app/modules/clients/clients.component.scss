@@ -153,13 +153,18 @@
   justify-content: center;
   cursor: pointer;
   pointer-events: auto;
-  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.16s ease, box-shadow 0.2s ease;
 }
 
 .icon-btn:hover {
   background: var(--bg-hover);
   color: var(--teal-deep);
   border-color: var(--teal-border);
+  transform: translateY(-1px);
+}
+
+.icon-btn:active {
+  transform: scale(0.93);
 }
 
 .icon-btn.danger:hover {
@@ -557,6 +562,11 @@
   border-radius: 9px;
   background: #FFFFFF;
   overflow: hidden;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.accordion-item:hover {
+  box-shadow: var(--shadow-card-hover);
 }
 
 .accordion-item.expanded {
@@ -572,6 +582,7 @@
   cursor: pointer;
   background: #FFFFFF;
   flex-wrap: wrap;
+  transition: background-color 0.2s ease;
 }
 
 .accordion-head:hover {
@@ -583,6 +594,26 @@
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
+}
+
+.service-freq-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.freq-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .acc-chevron {
@@ -819,5 +850,22 @@
 
   .billing-toolbar ::ng-deep .p-select {
     width: 100% !important;
+  }
+
+  .inline-record-panel {
+    margin: 0.35rem 0.25rem 0.5rem;
+  }
+
+  .record-header,
+  .tab-panel {
+    padding: 0.72rem 0.7rem;
+  }
+
+  .accordion-head {
+    padding: 0.58rem 0.68rem;
+  }
+
+  .history-panel {
+    padding: 0.55rem 0.5rem;
   }
 }

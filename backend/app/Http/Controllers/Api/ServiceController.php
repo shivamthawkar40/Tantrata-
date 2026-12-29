@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Service;
-use App\Rules\StartsWithCapital;
+use App\Support\TextFormat;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -19,12 +19,13 @@ class ServiceController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255', new StartsWithCapital('service name')],
+            'name' => ['required', 'string', 'max:255'],
             'description' => 'nullable|string',
             'default_price' => 'nullable|numeric|min:0',
             'billing_cycle' => 'nullable|in:one_time,monthly,yearly',
             'is_active' => 'sometimes|boolean',
         ]);
+        $validated['name'] = TextFormat::capitalizeFirst($validated['name']);
         $validated['default_price'] = $validated['default_price'] ?? 0;
         $validated['billing_cycle'] = $validated['billing_cycle'] ?? 'yearly';
 
@@ -40,13 +41,16 @@ class ServiceController extends Controller
     public function update(Request $request, Service $service): JsonResponse
     {
         $validated = $request->validate([
-            'name' => ['sometimes', 'required', 'string', 'max:255', new StartsWithCapital('service name')],
+            'name' => ['sometimes', 'required', 'string', 'max:255'],
             'description' => 'nullable|string',
             'default_price' => 'nullable|numeric|min:0',
             'billing_cycle' => 'nullable|in:one_time,monthly,yearly',
             'is_active' => 'sometimes|boolean',
         ]);
 
+        if (isset($validated['name'])) {
+            $validated['name'] = TextFormat::capitalizeFirst($validated['name']);
+        }
         $service->update($validated);
         return response()->json($service);
     }

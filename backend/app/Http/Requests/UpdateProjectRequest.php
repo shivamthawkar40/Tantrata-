@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Rules\StartsWithCapital;
+use App\Support\TextFormat;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateProjectRequest extends FormRequest
@@ -12,13 +12,22 @@ class UpdateProjectRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('project_name') && is_string($this->input('project_name'))) {
+            $this->merge([
+                'project_name' => TextFormat::capitalizeFirst($this->input('project_name')),
+            ]);
+        }
+    }
+
     public function rules(): array
     {
         return [
             'client_id' => 'sometimes|required|exists:clients,id',
             'service_id' => 'sometimes|required|exists:services,id',
             'staff_id' => 'nullable|exists:users,id',
-            'project_name' => ['nullable', 'string', 'max:255', new StartsWithCapital('project name')],
+            'project_name' => ['nullable', 'string', 'max:255'],
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
             'domain_name' => 'nullable|string|max:255',

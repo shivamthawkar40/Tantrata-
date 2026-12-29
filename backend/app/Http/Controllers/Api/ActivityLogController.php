@@ -33,7 +33,18 @@ class ActivityLogController extends Controller
 
         $limit = min(max((int) $request->input('limit', 200), 1), 500);
 
-        return response()->json($query->limit($limit)->get());
+        $logs = $query->limit($limit)->get()->map(function (ActivityLog $log) {
+            if ($log->module === 'auth' && in_array($log->action_type, ['Admin Login', 'Admin Logout'], true)) {
+                $role = $log->meta['user_role'] ?? null;
+                $actor = (string) ($log->actor ?? '');
+                if ($role === 'staff' || ($role && !in_array($role, ['admin', 'super_admin'], true)) || str_contains($actor, '(Staff)')) {
+                    $log->action_type = $log->action_type === 'Admin Login' ? 'Staff Login' : 'Staff Logout';
+                }
+            }
+            return $log;
+        });
+
+        return response()->json($logs);
     }
 
     public function store(Request $request): JsonResponse

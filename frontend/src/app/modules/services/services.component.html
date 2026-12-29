@@ -77,7 +77,7 @@
     [(visible)]="showServiceModal"
     [modal]="true"
     appendTo="body"
-    [style]="{ width: '27rem' }"
+    [style]="{ width: '27rem', maxWidth: '95vw' }"
     [draggable]="false"
     [resizable]="false"
   >
@@ -87,6 +87,7 @@
         <label for="sName" style="font-weight: 600; font-size: 0.8rem;">Service Name <span class="req-star">*</span></label>
         <input
           pInputText
+          appCapitalizeFirst
           id="sName"
           [(ngModel)]="newService.name"
           (ngModelChange)="serviceNameError = ''"

@@ -16,10 +16,11 @@ import { AuthService, AuthUser } from '../../services/auth.service';
 import { SearchService } from '../../services/search.service';
 import { DdmmyyyyTimePipe } from '../../shared/date-format';
 import {
+  capitalizeFirst,
   extractIndianPhoneDigits,
   formatPhoneForMask,
-  getCapitalizationError,
 } from '../../shared/validation';
+import { CapitalizeFirstDirective } from '../../shared/capitalize-first.directive';
 
 interface NavEntry {
   module: string;
@@ -45,6 +46,7 @@ interface NavEntry {
     DialogModule,
     TooltipModule,
     DdmmyyyyTimePipe,
+    CapitalizeFirstDirective,
   ],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
@@ -569,19 +571,14 @@ export class ShellComponent implements OnInit, OnDestroy {
     this.profileNameError = '';
     this.profileSuccess = '';
     this.profileWarning = '';
-    const name = this.profileForm.name.trim();
+    const name = capitalizeFirst(this.profileForm.name.trim());
+    this.profileForm.name = name;
     const email = this.profileForm.email.trim();
     const digits = extractIndianPhoneDigits(this.profileForm.phone);
 
     if (!name) {
       this.profileNameError = 'Admin name is required.';
       this.profileError = 'Admin name is required.';
-      return;
-    }
-    const capErr = getCapitalizationError(name, 'Admin name');
-    if (capErr) {
-      this.profileNameError = capErr;
-      this.profileError = capErr;
       return;
     }
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {

@@ -14,6 +14,29 @@ export function startsWithCapital(value: string | null | undefined): boolean {
 }
 
 /**
+ * Automatically capitalizes the first non-whitespace letter of a name/title string
+ * while preserving the rest of the typed text (e.g. "vam" -> "Vam").
+ */
+export function capitalizeFirst(value: string | null | undefined): string {
+  if (value === null || value === undefined) return '';
+  const str = String(value);
+  return str.replace(/^(\s*)(\p{L})/u, (_match, leading: string, letter: string) => {
+    return `${leading}${letter.toLocaleUpperCase()}`;
+  });
+}
+
+/**
+ * Automatically capitalizes the first letter of a name and each word after whitespace
+ * (e.g. "shivam" -> "Shivam", "amit verma" -> "Amit Verma"), preserving other typed casing.
+ */
+export function autoCapitalizeName(value: string | null | undefined): string {
+  if (value === null || value === undefined) return '';
+  return String(value).replace(/(^|\s)(\p{L})/gu, (_match, prefix: string, letter: string) => {
+    return `${prefix}${letter.toLocaleUpperCase()}`;
+  });
+}
+
+/**
  * Returns a clear validation error message if the first letter is lowercase, else empty string.
  */
 export function getCapitalizationError(

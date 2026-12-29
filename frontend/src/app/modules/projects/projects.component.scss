@@ -14,10 +14,13 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .proj-stat-card:hover {
   border-color: var(--teal-border);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px -6px rgba(15, 118, 110, 0.14);
 }
 
 .proj-stat-card.primary {
@@ -195,11 +198,13 @@
   border-radius: 9px;
   padding: 0.5rem 0.68rem;
   cursor: pointer;
-  transition: border-color 0.14s ease, background-color 0.14s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.18s ease, box-shadow 0.2s ease;
 }
 
 .payment-type-card:hover {
   border-color: var(--teal-border);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-card-hover);
 }
 
 .payment-type-card.selected {
