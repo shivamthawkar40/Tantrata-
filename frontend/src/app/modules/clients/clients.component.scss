@@ -1016,22 +1016,689 @@
   margin-top: 0.3rem;
 }
 
-@media (max-width: 768px) {
-  .clients-toolbar {
-    flex-direction: column;
-    align-items: stretch;
+.clients-mobile-controls,
+.clients-mobile-only {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  .clients-toolbar,
+  .clients-desktop-only {
+    display: none !important;
   }
 
-  .toolbar-left,
-  .toolbar-right {
-    width: 100%;
-    flex-direction: column;
-    align-items: stretch;
+  .clients-list-card {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
   }
 
-  .toolbar-left ::ng-deep .p-select,
-  .toolbar-right ::ng-deep .p-button {
+  .clients-mobile-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  :host ::ng-deep .m-cta-full {
     width: 100%;
+    justify-content: center;
+    min-height: 40px;
+    border-radius: 12px !important;
+    font-weight: 700 !important;
+    background: linear-gradient(135deg, #199A9E 0%, #14B8A6 100%) !important;
+    border-color: #199A9E !important;
+    box-shadow: 0 4px 12px rgba(25, 154, 158, 0.25);
+  }
+
+  .m-search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+  }
+
+  .m-search-wrap > i {
+    position: absolute;
+    left: 11px;
+    font-size: 0.8rem;
+    color: #94A3B8;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .m-search-input {
+    width: 100%;
+    padding: 9px 32px 9px 33px !important;
+    border-radius: 11px !important;
+    background: #FFFFFF !important;
+    border: 1px solid #DCECEC !important;
+    font-size: 0.82rem !important;
+  }
+
+  .m-search-clear {
+    position: absolute;
+    right: 8px;
+    border: none;
+    background: transparent;
+    color: #94A3B8;
+    padding: 4px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .m-chip-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+
+  .m-filter-chip {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid #D8E8E8;
+    background: #FFFFFF;
+    color: #475569;
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 120ms ease;
+  }
+
+  .m-filter-chip.active {
+    background: #199A9E;
+    border-color: #199A9E;
+    color: #FFFFFF;
+    box-shadow: 0 3px 8px rgba(25, 154, 158, 0.25);
+  }
+
+  .m-filter-chip.sort-chip {
+    border-style: dashed;
+  }
+
+  .m-filter-chip.sort-chip.active {
+    border-style: solid;
+  }
+
+  .m-pinned-hint {
+    align-self: flex-start;
+  }
+
+  .clients-mobile-only {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .m-client-card {
+    background: #FFFFFF;
+    border: 1px solid rgba(25, 154, 158, 0.16);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 3px 12px -6px rgba(15, 23, 42, 0.1);
+    transition: border-color 200ms ease, box-shadow 200ms ease;
+  }
+
+  .m-client-card.is-expanded {
+    border-color: #199A9E;
+    box-shadow: 0 8px 20px -10px rgba(25, 154, 158, 0.28);
+  }
+
+  .m-client-card.pinned-match {
+    border-color: #14B8A6;
+    background: #F4FDFC;
+  }
+
+  .m-client-head {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+    font-family: inherit;
+    min-width: 0;
+  }
+
+  .m-client-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    color: #FFFFFF;
+    font-size: 0.78rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+  }
+
+  .m-client-identity {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .m-client-name-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .m-client-name {
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: #0F172A;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .m-client-phone {
+    font-size: 0.73rem;
+    color: #64748B;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .m-client-due-col {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .m-client-due {
+    font-size: 0.8rem;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  .m-client-chevron {
+    font-size: 0.75rem;
+    color: #94A3B8;
+    transition: transform 250ms cubic-bezier(0.4, 0, 0.2, 1), color 200ms ease;
+    flex-shrink: 0;
+  }
+
+  .m-client-chevron.rotated {
+    transform: rotate(180deg);
+    color: #0F766E;
+  }
+
+  .m-client-body {
+    padding: 0 10px 12px;
+    border-top: 1px solid #EBF4F4;
+    background: #FAFEFE;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .m-loading {
+    padding: 1rem 0.5rem;
+    font-size: 0.78rem;
+  }
+
+  /* 3-Column Financial Summary Strip — unclipped full ₹ formatting */
+  .m-fin-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    padding-top: 10px;
+  }
+
+  .m-fin-box {
+    border-radius: 10px;
+    padding: 7px 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: center;
+    min-width: 0;
+    border: 1px solid #E2ECEC;
+  }
+
+  .m-fin-box.neutral {
+    background: #F4F7F8;
+  }
+
+  .m-fin-box.paid {
+    background: #E9F9F1;
+    border-color: #BBEFD5;
+  }
+
+  .m-fin-box.paid .m-fin-val {
+    color: #047857;
+  }
+
+  .m-fin-box.remaining {
+    background: #FFF1EB;
+    border-color: #FCDAD0;
+  }
+
+  .m-fin-box.remaining .m-fin-val {
+    color: #C2410C;
+  }
+
+  .m-fin-label {
+    font-size: 0.56rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    color: #64748B;
+    line-height: 1.1;
+  }
+
+  .m-fin-val {
+    font-size: clamp(0.6rem, 2.8vw, 0.78rem);
+    font-weight: 800;
+    color: #0F172A;
+    line-height: 1.2;
+    word-break: break-word;
+  }
+
+  /* Segmented Tabs with Sliding Pill Indicator */
+  .m-seg-tabs {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 3px;
+    border-radius: 11px;
+    background: #E6F4F0;
+    border: 1px solid rgba(25, 154, 158, 0.16);
+  }
+
+  .m-seg-indicator {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    width: calc((100% - 6px) / 3);
+    border-radius: 8px;
+    background: #199A9E;
+    box-shadow: 0 2px 8px rgba(25, 154, 158, 0.3);
+    transition: transform 250ms cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+  }
+
+  .m-seg-tab {
+    position: relative;
+    z-index: 1;
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-family: inherit;
+    font-size: clamp(0.62rem, 2.7vw, 0.72rem);
+    font-weight: 700;
+    padding: 7px 3px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: color 200ms ease;
+  }
+
+  .m-seg-tab.active {
+    color: #FFFFFF;
+  }
+
+  .m-tab-panel {
+    animation: tabFadeIn 220ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+
+  .m-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .m-panel-head h4 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #0F172A;
+  }
+
+  .m-edit-pill,
+  .m-save-pill,
+  .m-pay-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid rgba(25, 154, 158, 0.28);
+    background: #E6F7F5;
+    color: #0F766E;
+    white-space: nowrap;
+  }
+
+  .m-save-pill,
+  .m-pay-pill {
+    background: #199A9E;
+    border-color: #199A9E;
+    color: #FFFFFF;
+  }
+
+  .m-txt-btn {
+    border: none;
+    background: transparent;
+    color: #64748B;
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+    padding: 5px 8px;
+    cursor: pointer;
+  }
+
+  .m-inline-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  /* 2-Column Label/Value Grid on Details Tab */
+  .m-details-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 10px;
+    padding: 10px;
+    border-radius: 10px;
+    background: #FFFFFF;
+    border: 1px solid #E5ECEC;
+  }
+
+  .m-details-grid.compact {
+    padding: 8px;
+    gap: 6px 8px;
+  }
+
+  .m-kv {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .m-kv-full {
+    grid-column: 1 / -1;
+  }
+
+  .m-kv-label {
+    font-size: 0.6rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #64748B;
+  }
+
+  .m-kv-val {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #0F172A;
+    word-break: break-word;
+    line-height: 1.3;
+  }
+
+  .m-details-edit {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 10px;
+    background: #FFFFFF;
+    border: 1px solid #E5ECEC;
+  }
+
+  /* Stacked Sub-Cards (Projects & Billing Tabs) */
+  .m-billing-filters {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-bottom: 10px;
+  }
+
+  .m-sub-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .m-sub-card {
+    background: #FFFFFF;
+    border: 1px solid #E2ECEC;
+    border-radius: 11px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .m-sub-card.expanded {
+    border-color: #199A9E;
+  }
+
+  .m-sub-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+  }
+
+  .m-sub-left {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .m-sub-title {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #0F172A;
+    word-break: break-word;
+  }
+
+  .m-sub-tags {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .m-sub-meta-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    color: #64748B;
+    padding-top: 4px;
+    border-top: 1px solid #F1F5F9;
+  }
+
+  .m-sub-meta-bar strong {
+    color: #0F172A;
+  }
+
+  .m-sub-body {
+    padding-top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .m-sub-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .m-bill-dates {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.7rem;
+    color: #64748B;
+    flex-wrap: wrap;
+  }
+
+  .m-bill-amounts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    background: #F6FAFA;
+    border: 1px solid #E6F0F0;
+    border-radius: 8px;
+    padding: 6px;
+  }
+
+  .m-bill-amounts > div {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .m-bill-amounts small {
+    font-size: 0.56rem;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: #64748B;
+  }
+
+  .m-bill-amounts strong {
+    font-size: clamp(0.6rem, 2.7vw, 0.74rem);
+    color: #0F172A;
+    word-break: break-word;
+  }
+
+  .m-bill-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .m-history-wrap {
+    padding-top: 8px;
+    border-top: 1px dashed #DCECEC;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .m-history-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #0F172A;
+  }
+
+  .m-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .m-hist-card {
+    background: #F7FAFA;
+    border: 1px solid #E2ECEC;
+    border-radius: 9px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .m-hist-card.missed {
+    background: #FEF2F2;
+    border-color: #FECACA;
+  }
+
+  .m-hist-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.76rem;
+  }
+
+  .m-hist-date {
+    font-weight: 600;
+    color: #334155;
+  }
+
+  .m-hist-sub {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    font-size: 0.69rem;
+    color: #64748B;
+    word-break: break-word;
+  }
+
+  .m-hist-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 5px;
+    padding-top: 3px;
+  }
+
+  @media (max-width: 340px) {
+    .m-client-head {
+      padding: 10px 9px;
+      gap: 7px;
+    }
+
+    .m-client-avatar {
+      width: 34px;
+      height: 34px;
+      font-size: 0.7rem;
+    }
+
+    .m-client-due {
+      font-size: 0.72rem;
+    }
+
+    .m-fin-val {
+      font-size: 0.58rem;
+    }
   }
 
   .kv-grid {
@@ -1041,12 +1708,32 @@
   .record-header {
     flex-direction: column;
     align-items: stretch;
+    gap: 10px;
   }
 
   .record-summary-pills {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
     width: 100%;
+  }
+
+  .record-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 4px;
+  }
+
+  .record-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .record-tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
   }
 
   .billing-toolbar {
@@ -1056,22 +1743,5 @@
 
   .billing-toolbar ::ng-deep .p-select {
     width: 100% !important;
-  }
-
-  .inline-record-panel {
-    margin: 0.35rem 0.25rem 0.5rem;
-  }
-
-  .record-header,
-  .tab-panel {
-    padding: 0.72rem 0.7rem;
-  }
-
-  .accordion-head {
-    padding: 0.58rem 0.68rem;
-  }
-
-  .history-panel {
-    padding: 0.55rem 0.5rem;
   }
 }

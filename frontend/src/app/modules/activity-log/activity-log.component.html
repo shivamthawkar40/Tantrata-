@@ -49,36 +49,58 @@
       No activity recorded yet for the selected filters.
     </div>
 
-    <p-table
-      *ngIf="filteredLogs.length"
-      [value]="filteredLogs"
-      dataKey="id"
-      [paginator]="filteredLogs.length > 15"
-      [rows]="15"
-      sortField="created_at"
-      [sortOrder]="-1"
-      styleClass="p-datatable-sm p-datatable-striped"
-    >
-      <ng-template #header>
-        <tr>
-          <th pSortableColumn="created_at" class="whitespace-nowrap">Timestamp <p-sortIcon field="created_at"></p-sortIcon></th>
-          <th pSortableColumn="module" class="whitespace-nowrap">Module <p-sortIcon field="module"></p-sortIcon></th>
-          <th pSortableColumn="action_type" class="whitespace-nowrap">Action <p-sortIcon field="action_type"></p-sortIcon></th>
-          <th pSortableColumn="actor" class="whitespace-nowrap">User / Role <p-sortIcon field="actor"></p-sortIcon></th>
-          <th>Description</th>
-        </tr>
-      </ng-template>
-      <ng-template #body let-log>
-        <tr>
-          <td class="time-cell tabular-nums">{{ log.created_at | ddmmyyyyTime }}</td>
-          <td><span class="service-pill">{{ log.module | titlecase }}</span></td>
-          <td>
-            <p-tag [value]="getDisplayActionType(log)" [severity]="getActionSeverity(getDisplayActionType(log))"></p-tag>
-          </td>
-          <td class="actor-cell">{{ log.actor || 'Admin' }}</td>
-          <td class="desc-cell">{{ log.description }}</td>
-        </tr>
-      </ng-template>
-    </p-table>
+    <div *ngIf="filteredLogs.length" class="activity-desktop-table">
+      <p-table
+        [value]="filteredLogs"
+        dataKey="id"
+        [paginator]="filteredLogs.length > 15"
+        [rows]="15"
+        sortField="created_at"
+        [sortOrder]="-1"
+        styleClass="p-datatable-sm p-datatable-striped"
+      >
+        <ng-template #header>
+          <tr>
+            <th pSortableColumn="created_at" class="whitespace-nowrap">Timestamp <p-sortIcon field="created_at"></p-sortIcon></th>
+            <th pSortableColumn="module" class="whitespace-nowrap">Module <p-sortIcon field="module"></p-sortIcon></th>
+            <th pSortableColumn="action_type" class="whitespace-nowrap">Action <p-sortIcon field="action_type"></p-sortIcon></th>
+            <th pSortableColumn="actor" class="whitespace-nowrap">User / Role <p-sortIcon field="actor"></p-sortIcon></th>
+            <th>Description</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-log>
+          <tr>
+            <td class="time-cell tabular-nums">{{ log.created_at | ddmmyyyyTime }}</td>
+            <td><span class="service-pill">{{ log.module | titlecase }}</span></td>
+            <td>
+              <p-tag [value]="getDisplayActionType(log)" [severity]="getActionSeverity(getDisplayActionType(log))"></p-tag>
+            </td>
+            <td class="actor-cell">{{ log.actor || 'Admin' }}</td>
+            <td class="desc-cell">{{ log.description }}</td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+
+    <!-- Mobile-Only Vertical Timeline Feed -->
+    <div *ngIf="filteredLogs.length" class="activity-mobile-timeline">
+      <div *ngFor="let log of filteredLogs; let i = index" class="act-tl-item" [style.animationDelay]="(i < 12 ? i * 35 : 0) + 'ms'">
+        <span class="act-tl-dot" [ngClass]="'sev-' + getActionSeverity(getDisplayActionType(log))"></span>
+        <div class="act-tl-card">
+          <div class="act-tl-top">
+            <div class="act-tl-pills">
+              <span class="service-pill">{{ log.module | titlecase }}</span>
+              <p-tag [value]="getDisplayActionType(log)" [severity]="getActionSeverity(getDisplayActionType(log))"></p-tag>
+            </div>
+            <span class="act-tl-time tabular-nums">{{ log.created_at | ddmmyyyyTime }}</span>
+          </div>
+          <p class="act-tl-desc">{{ log.description }}</p>
+          <div class="act-tl-actor">
+            <i class="pi pi-user"></i>
+            <span>{{ log.actor || 'Admin' }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </section>

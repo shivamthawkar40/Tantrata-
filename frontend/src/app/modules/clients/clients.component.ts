@@ -27,6 +27,10 @@ import { CapitalizeFirstDirective } from '../../shared/capitalize-first.directiv
 import { DateInputComponent } from '../../shared/date-input.component';
 import { AutoSetBadgeComponent } from '../../shared/auto-set-badge.component';
 import { environment } from '../../../environments/environment';
+import {
+  buildWhatsAppUrl,
+  formatBrandedWhatsAppMessage,
+} from '../../shared/whatsapp';
 
 @Component({
   selector: 'app-clients',
@@ -289,6 +293,58 @@ export class ClientsComponent implements OnInit, OnDestroy {
   trackByHistoryRow(index: number, row: any): any {
     if (row?.isMissedPlaceholder) return `missed-${row.expectedDueDate || index}`;
     return row?.id ?? index;
+  }
+
+  private readonly avatarPalette = [
+    'linear-gradient(135deg, #199A9E 0%, #0F766E 100%)',
+    'linear-gradient(135deg, #6366F1 0%, #4338CA 100%)',
+    'linear-gradient(135deg, #0EA5E9 0%, #0369A1 100%)',
+    'linear-gradient(135deg, #10B981 0%, #047857 100%)',
+    'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)',
+    'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)',
+    'linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%)',
+  ];
+
+  getClientAvatarBg(name: string | null | undefined): string {
+    const s = String(name || 'C');
+    let hash = 0;
+    for (let i = 0; i < s.length; i++) {
+      hash = (hash * 31 + s.charCodeAt(i)) | 0;
+    }
+    return this.avatarPalette[Math.abs(hash) % this.avatarPalette.length];
+  }
+
+  get dueClientsCount(): number {
+    return this.clients.filter((c) => Number(c._dueAmount ?? 0) > 0).length;
+  }
+
+  setMobileDueFilter(value: 'all' | 'due' | 'clear'): void {
+    this.dueFilter = value;
+    this.rebuildDisplayedClients();
+  }
+
+  cycleMobileSortOption(): void {
+    const order: Array<'pinned' | 'name_asc' | 'name_desc' | 'due_desc' | 'due_asc'> = [
+      'pinned',
+      'due_desc',
+      'name_asc',
+      'name_desc',
+      'due_asc',
+    ];
+    const idx = order.indexOf(this.sortOption);
+    this.sortOption = order[(idx + 1) % order.length];
+    this.rebuildDisplayedClients();
+  }
+
+  get currentSortLabel(): string {
+    const match = this.sortSelectOptions.find((o) => o.value === this.sortOption);
+    return match ? match.label : 'Default Order';
+  }
+
+  get activeDetailTabIndex(): number {
+    if (this.activeDetailTab === 'projects') return 1;
+    if (this.activeDetailTab === 'billing') return 2;
+    return 0;
   }
 
   loadClients(): void {
@@ -1463,12 +1519,16 @@ export class ClientsComponent implements OnInit, OnDestroy {
     return this.auth.currentUser?.phone || '';
   }
 
-  private buildWhatsAppUrl(phoneRaw: string | null | undefined, message: string): string | null {
-    const digits = extractIndianPhoneDigits(phoneRaw);
-    if (!digits) return null;
-    const waNumber = digits.length === 10 ? `91${digits}` : digits;
-    // api.whatsapp.com preserves UTF-8 4-byte emoji encoding cleanly without wa.me redirect corruption
-    return `https://api.whatsapp.com/send?phone=${waNumber}&text=${encodeURIComponent(message)}`;
+  private getAdminUpiId(): string {
+    const envUpi = (environment.adminUpiId || '').trim();
+    if (envUpi && !envUpi.includes('YOUR_REAL_UPI_ID')) {
+      return envUpi;
+    }
+    const profileUpi = (this.auth.currentUser?.company_upi_id || '').trim();
+    if (profileUpi) {
+      return profileUpi;
+    }
+    return 'tantrata@upi';
   }
 
   openWhatsAppForProject(p: any, row?: any, event?: Event): void {
@@ -1479,44 +1539,85 @@ export class ClientsComponent implements OnInit, OnDestroy {
     const projectName = p?.project_name || 'Project';
     const serviceName = meta.serviceType || 'Service';
     const quotedVal = Number(meta.quoted || 0);
-    const dueVal = row?.isMissedPlaceholder
+    const paidTotalVal = Number(meta.paid || 0);
+    const isMissed = !!row?.isMissedPlaceholder;
+    const isPaidEntry = !!row && !isMissed;
+    const dueVal = isMissed
       ? Number(row.amount ?? quotedVal)
-      : row
-      ? 0
+      : isPaidEntry
+      ? Math.max(0, Number(meta.totalDueAmount ?? meta.remaining ?? 0))
       : Number(meta.totalDueAmount ?? meta.remaining ?? 0);
-    const adminContact = this.getAdminContactPhone();
-    const adminUpi = environment.adminUpiId;
-    const smile = '\u{1F60A}';
-    const encodedProject = encodeURIComponent(projectName);
-    const upiQuickPayLink = `upi://pay?pa=${adminUpi}&pn=Tantrata+Solutions&cu=INR&tn=${encodedProject}`;
+    const dueDateLabel = isMissed
+      ? row._formattedDueDate || meta.dueDateLabel || '-'
+      : meta.dueDateLabel && meta.dueDateLabel !== '-'
+      ? meta.dueDateLabel
+      : p?.end_date
+      ? formatDateDDMMYYYY(p.end_date)
+      : '-';
 
-    const lines = [
-      `*TANTRATA SOLUTIONS PVT. LTD.*`,
-      `_Official Payment Reminder_`,
-      ``,
-      `Hello *${clientName}*,`,
-      ``,
-      `This is a friendly reminder regarding your pending balance for the service below:`,
-      ``,
-      `• *Project:* ${projectName}`,
-      `• *Service:* ${serviceName}`,
-      `• *Total Quoted:* ${formatINR(quotedVal)}`,
-      `• *Due Payment:* *${formatINR(dueVal)}*`,
-      ``,
-      `*Pay via WhatsApp Pay / UPI:*`,
-      `UPI ID: ${adminUpi}`,
-      `Quick Pay: ${upiQuickPayLink}`,
-      ``,
-      `Thank you for your time, have a nice day ${smile}`,
-      ``,
-      `Regards,`,
-      `*Tantrata Solutions Pvt. Ltd.*`,
-    ];
-    if (adminContact) {
-      lines.push(`Contact: ${adminContact}`);
+    const adminContact = this.getAdminContactPhone();
+    const adminUpi = this.getAdminUpiId();
+    const encodedProject = encodeURIComponent(projectName);
+    const upiQuickPayLink = `upi://pay?pa=${encodeURIComponent(adminUpi)}&pn=Tantrata+Solution&cu=INR&tn=${encodedProject}`;
+
+    const bodyLines: string[] = [];
+
+    if (isPaidEntry) {
+      const entryAmount = Number(row?.amount || 0);
+      bodyLines.push(
+        `Hello *${clientName}*,`,
+        ``,
+        `Thank you! We have received your payment for the service below:`,
+        ``,
+        `• *Project:* ${projectName}`,
+        `• *Service:* ${serviceName}`,
+        `• *Payment Date:* ${row?._displayDate || '-'}`,
+        `• *Paid Amount:* *${formatINR(entryAmount)}*`,
+        `• *Total Quoted:* ${formatINR(quotedVal)}`,
+        `• *Total Paid:* ${formatINR(paidTotalVal)}`,
+        `• *Pending Balance:* ${formatINR(dueVal)}`
+      );
+      if (dueVal > 0 && dueDateLabel && dueDateLabel !== '-') {
+        bodyLines.push(`• *Next Due Date:* ${dueDateLabel}`);
+      }
+      if (row?.notes) {
+        bodyLines.push(`• *Notes:* ${row.notes}`);
+      }
+      if (dueVal > 0) {
+        bodyLines.push(
+          ``,
+          `*Pay Remaining via UPI:*`,
+          `UPI ID: ${adminUpi}`,
+          `Quick Pay: ${upiQuickPayLink}`
+        );
+      }
+    } else {
+      bodyLines.push(
+        `Hello *${clientName}*,`,
+        ``,
+        isMissed
+          ? `This is a friendly reminder regarding your overdue payment for *${row?.monthLabel || 'the billing cycle'}*:`
+          : `This is a friendly reminder regarding your pending balance for the service below:`,
+        ``,
+        `• *Project:* ${projectName}`,
+        `• *Service:* ${serviceName}`,
+        `• *Total Quoted:* ${formatINR(quotedVal)}`,
+        `• *Paid Amount:* ${formatINR(paidTotalVal)}`,
+        `• *Pending / Due Amount:* *${formatINR(dueVal)}*`,
+        `• *Due Date:* ${dueDateLabel}`,
+        ``,
+        `*Pay via UPI:*`,
+        `UPI ID: ${adminUpi}`,
+        `Quick Pay: ${upiQuickPayLink}`
+      );
     }
 
-    const url = this.buildWhatsAppUrl(client?.phone, lines.join('\n'));
+    if (adminContact) {
+      bodyLines.push(``, `Contact: ${adminContact}`);
+    }
+
+    const message = formatBrandedWhatsAppMessage(bodyLines);
+    const url = buildWhatsAppUrl(client?.phone, message);
     if (!url) {
       this.messageService.add({
         severity: 'warn',

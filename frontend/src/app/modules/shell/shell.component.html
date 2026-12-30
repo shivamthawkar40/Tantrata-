@@ -79,28 +79,33 @@
       </div>
       <i class="pi pi-cog sidebar-admin-gear" *ngIf="!sidebarCollapsed || mobileExpanded"></i>
     </div>
+    <button type="button" class="drawer-logout-btn" (click)="mobileExpanded = false; logout()">
+      <i class="pi pi-sign-out"></i>
+      <span>Logout</span>
+    </button>
   </aside>
 
   <!-- Main Content -->
   <div class="main-area">
     <header class="top-header">
-      <div class="top-bar-row">
-        <!-- Mobile Brand Left (Hamburger + Tantrata Logo) -->
+      <div class="top-bar-row" [class.mobile-search-active]="mobileSearchOpen">
+        <!-- Mobile Brand Left (Hamburger + Tantrata Logo / Page Title) -->
         <div class="mobile-brand-left">
           <button
             type="button"
             class="mobile-menu-btn"
-            (click)="mobileExpanded = true; mobileMoreOpen = false"
+            (click)="mobileExpanded = true; mobileMoreOpen = false; mobileSearchOpen = false"
             aria-label="Open menu"
           >
             <i class="pi pi-bars"></i>
           </button>
-          <a routerLink="/dashboard" class="mobile-logo-link" (click)="mobileExpanded = false; mobileMoreOpen = false">
+          <a routerLink="/dashboard" class="mobile-logo-link" (click)="mobileExpanded = false; mobileMoreOpen = false; mobileSearchOpen = false">
             <img src="/logo.png" alt="Tantrata" class="mobile-header-logo" />
           </a>
+          <span class="mobile-page-chip">{{ activeEntry.label }}</span>
         </div>
 
-        <div class="top-left">
+        <div class="top-left" [class.mobile-open]="mobileSearchOpen">
           <div class="global-search-wrap">
             <div class="global-search-box">
               <i class="pi pi-search search-icon"></i>
@@ -162,14 +167,25 @@
           <button
             type="button"
             class="mobile-filter-btn"
-            (click)="onMobileFilterClick()"
-            aria-label="Filter clients and projects"
+            (click)="toggleMobileSearch()"
+            aria-label="Close search"
           >
-            <i class="pi pi-sliders-h"></i>
+            <i class="pi pi-times"></i>
           </button>
         </div>
 
         <div class="top-actions">
+          <!-- Mobile Compact Search Toggle (keeps mobile header a single clean row) -->
+          <button
+            type="button"
+            class="mobile-search-toggle-btn"
+            [class.active]="mobileSearchOpen"
+            (click)="toggleMobileSearch()"
+            aria-label="Search"
+          >
+            <i class="pi pi-search"></i>
+          </button>
+
           <!-- Notification Bell with Red Circular Count Badge (only when permitted) -->
           <button
             *ngIf="canViewNotifications"
@@ -211,6 +227,16 @@
               </div>
             </div>
           </p-popover>
+
+          <!-- Mobile User Initials Avatar Badge -->
+          <button
+            type="button"
+            class="mobile-user-avatar"
+            (click)="openProfileModal()"
+            [attr.aria-label]="(currentUser?.name || 'Admin') + ' profile'"
+          >
+            {{ userInitials }}
+          </button>
 
           <!-- Single Top-Right Logout Button -->
           <button
@@ -262,6 +288,10 @@
       <button type="button" class="sheet-nav-item" (click)="closeMobileMore(); openProfileModal()">
         <i class="pi pi-cog"></i>
         <span>Admin Profile</span>
+      </button>
+      <button type="button" class="sheet-nav-item sheet-logout-item" (click)="closeMobileMore(); logout()">
+        <i class="pi pi-sign-out"></i>
+        <span>Logout</span>
       </button>
     </div>
   </div>

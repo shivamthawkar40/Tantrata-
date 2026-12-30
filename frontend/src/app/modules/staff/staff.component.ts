@@ -135,6 +135,14 @@ export class StaffComponent implements OnInit, OnDestroy {
     return formatIndianPhoneDisplay(raw);
   }
 
+  getStaffInitials(name: string | null | undefined): string {
+    const parts = String(name || 'S').trim().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return (parts[0] || 'S').slice(0, 2).toUpperCase();
+  }
+
   loadStaff(): void {
     this.api.getStaff().subscribe({
       next: (res) => {

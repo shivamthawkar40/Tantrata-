@@ -86,17 +86,38 @@
           placeholder="Search services..."
           class="svc-search-input"
         />
+        <button
+          *ngIf="localSearch"
+          type="button"
+          class="svc-search-clear"
+          (click)="clearLocalSearch()"
+          aria-label="Clear search"
+        >
+          <i class="pi pi-times"></i>
+        </button>
       </div>
 
-      <p-select
-        [options]="statusFilterOptions"
-        [(ngModel)]="statusFilter"
-        (onChange)="updateFilteredServices()"
-        optionLabel="label"
-        optionValue="value"
-        placeholder="All Statuses"
-        styleClass="svc-status-select"
-      ></p-select>
+      <div class="svc-filter-sort-row">
+        <p-select
+          [options]="statusFilterOptions"
+          [(ngModel)]="statusFilter"
+          (onChange)="updateFilteredServices()"
+          optionLabel="label"
+          optionValue="value"
+          placeholder="All Statuses"
+          styleClass="svc-status-select"
+        ></p-select>
+
+        <button
+          type="button"
+          class="svc-sort-btn"
+          (click)="toggleSort()"
+          [title]="sortAsc ? 'Sort Z–A' : 'Sort A–Z'"
+          aria-label="Toggle sort order"
+        >
+          <i class="pi" [ngClass]="sortAsc ? 'pi-sort-alpha-down' : 'pi-sort-alpha-up'"></i>
+        </button>
+      </div>
 
       <div class="cycle-pills" role="tablist" aria-label="Filter by billing cycle">
         <button
@@ -189,7 +210,7 @@
             title="Edit Service"
             (click)="openViewEditService(s, $event)"
           >
-            <i class="pi pi-pencil"></i>
+            <i class="pi pi-pencil"></i> <span class="svc-act-lbl">Edit</span>
           </button>
           <button
             *ngIf="auth.canDelete('services')"
@@ -223,8 +244,8 @@
     No services match the current filters.
   </div>
 
-  <!-- LIST VIEW -->
-  <div *ngIf="viewMode === 'list' && filteredServices.length" class="svc-list-card view-fade">
+  <!-- LIST VIEW (Desktop >= 768px only) -->
+  <div *ngIf="viewMode === 'list' && filteredServices.length" class="svc-list-card view-fade svc-desktop-table">
     <p-table
       [value]="filteredServices"
       dataKey="id"
@@ -306,6 +327,39 @@
         </tr>
       </ng-template>
     </p-table>
+  </div>
+
+  <!-- MOBILE-ONLY CLEAN STACKED SERVICE CARDS (Shown whenever < 768px even if List mode selected) -->
+  <div *ngIf="filteredServices.length" class="svc-mobile-cards-fallback" [class.show-in-list]="viewMode === 'list'">
+    <article
+      *ngFor="let s of filteredServices; let idx = index; trackBy: trackByServiceId"
+      class="svc-m-card mobile-card-enter"
+      [class.is-inactive]="!s.is_active"
+      [style.animationDelay]="(idx < 10 ? idx * 40 : 0) + 'ms'"
+    >
+      <div class="svcm-top">
+        <h3 class="svcm-name">{{ s.name }}</h3>
+        <span class="svc-status-pill" [class.active]="s.is_active" [class.inactive]="!s.is_active">
+          {{ s.is_active ? 'Active' : 'Inactive' }}
+        </span>
+      </div>
+      <span class="svc-cycle-badge">
+        <i class="pi pi-calendar"></i> Billing Cycle: <strong>{{ s.cycleLabel }}</strong>
+      </span>
+      <div class="svcm-foot">
+        <button type="button" class="svc-usage-link tabular-nums" (click)="goToServiceProjects(s, $event)">
+          Used in {{ s.projects_count }} {{ s.projects_count === 1 ? 'Project' : 'Projects' }}
+        </button>
+        <div class="svc-card-actions">
+          <button *ngIf="auth.canEdit('services')" type="button" class="svc-act-btn edit" (click)="openViewEditService(s, $event)" aria-label="Edit service">
+            <i class="pi pi-pencil"></i> Edit
+          </button>
+          <button *ngIf="auth.canDelete('services')" type="button" class="svc-act-btn del" (click)="deleteService(s.id, $event)" aria-label="Delete service">
+            <i class="pi pi-trash"></i>
+          </button>
+        </div>
+      </div>
+    </article>
   </div>
 
   <!-- ADD / EDIT SERVICE MODAL -->

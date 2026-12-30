@@ -51,21 +51,161 @@
   color: var(--text-primary);
 }
 
-@media (max-width: 768px) {
-  .activity-toolbar,
-  .activity-filters {
+.activity-mobile-timeline {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  .activity-desktop-table {
+    display: none;
+  }
+
+  .activity-toolbar {
     width: 100%;
     flex-direction: column;
     align-items: stretch;
+    gap: 8px;
+  }
+
+  .activity-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .activity-filters .search-input-wrap {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .activity-filters .search-compact {
+    width: 100% !important;
   }
 
   .date-filter-box,
   .activity-filters ::ng-deep .p-select {
     width: 100% !important;
+    min-width: 0 !important;
   }
 
   .activity-actions {
     width: 100%;
     justify-content: flex-end;
   }
+
+  /* Vertical Glowing Timeline Feed */
+  .activity-mobile-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: relative;
+    padding-left: 18px;
+    margin-top: 6px;
+  }
+
+  .activity-mobile-timeline::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 8px;
+    bottom: 8px;
+    width: 2px;
+    background: linear-gradient(180deg, #14B8A6 0%, #99F6E4 55%, #CBD5E1 100%);
+    border-radius: 999px;
+  }
+
+  .act-tl-item {
+    position: relative;
+    animation: actFadeUp 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .act-tl-dot {
+    position: absolute;
+    left: -17px;
+    top: 14px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid #FFFFFF;
+    background: #14B8A6;
+    box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.22);
+  }
+
+  .act-tl-dot.sev-warn {
+    background: #F59E0B;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.24);
+  }
+
+  .act-tl-dot.sev-success {
+    background: #10B981;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);
+  }
+
+  .act-tl-dot.sev-danger {
+    background: #EF4444;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.22);
+  }
+
+  .act-tl-card {
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(20, 184, 166, 0.16);
+    box-shadow: 0 4px 12px -8px rgba(15, 23, 42, 0.09);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .act-tl-top {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .act-tl-pills {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .act-tl-time {
+    font-size: 0.68rem;
+    color: #64748B;
+    font-weight: 600;
+  }
+
+  .act-tl-desc {
+    margin: 0;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    color: #1E293B;
+    word-break: break-word;
+  }
+
+  .act-tl-actor {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.71rem;
+    font-weight: 700;
+    color: #0F766E;
+    padding-top: 4px;
+    border-top: 1px solid #EDF5F5;
+  }
+
+  .act-tl-actor i {
+    font-size: 0.68rem;
+  }
+}
+
+@keyframes actFadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .act-tl-item { animation: none !important; }
 }

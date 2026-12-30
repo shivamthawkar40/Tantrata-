@@ -161,18 +161,297 @@
 .proj-metric-chips { display: flex; gap: 0.45rem; flex-wrap: wrap; }
 .proj-modal-subhead { display: flex; justify-content: space-between; align-items: center; gap: 0.55rem; flex-wrap: wrap; }
 
+.proj-mobile-top-cta,
+.pb-mobile-bar-track,
+.pc-staff-mobile,
+.proj-mobile-list-cards {
+  display: none;
+}
+
+.pc-actions-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.portfolio-card.is-unpaid { border-left: 3.5px solid #EF4444; }
+.portfolio-card.is-partial { border-left: 3.5px solid #F97316; }
+.pc-ring.unpaid .pc-ring-fg { stroke: #EF4444; }
+.pc-prog-fill.unpaid { background: linear-gradient(90deg, #F87171, #EF4444); }
+.pc-amount.zero-paid { color: #DC2626; }
+
 @media (max-width: 960px) {
-  .proj-bento-strip { grid-template-columns: 1fr; }
+  .proj-bento-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pb-card.quoted { grid-column: 1 / -1; }
   .pc-expand-drawer { grid-template-columns: repeat(2, 1fr); }
 }
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
+  .proj-desktop-table,
+  .proj-desktop-add-btn,
+  .pc-staff-desktop,
+  .vt-label,
+  .pb-card.quoted .mini-bars,
+  .pb-card.collected .pb-spark-svg {
+    display: none !important;
+  }
+
+  .proj-mobile-top-cta {
+    display: block;
+    width: 100%;
+  }
+
+  :host ::ng-deep .proj-m-cta-btn {
+    width: 100%;
+    justify-content: center;
+    min-height: 40px;
+    border-radius: 12px !important;
+    font-weight: 700 !important;
+    background: linear-gradient(135deg, #199A9E 0%, #14B8A6 100%) !important;
+    border-color: #199A9E !important;
+    box-shadow: 0 4px 12px rgba(25, 154, 158, 0.25);
+  }
+
+  .proj-bento-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .pb-card {
+    padding: 11px 12px;
+    min-height: 92px;
+    border-radius: 14px;
+  }
+
+  .pb-card.quoted {
+    grid-column: 1 / -1;
+    min-height: 78px;
+  }
+
+  .pb-mobile-bar-track {
+    display: block;
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: #E6F2F2;
+    overflow: hidden;
+    margin-top: 4px;
+  }
+
+  .pb-mobile-bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #199A9E 0%, #10B981 100%);
+    transition: width 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .pb-value {
+    font-size: 1.15rem;
+    word-break: break-word;
+  }
+
+  .pb-card.collected .pb-value,
+  .pb-card.outstanding .pb-value {
+    font-size: clamp(0.86rem, 3.8vw, 1.05rem);
+  }
+
+  .pb-sub {
+    font-size: 0.65rem;
+  }
+
+  .pending-count-pill {
+    font-size: 0.62rem;
+    padding: 3px 8px;
+  }
+
+  .pb-ring-wrap {
+    width: 38px;
+    height: 38px;
+  }
+
+  .pb-toolbar-card {
+    padding: 10px;
+    border-radius: 14px;
+  }
+
   .proj-form-strip { grid-template-columns: 1fr; }
-  .proj-toolbar, .proj-toolbar-left { flex-direction: column; align-items: stretch; }
-  .proj-search-wrap, .proj-search-input, .proj-toolbar-left ::ng-deep .p-select { width: 100%; }
-  .proj-toolbar-right { width: 100%; justify-content: space-between; }
-  .pc-main-row { flex-wrap: wrap; }
-  .pc-staff { order: 4; }
-  .pc-amount-col { margin-left: auto; }
+
+  .proj-toolbar {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 10px;
+  }
+
+  .proj-toolbar-left {
+    display: contents;
+  }
+
+  .proj-search-wrap {
+    flex: 1 0 100%;
+    width: 100%;
+  }
+
+  .proj-search-input {
+    width: 100% !important;
+  }
+
+  .proj-toolbar-left ::ng-deep .p-select {
+    flex: 1;
+    min-width: 0 !important;
+  }
+
+  .proj-toolbar-right {
+    width: auto;
+    flex-shrink: 0;
+  }
+
+  .view-toggle-group {
+    width: auto;
+    display: inline-flex;
+  }
+
+  .vt-btn {
+    width: 32px;
+    height: 30px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .portfolio-card {
+    padding: 11px 12px;
+    gap: 8px;
+    border-radius: 14px;
+  }
+
+  .pc-main-row {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: nowrap;
+    gap: 9px;
+  }
+
+  .pc-ring { width: 42px; height: 42px; }
+  .pc-info { flex: 1; min-width: 0; }
+  .pc-title { font-size: 0.84rem; word-break: break-word; }
+  .pc-service-pill { font-size: 0.62rem; padding: 2px 7px; }
+  .pc-client-sub { font-size: 0.7rem; word-break: break-word; }
+
+  .pc-amount-col {
+    text-align: right;
+    min-width: 0;
+    max-width: 104px;
+    flex-shrink: 0;
+  }
+
+  .pc-amount { font-size: clamp(0.72rem, 3.2vw, 0.85rem); }
+  .pc-amt-label { font-size: 0.56rem; letter-spacing: 0.03em; }
+  .pc-chevron { display: none; }
+
+  .pc-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .pc-prog-wrap { min-width: 100%; }
+
+  .pc-actions-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding-top: 4px;
+    border-top: 1px solid #F1F5F9;
+  }
+
+  .pc-staff-mobile {
+    display: inline-flex;
+    min-width: 0;
+    max-width: 52%;
+    padding: 3px 9px 3px 3px;
+  }
+
+  .pc-staff-mobile .staff-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.68rem;
+  }
+
+  .pc-actions {
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  /* Compact List View Cards on Mobile */
+  .proj-mobile-list-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .m-proj-compact {
+    background: #FFFFFF;
+    border: 1px solid rgba(25, 154, 158, 0.16);
+    border-left: 3.5px solid #F97316;
+    border-radius: 12px;
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .m-proj-compact.is-paid { border-left-color: #10B981; }
+  .m-proj-compact.is-unpaid { border-left-color: #EF4444; }
+
+  .mpc-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .mpc-info {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .mpc-title {
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: #0F172A;
+    word-break: break-word;
+  }
+
+  .mpc-sub {
+    font-size: 0.7rem;
+    color: #64748B;
+  }
+
+  .mpc-amounts {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    font-size: 0.7rem;
+    color: #475569;
+    background: #F6FAFA;
+    border-radius: 8px;
+    padding: 5px 8px;
+  }
+
+  .mpc-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .pb-card, .pb-icon.coral, .pc-dot { animation: none !important; }

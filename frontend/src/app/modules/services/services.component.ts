@@ -67,6 +67,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
   localSearch = '';
   statusFilter: boolean | null = null;
   cycleFilter: CycleFilter = 'all';
+  sortAsc = true;
   viewMode: ViewMode = 'grid';
 
   services: any[] = [];
@@ -165,6 +166,16 @@ export class ServicesComponent implements OnInit, OnDestroy {
     this.viewMode = mode;
   }
 
+  toggleSort(): void {
+    this.sortAsc = !this.sortAsc;
+    this.updateFilteredServices();
+  }
+
+  clearLocalSearch(): void {
+    this.localSearch = '';
+    this.updateFilteredServices();
+  }
+
   updateFilteredServices(): void {
     const q = (this.localSearch || this.searchQuery).trim().toLowerCase();
     const list = this.services.filter((s) => {
@@ -181,7 +192,11 @@ export class ServicesComponent implements OnInit, OnDestroy {
         (v || '').toString().toLowerCase().includes(q)
       );
     });
-    this.filteredServices = list.map((s) => this.decorateService(s));
+    const sorted = [...list].sort((a, b) => {
+      const cmp = String(a.name || '').localeCompare(String(b.name || ''));
+      return this.sortAsc ? cmp : -cmp;
+    });
+    this.filteredServices = sorted.map((s) => this.decorateService(s));
   }
 
   trackByServiceId(_index: number, item: ServiceDecorated): number {

@@ -44,6 +44,73 @@
       </div>
     </div>
 
+    <!-- Mobile-Only Top Controls (Search + Horizontal Scrollable Filter Chips + Full-Width CTA) -->
+    <div class="clients-mobile-controls">
+      <p-button
+        *ngIf="auth.canAdd('clients')"
+        label="Add Client"
+        icon="pi pi-plus"
+        size="small"
+        styleClass="m-cta-full"
+        (onClick)="openClientModal()"
+      ></p-button>
+
+      <div class="m-search-wrap">
+        <i class="pi pi-search"></i>
+        <input
+          pInputText
+          [(ngModel)]="localSearch"
+          (ngModelChange)="rebuildDisplayedClients()"
+          placeholder="Search name, phone, company..."
+          class="m-search-input"
+        />
+        <button *ngIf="localSearch" type="button" class="m-search-clear" (click)="localSearch = ''; rebuildDisplayedClients()" aria-label="Clear search">
+          <i class="pi pi-times"></i>
+        </button>
+      </div>
+
+      <div class="m-chip-strip no-scrollbar" role="group" aria-label="Filter clients">
+        <button
+          type="button"
+          class="m-filter-chip"
+          [class.active]="dueFilter === 'all'"
+          (click)="setMobileDueFilter('all')"
+        >
+          All Clients ({{ clients.length }})
+        </button>
+        <button
+          type="button"
+          class="m-filter-chip"
+          [class.active]="dueFilter === 'due'"
+          (click)="setMobileDueFilter('due')"
+        >
+          Due Amount
+        </button>
+        <button
+          type="button"
+          class="m-filter-chip"
+          [class.active]="dueFilter === 'clear'"
+          (click)="setMobileDueFilter('clear')"
+        >
+          Zero Due
+        </button>
+        <button
+          type="button"
+          class="m-filter-chip sort-chip"
+          [class.active]="sortOption !== 'pinned'"
+          (click)="cycleMobileSortOption()"
+        >
+          <i class="pi pi-sort-alt"></i>
+          {{ currentSortLabel }}
+        </button>
+      </div>
+
+      <span *ngIf="searchQuery.trim()" class="pinned-hint m-pinned-hint">
+        <i class="pi pi-thumbtack"></i>
+        Pinned matches for "{{ searchQuery.trim() }}"
+      </span>
+    </div>
+
     <div *ngIf="isLoadingClients && !clients.length" class="empty-state">
       <i class="pi pi-spin pi-spinner" style="margin-right: 0.4rem;"></i> Loading clients...
     </div>
@@ -52,7 +119,7 @@
       No clients found. Click <strong>+ Add Client</strong> to create one.
     </div>
 
-    <div *ngIf="displayedClients.length" class="clients-table-wrap">
+    <div *ngIf="displayedClients.length" class="clients-table-wrap clients-desktop-only">
       <p-table
         [value]="displayedClients"
         dataKey="id"
@@ -649,6 +716,448 @@
           </tr>
         </ng-template>
       </p-table>
+    </div>
+
+    <!-- MOBILE-ONLY EXPANDABLE CLIENT CARDS & ACCORDIONS (< 768px) -->
+    <div *ngIf="displayedClients.length" class="clients-mobile-only">
+      <article
+        *ngFor="let c of displayedClients; let idx = index; trackBy: trackById"
+        class="m-client-card mobile-card-enter"
+        [class.is-expanded]="selectedClientId === c.id"
+        [class.pinned-match]="c._isPinnedMatch"
+        [style.animationDelay]="(idx < 10 ? idx * 40 : 0) + 'ms'"
+      >
+        <!-- Collapsed / Header Row -->
+        <button
+          type="button"
+          class="m-client-head"
+          (click)="selectClientRow(c, $event)"
+          [attr.aria-expanded]="selectedClientId === c.id"
+        >
+          <span class="m-client-avatar" [style.background]="getClientAvatarBg(c.name)">
+            {{ c._initials }}
+          </span>
+          <div class="m-client-identity">
+            <div class="m-client-name-row">
+              <span class="m-client-name">{{ c.name }}</span>
+              <span *ngIf="c._isPinnedMatch" class="match-pill">Match</span>
+            </div>
+            <span class="m-client-phone tabular-nums">{{ c._formattedPhone }}</span>
+          </div>
+          <div class="m-client-due-col">
+            <span
+              class="m-client-due tabular-nums"
+              [class.due-positive]="c._dueAmount > 0"
+              [class.due-zero]="c._dueAmount === 0"
+            >
+              {{ c._dueAmount | inr }}
+            </span>
+            <i
+              class="pi pi-chevron-down m-client-chevron"
+              [class.rotated]="selectedClientId === c.id"
+            ></i>
+          </div>
+        </button>
+
+        <!-- Smooth Accordion Body -->
+        <div class="accordion-grid-collapse" [class.open]="selectedClientId === c.id">
+          <div class="accordion-grid-inner">
+            <div *ngIf="selectedClientId === c.id" class="m-client-body">
+              <div *ngIf="isLoadingDetail && !selectedClientHistory" class="empty-state m-loading">
+                <i class="pi pi-spin pi-spinner" style="margin-right: 0.35rem;"></i> Loading client record...
+              </div>
+
+              <ng-container *ngIf="selectedClientHistory">
+                <!-- 3-Column Financial Summary Strip (full unclipped ₹ formatting) -->
+                <div class="m-fin-strip">
+                  <div class="m-fin-box neutral">
+                    <span class="m-fin-label">Total Quoted</span>
+                    <span class="m-fin-val tabular-nums">{{ clientTotalQuoted | inr }}</span>
+                  </div>
+                  <div class="m-fin-box paid">
+                    <span class="m-fin-label">Paid</span>
+                    <span class="m-fin-val tabular-nums">{{ clientTotalPaid | inr }}</span>
+                  </div>
+                  <div class="m-fin-box" [class.remaining]="clientTotalDue > 0" [class.paid]="clientTotalDue === 0">
+                    <span class="m-fin-label">Remaining</span>
+                    <span class="m-fin-val tabular-nums">{{ clientTotalDue | inr }}</span>
+                  </div>
+                </div>
+
+                <!-- Segmented Tabs with Sliding Pill Indicator -->
+                <div class="m-seg-tabs" role="tablist" aria-label="Client sections">
+                  <span
+                    class="m-seg-indicator"
+                    [style.transform]="'translateX(' + (activeDetailTabIndex * 100) + '%)'"
+                  ></span>
+                  <button
+                    type="button"
+                    class="m-seg-tab"
+                    [class.active]="activeDetailTab === 'details'"
+                    (click)="activeDetailTab = 'details'"
+                  >
+                    Client Details
+                  </button>
+                  <button
+                    type="button"
+                    class="m-seg-tab"
+                    [class.active]="activeDetailTab === 'projects'"
+                    (click)="activeDetailTab = 'projects'"
+                  >
+                    Projects ({{ selectedClientHistory.projects?.length || 0 }})
+                  </button>
+                  <button
+                    type="button"
+                    class="m-seg-tab"
+                    [class.active]="activeDetailTab === 'billing'"
+                    (click)="activeDetailTab = 'billing'"
+                  >
+                    Billing ({{ selectedClientHistory.projects?.length || 0 }})
+                  </button>
+                </div>
+
+                <!-- TAB 1: CLIENT DETAILS (2-Column Label/Value Grid + Edit Pill Button) -->
+                <div *ngIf="activeDetailTab === 'details'" class="m-tab-panel">
+                  <div class="m-panel-head">
+                    <h4>Client Information</h4>
+                    <button
+                      *ngIf="!isEditingClientDetails && auth.canEdit('clients')"
+                      type="button"
+                      class="m-edit-pill"
+                      (click)="startEditClientDetails()"
+                    >
+                      <i class="pi pi-pencil"></i> Edit
+                    </button>
+                    <div *ngIf="isEditingClientDetails" class="m-inline-btns">
+                      <button type="button" class="m-txt-btn" (click)="cancelEditClientDetails()" [disabled]="isSavingClientDetails">Cancel</button>
+                      <button type="button" class="m-save-pill" (click)="saveClientDetails()" [disabled]="isSavingClientDetails">
+                        <i [class]="isSavingClientDetails ? 'pi pi-spin pi-spinner' : 'pi pi-check'"></i>
+                        {{ isSavingClientDetails ? 'Saving...' : 'Save' }}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div *ngIf="clientDetailsError" class="form-error-banner" style="margin-bottom: 0.6rem;">
+                    {{ clientDetailsError }}
+                  </div>
+
+                  <div *ngIf="!isEditingClientDetails" class="m-details-grid">
+                    <div class="m-kv">
+                      <span class="m-kv-label">Client Name</span>
+                      <span class="m-kv-val">{{ selectedClientHistory.name || '-' }}</span>
+                    </div>
+                    <div class="m-kv">
+                      <span class="m-kv-label">Contact Person</span>
+                      <span class="m-kv-val">{{ selectedClientHistory.contact_person || selectedClientHistory.name || '-' }}</span>
+                    </div>
+                    <div class="m-kv">
+                      <span class="m-kv-label">Company Name</span>
+                      <span class="m-kv-val">{{ selectedClientHistory.company_name || '-' }}</span>
+                    </div>
+                    <div class="m-kv">
+                      <span class="m-kv-label">Phone</span>
+                      <span class="m-kv-val tabular-nums">{{ formatPhone(selectedClientHistory.phone) }}</span>
+                    </div>
+                    <div class="m-kv">
+                      <span class="m-kv-label">Email</span>
+                      <span class="m-kv-val">{{ selectedClientHistory.email || '-' }}</span>
+                    </div>
+                    <div class="m-kv">
+                      <span class="m-kv-label">GST Number</span>
+                      <span class="m-kv-val">{{ selectedClientHistory.gst_number || selectedClientHistory.gst || '-' }}</span>
+                    </div>
+                    <div class="m-kv m-kv-full">
+                      <span class="m-kv-label">Notes</span>
+                      <span class="m-kv-val">{{ selectedClientHistory.notes || 'No notes added.' }}</span>
+                    </div>
+                  </div>
+
+                  <div *ngIf="isEditingClientDetails" class="m-details-edit">
+                    <div class="kv-field">
+                      <label>Client Name <span class="req-star">*</span></label>
+                      <input pInputText appCapitalizeFirst [(ngModel)]="clientDetailsForm.name" (ngModelChange)="clientDetailsNameError = ''" [class.input-invalid]="!!clientDetailsNameError" placeholder="e.g. Rahul Sharma" />
+                      <span *ngIf="clientDetailsNameError" class="field-error-msg">{{ clientDetailsNameError }}</span>
+                    </div>
+                    <div class="kv-field">
+                      <label>Contact Person</label>
+                      <input pInputText appCapitalizeFirst [(ngModel)]="clientDetailsForm.contact_person" placeholder="Contact Person" />
+                    </div>
+                    <div class="kv-field">
+                      <label>Company Name</label>
+                      <input pInputText appCapitalizeFirst [(ngModel)]="clientDetailsForm.company_name" placeholder="Company Name" />
+                    </div>
+                    <div class="kv-field">
+                      <label>Phone Number (+91)</label>
+                      <div class="phone-input-group">
+                        <span class="phone-prefix">+91</span>
+                        <p-inputmask [(ngModel)]="clientDetailsForm.phone" mask="99999 99999" placeholder="98765 43210" [autoClear]="false" [style]="{ width: '100%' }"></p-inputmask>
+                      </div>
+                    </div>
+                    <div class="kv-field">
+                      <label>Email Address</label>
+                      <input pInputText type="email" [(ngModel)]="clientDetailsForm.email" placeholder="name@example.com" />
+                    </div>
+                    <div class="kv-field">
+                      <label>GST Number</label>
+                      <input pInputText [(ngModel)]="clientDetailsForm.gst_number" (input)="clientDetailsForm.gst_number = clientDetailsForm.gst_number.toUpperCase()" maxlength="15" placeholder="22AAAAA0000A1Z5" />
+                    </div>
+                    <div class="kv-field">
+                      <label>Notes</label>
+                      <textarea class="crm-textarea" rows="2" [(ngModel)]="clientDetailsForm.notes" placeholder="Optional notes..."></textarea>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- TAB 2: PROJECTS (Stacked Accordion Cards) -->
+                <div *ngIf="activeDetailTab === 'projects'" class="m-tab-panel">
+                  <div class="m-panel-head">
+                    <h4>Projects</h4>
+                    <button *ngIf="auth.canAdd('projects')" type="button" class="m-save-pill" (click)="openAddProjectModal()">
+                      <i class="pi pi-plus"></i> Add Project
+                    </button>
+                  </div>
+
+                  <div *ngIf="!sortedClientProjects.length" class="empty-state m-loading">
+                    No projects for this client yet.
+                  </div>
+
+                  <div *ngIf="sortedClientProjects.length" class="m-sub-list">
+                    <div *ngFor="let p of sortedClientProjects; trackBy: trackById" class="m-sub-card" [class.expanded]="expandedProjectAccordionId === p.id">
+                      <ng-container *ngIf="getCachedProjectMeta(p) as pMeta">
+                        <div class="m-sub-head" (click)="toggleProjectAccordion(p)">
+                          <div class="m-sub-left">
+                            <span class="m-sub-title">{{ p.project_name || ('Project #' + p.id) }}</span>
+                            <div class="m-sub-tags">
+                              <span class="service-pill">{{ pMeta.serviceType }}</span>
+                              <span class="freq-pill">{{ pMeta.frequencyLabel }}</span>
+                            </div>
+                          </div>
+                          <i class="pi pi-chevron-down m-client-chevron" [class.rotated]="expandedProjectAccordionId === p.id"></i>
+                        </div>
+
+                        <div class="m-sub-meta-bar tabular-nums">
+                          <span>Due: {{ pMeta.dueDateLabel }}</span>
+                          <strong>{{ pMeta.quoted | inr }}</strong>
+                        </div>
+
+                        <div class="accordion-grid-collapse" [class.open]="expandedProjectAccordionId === p.id">
+                          <div class="accordion-grid-inner">
+                            <div *ngIf="expandedProjectAccordionId === p.id" class="m-sub-body">
+                              <ng-container *ngIf="inlineEditingProjectId !== p.id">
+                                <div class="m-details-grid compact">
+                                  <div class="m-kv">
+                                    <span class="m-kv-label">Start Date</span>
+                                    <span class="m-kv-val tabular-nums">{{ pMeta.startDateLabel }}</span>
+                                  </div>
+                                  <div class="m-kv">
+                                    <span class="m-kv-label">Due Date</span>
+                                    <span class="m-kv-val tabular-nums">{{ pMeta.dueDateLabel }}</span>
+                                  </div>
+                                  <div class="m-kv">
+                                    <span class="m-kv-label">Assign To</span>
+                                    <span class="m-kv-val">{{ pMeta.staffName }}</span>
+                                  </div>
+                                  <div class="m-kv">
+                                    <span class="m-kv-label">Total Quoted</span>
+                                    <span class="m-kv-val tabular-nums">{{ pMeta.quoted | inr }}</span>
+                                  </div>
+                                  <div class="m-kv m-kv-full">
+                                    <span class="m-kv-label">Notes</span>
+                                    <span class="m-kv-val">{{ p.project_notes || 'No notes added.' }}</span>
+                                  </div>
+                                </div>
+                                <div class="m-sub-actions" *ngIf="auth.canEdit('projects') || auth.canDelete('projects')">
+                                  <button *ngIf="auth.canEdit('projects')" type="button" class="m-edit-pill" (click)="startInlineEditProject(p, $event)">
+                                    <i class="pi pi-pencil"></i> Edit
+                                  </button>
+                                  <button *ngIf="auth.canDelete('projects')" type="button" class="icon-btn danger" (click)="deleteClientProject(p, $event)" aria-label="Delete project">
+                                    <i class="pi pi-trash"></i>
+                                  </button>
+                                </div>
+                              </ng-container>
+
+                              <ng-container *ngIf="inlineEditingProjectId === p.id">
+                                <div class="m-details-edit">
+                                  <div class="kv-field">
+                                    <label>Project Name <span class="req-star">*</span></label>
+                                    <input pInputText appCapitalizeFirst [(ngModel)]="inlineProjectForm.project_name" (ngModelChange)="inlineProjectNameError = ''" [class.input-invalid]="!!inlineProjectNameError" />
+                                    <span *ngIf="inlineProjectNameError" class="field-error-msg">{{ inlineProjectNameError }}</span>
+                                  </div>
+                                  <div class="kv-field">
+                                    <label>Service Name <span class="req-star">*</span></label>
+                                    <p-select [options]="servicesList" [(ngModel)]="inlineProjectForm.service_id" optionLabel="name" optionValue="id" placeholder="Select Service" [filter]="true" appendTo="body" [style]="{ width: '100%' }"></p-select>
+                                  </div>
+                                  <div class="kv-field">
+                                    <label>Start Date (DD/MM/YYYY)</label>
+                                    <app-date-input [(ngModel)]="inlineProjectForm.start_date"></app-date-input>
+                                  </div>
+                                  <div class="kv-field">
+                                    <label>Due Date (DD/MM/YYYY)</label>
+                                    <app-date-input [(ngModel)]="inlineProjectForm.end_date"></app-date-input>
+                                  </div>
+                                  <div class="kv-field">
+                                    <label>Assign To</label>
+                                    <p-select [options]="staffSelectOptions" [(ngModel)]="inlineProjectForm.staff_id" optionLabel="name" optionValue="id" placeholder="Unassigned" appendTo="body" [style]="{ width: '100%' }"></p-select>
+                                  </div>
+                                  <div class="kv-field">
+                                    <label>Total Quoted (&#8377;)</label>
+                                    <p-inputnumber [(ngModel)]="inlineProjectForm.total_price_quoted" (onInput)="inlineProjectForm.total_price_quoted = $event.value" mode="currency" currency="INR" locale="en-IN" [min]="0" placeholder="Enter amount" [style]="{ width: '100%' }"></p-inputnumber>
+                                  </div>
+                                  <div class="kv-field">
+                                    <label>Notes</label>
+                                    <textarea class="crm-textarea" rows="2" [(ngModel)]="inlineProjectForm.project_notes"></textarea>
+                                  </div>
+                                </div>
+                                <div class="m-inline-btns" style="justify-content: flex-end; margin-top: 8px;">
+                                  <button type="button" class="m-txt-btn" (click)="cancelInlineEditProject()" [disabled]="isSavingProject">Cancel</button>
+                                  <button type="button" class="m-save-pill" (click)="saveInlineProject(p)" [disabled]="isSavingProject">
+                                    <i [class]="isSavingProject ? 'pi pi-spin pi-spinner' : 'pi pi-check'"></i>
+                                    {{ isSavingProject ? 'Saving...' : 'Save' }}
+                                  </button>
+                                </div>
+                              </ng-container>
+                            </div>
+                          </div>
+                        </div>
+                      </ng-container>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- TAB 3: BILLING (Stacked Mobile Cards + Expandable Payment History Cards) -->
+                <div *ngIf="activeDetailTab === 'billing'" class="m-tab-panel">
+                  <div class="m-billing-filters">
+                    <div class="m-search-wrap">
+                      <i class="pi pi-search"></i>
+                      <input pInputText [(ngModel)]="billingSearch" (ngModelChange)="rebuildFilteredBillingProjects()" placeholder="Search billing..." class="m-search-input" />
+                    </div>
+                    <p-select
+                      [options]="frequencyOptions"
+                      [(ngModel)]="billingFrequencyFilter"
+                      (onChange)="rebuildFilteredBillingProjects()"
+                      optionLabel="label"
+                      optionValue="value"
+                      placeholder="Frequency"
+                      [style]="{ width: '100%' }"
+                    ></p-select>
+                  </div>
+
+                  <div *ngIf="!filteredBillingProjects.length" class="empty-state m-loading">
+                    No billing records match the current filter.
+                  </div>
+
+                  <div *ngIf="filteredBillingProjects.length" class="m-sub-list">
+                    <div *ngFor="let p of filteredBillingProjects; trackBy: trackById" class="m-sub-card" [class.expanded]="expandedBillingProjectId === p.id">
+                      <ng-container *ngIf="getCachedProjectMeta(p) as bMeta">
+                        <div class="m-sub-head" (click)="toggleBillingHistory(p)">
+                          <div class="m-sub-left">
+                            <span class="m-sub-title">{{ p.project_name || 'Untitled Project' }}</span>
+                            <div class="m-sub-tags">
+                              <span class="freq-pill">{{ bMeta.frequencyLabel }}</span>
+                              <span class="status-badge" [ngClass]="bMeta.statusClass">{{ bMeta.billingStatus }}</span>
+                            </div>
+                          </div>
+                          <i class="pi pi-chevron-down m-client-chevron" [class.rotated]="expandedBillingProjectId === p.id"></i>
+                        </div>
+
+                        <div class="m-bill-dates tabular-nums">
+                          <span>{{ bMeta.startDateLabel }}</span>
+                          <span>&bull;</span>
+                          <span>Due {{ bMeta.dueDateLabel }}</span>
+                        </div>
+
+                        <div class="m-bill-amounts tabular-nums">
+                          <div><small>Quoted</small><strong>{{ bMeta.quoted | inr }}</strong></div>
+                          <div><small>Paid</small><strong class="text-success-ink">{{ bMeta.paid | inr }}</strong></div>
+                          <div>
+                            <small>Due</small>
+                            <strong [style.color]="bMeta.totalDueAmount > 0 ? 'var(--color-danger)' : 'var(--color-success-text)'">
+                              {{ bMeta.totalDueAmount | inr }}
+                            </strong>
+                          </div>
+                        </div>
+
+                        <div class="m-bill-actions" (click)="$event.stopPropagation()">
+                          <button *ngIf="bMeta.isFullPaid" type="button" class="icon-btn invoice" title="View Paid Invoice" (click)="openPaidInvoice(p, $event)">
+                            <i class="pi pi-file-pdf"></i>
+                          </button>
+                          <button type="button" class="icon-btn email" title="Send Email Summary" [disabled]="sendingEmailKey === 'proj-' + p.id" (click)="sendEmailForProject(p, undefined, $event)">
+                            <i [class]="sendingEmailKey === 'proj-' + p.id ? 'pi pi-spin pi-spinner' : 'pi pi-envelope'"></i>
+                          </button>
+                          <button type="button" class="icon-btn whatsapp" title="Send WhatsApp Message" (click)="openWhatsAppForProject(p, undefined, $event)">
+                            <i class="pi pi-whatsapp"></i>
+                          </button>
+                          <button *ngIf="auth.canEdit('billings') || auth.canEdit('clients')" type="button" class="icon-btn" title="Edit Billing" (click)="openEditBillingModal(p, $event)">
+                            <i class="pi pi-pencil"></i>
+                          </button>
+                          <button *ngIf="bMeta.canAddPayment && (auth.canAdd('billings') || auth.canAdd('clients'))" type="button" class="m-pay-pill" (click)="openAddPaymentModal(p, $event)">
+                            <i class="pi pi-plus"></i> Pay
+                          </button>
+                        </div>
+
+                        <!-- Expandable Stacked Payment History Cards -->
+                        <div class="accordion-grid-collapse" [class.open]="expandedBillingProjectId === p.id">
+                          <div class="accordion-grid-inner">
+                            <div *ngIf="expandedBillingProjectId === p.id" class="m-history-wrap">
+                              <ng-container *ngIf="getCachedHistory(p) as historyRows">
+                                <div class="m-history-head">
+                                  <span>Payment History</span>
+                                  <span *ngIf="getCachedMissedLabels(p).length" class="missed-summary-badge">
+                                    Due: {{ getCachedMissedLabels(p).join(', ') }}
+                                  </span>
+                                </div>
+
+                                <div *ngIf="!historyRows.length" class="history-empty">
+                                  No payments recorded yet.
+                                </div>
+
+                                <div *ngIf="historyRows.length" class="m-history-list">
+                                  <div *ngFor="let b of historyRows; trackBy: trackByHistoryRow" class="m-hist-card" [class.missed]="b.isMissedPlaceholder">
+                                    <ng-container *ngIf="b.isMissedPlaceholder">
+                                      <div class="m-hist-top">
+                                        <span class="missed-pill">Due: {{ b.monthLabel }}</span>
+                                        <strong class="missed-text tabular-nums">{{ (b.amount || bMeta.quoted || 0) | inr }}</strong>
+                                      </div>
+                                      <div class="m-hist-sub missed-text tabular-nums">Due: {{ b._formattedDueDate }} &bull; Monthly</div>
+                                      <div class="m-hist-actions">
+                                        <button type="button" class="icon-btn email" (click)="sendEmailForProject(p, b, $event)"><i class="pi pi-envelope"></i></button>
+                                        <button type="button" class="icon-btn whatsapp" (click)="openWhatsAppForProject(p, b, $event)"><i class="pi pi-whatsapp"></i></button>
+                                        <button *ngIf="bMeta.canAddPayment && (auth.canAdd('billings') || auth.canAdd('clients'))" type="button" class="icon-btn success" (click)="openAddPaymentModal(p, $event)"><i class="pi pi-plus"></i></button>
+                                      </div>
+                                    </ng-container>
+
+                                    <ng-container *ngIf="!b.isMissedPlaceholder">
+                                      <div class="m-hist-top">
+                                        <span class="m-hist-date tabular-nums">{{ b._displayDate }}</span>
+                                        <strong class="tabular-nums">{{ (b.amount || 0) | inr }}</strong>
+                                      </div>
+                                      <div class="m-hist-sub">
+                                        <span>{{ b._freqLabel }}</span>
+                                        <span *ngIf="b._monthInfo" class="month-tag" [class.late]="b._monthInfo.isLate">{{ b._monthInfo.label }}</span>
+                                        <span *ngIf="b.notes"> &bull; {{ b.notes }}</span>
+                                      </div>
+                                      <div class="m-hist-actions">
+                                        <button type="button" class="icon-btn email" (click)="sendEmailForProject(p, b, $event)"><i class="pi pi-envelope"></i></button>
+                                        <button type="button" class="icon-btn whatsapp" (click)="openWhatsAppForProject(p, b, $event)"><i class="pi pi-whatsapp"></i></button>
+                                        <button *ngIf="auth.canEdit('billings') || auth.canEdit('clients')" type="button" class="icon-btn" (click)="openEditPaymentEntry(b._rawRef || b, p, $event)"><i class="pi pi-pencil"></i></button>
+                                        <button *ngIf="auth.canDelete('billings') || auth.canDelete('clients')" type="button" class="icon-btn danger" (click)="deletePaymentEntry(b._rawRef || b, p, $event)"><i class="pi pi-trash"></i></button>
+                                      </div>
+                                    </ng-container>
+                                  </div>
+                                </div>
+                              </ng-container>
+                            </div>
+                          </div>
+                        </div>
+                      </ng-container>
+                    </div>
+                  </div>
+                </div>
+              </ng-container>
+            </div>
+          </div>
+        </div>
+      </article>
     </div>
   </div>
 

@@ -12,7 +12,7 @@
           (onChange)="onFilterChange()"
           optionLabel="label"
           optionValue="value"
-          placeholder="Frequency"
+          placeholder="All Frequencies"
           [style]="{ minWidth: '155px' }"
         ></p-select>
         <p-select
@@ -20,17 +20,27 @@
           [(ngModel)]="billingFilter"
           optionLabel="label"
           optionValue="value"
-          placeholder="Status"
+          placeholder="All Statuses"
           (onChange)="loadBillings()"
           [style]="{ minWidth: '160px' }"
         ></p-select>
+        <button
+          type="button"
+          class="m-filter-icon-btn"
+          [class.active]="frequencyFilter !== 'all' || billingFilter !== 'all' || !!localSearch"
+          (click)="resetMobileFilters()"
+          title="Reset filters"
+          aria-label="Reset filters"
+        >
+          <i class="pi pi-filter"></i>
+        </button>
       </div>
     </div>
 
     <div *ngIf="!clientGroups.length" class="empty-state">No clients, projects, or billings found.</div>
 
     <div *ngIf="clientGroups.length" class="groups-list">
-      <div *ngFor="let g of clientGroups; trackBy: trackByGroup" class="group-card">
+      <div *ngFor="let g of clientGroups; let idx = index; trackBy: trackByGroup" class="group-card mobile-card-enter" [style.animationDelay]="(idx < 10 ? idx * 40 : 0) + 'ms'">
         <div (click)="toggleClient(g.client.id)" class="group-head" [class.open]="expandedClientId === g.client.id">
           <div class="group-client">
             <div class="group-title-row">
@@ -39,21 +49,21 @@
             </div>
             <div class="group-meta">
               {{ g.projects.length }} Project{{ g.projects.length === 1 ? '' : 's' }}
-              <span *ngIf="g.billings.length"> &bull; {{ g.billings.length }} Payment Record{{ g.billings.length === 1 ? '' : 's' }}</span>
+              <span *ngIf="g.billings.length"> &bull; {{ g.billings.length }} Record{{ g.billings.length === 1 ? '' : 's' }}</span>
               <span *ngIf="g.client.company_name"> &bull; {{ g.client.company_name }}</span>
             </div>
           </div>
 
           <div class="group-metrics">
-            <div class="metric-box">
+            <div class="metric-box neutral">
               <div class="metric-label">Total Quoted</div>
               <div class="metric-val tabular-nums">{{ g.totalQuoted | inr }}</div>
             </div>
-            <div class="metric-box">
+            <div class="metric-box paid">
               <div class="metric-label">Paid</div>
               <div class="metric-val success tabular-nums">{{ g.totalPaid | inr }}</div>
             </div>
-            <div class="metric-box">
+            <div class="metric-box pending">
               <div class="metric-label">Pending</div>
               <div class="metric-val danger tabular-nums">{{ g.totalPending | inr }}</div>
             </div>
@@ -61,7 +71,8 @@
           </div>
         </div>
 
-        <div *ngIf="expandedClientId === g.client.id" class="group-body">
+        <!-- Desktop Expanded Body (tables preserved >= 768px) -->
+        <div *ngIf="expandedClientId === g.client.id" class="group-body billing-desktop-body">
           <div>
             <h4 class="sub-heading">Projects &amp; Services</h4>
             <div *ngIf="!g.projects.length" class="sub-empty">No projects added for this client yet.</div>
@@ -125,7 +136,188 @@
             </p-table>
           </div>
         </div>
+
+        <!-- Mobile-Only Expanded Body (Segmented Toggle + Stacked Cards, zero tables < 768px) -->
+        <div class="accordion-grid-collapse billing-mobile-body-wrap" [class.open]="expandedClientId === g.client.id">
+          <div class="accordion-grid-inner">
+            <div *ngIf="expandedClientId === g.client.id" class="m-bill-body">
+              <!-- Segmented Toggle: Projects & Services | History -->
+              <div class="m-bill-seg-toggle" role="tablist">
+                <span
+                  class="m-bill-seg-pill"
+                  [style.transform]="getGroupTab(g.client.id) === 'history' ? 'translateX(100%)' : 'translateX(0%)'"
+                ></span>
+                <button
+                  type="button"
+                  class="m-bill-seg-btn"
+                  [class.active]="getGroupTab(g.client.id) === 'projects'"
+                  (click)="setGroupTab(g.client.id, 'projects', $event)"
+                >
+                  Projects &amp; Services ({{ g.projects.length }})
+                </button>
+                <button
+                  type="button"
+                  class="m-bill-seg-btn"
+                  [class.active]="getGroupTab(g.client.id) === 'history'"
+                  (click)="setGroupTab(g.client.id, 'history', $event)"
+                >
+                  History ({{ g.billings.length }})
+                </button>
+              </div>
+
+              <!-- Stacked Project Billing Cards -->
+              <div *ngIf="getGroupTab(g.client.id) === 'projects'" class="m-bill-cards">
+                <div *ngIf="!g.projects.length" class="sub-empty">No projects added for this client yet.</div>
+                <article *ngFor="let p of g.projects; trackBy: trackByGroup" class="m-bill-card">
+                  <div class="mbc-top">
+                    <div class="mbc-title-col">
+                      <strong class="mbc-title">{{ p.project_name || 'Untitled Project' }}</strong>
+                      <span class="service-pill">{{ p.service?.name || 'Service' }}</span>
+                    </div>
+                    <p-tag [value]="p._status" [severity]="p._severity"></p-tag>
+                  </div>
+                  <div class="mbc-dates tabular-nums">
+                    <i class="pi pi-calendar"></i>
+                    <span>{{ p.start_date | ddmmyyyy }}</span>
+                    <span>&bull;</span>
+                    <span>Due {{ p.end_date | ddmmyyyy }}</span>
+                  </div>
+                  <div class="mbc-amounts tabular-nums">
+                    <span>Quoted: <strong>{{ p._quoted | inr }}</strong> &bull; Paid: <strong class="text-success-ink">{{ p._paid | inr }}</strong></span>
+                    <strong class="mbc-pending" [class.clear]="p._pending <= 0">Pending: {{ p._pending | inr }}</strong>
+                  </div>
+                </article>
+              </div>
+
+              <!-- Stacked History Cards -->
+              <div *ngIf="getGroupTab(g.client.id) === 'history'" class="m-bill-cards">
+                <div *ngIf="!g.billings.length" class="sub-empty">No separate billing records yet for this client.</div>
+                <article *ngFor="let b of g.billings; trackBy: trackByGroup" class="m-bill-card">
+                  <div class="mbc-top">
+                    <div class="mbc-title-col">
+                      <strong class="mbc-title">{{ b.domain_or_project || b.service?.name || ('Service #' + b.service_id) }}</strong>
+                      <span class="service-pill">{{ b.service?.name || 'Service' }}</span>
+                    </div>
+                    <p-tag *ngIf="b.status === 'paid'" value="PAID" severity="success"></p-tag>
+                    <p-button *ngIf="b.status !== 'paid'" label="Mark Paid" icon="pi pi-check" size="small" (onClick)="markPaid(b.id)"></p-button>
+                  </div>
+                  <div class="mbc-dates tabular-nums">
+                    <i class="pi pi-calendar"></i>
+                    <span>{{ b.billing_date | ddmmyyyy }}</span>
+                    <span>&bull;</span>
+                    <span>Renewal {{ b.renewal_date | ddmmyyyy }}</span>
+                  </div>
+                  <div class="mbc-amounts tabular-nums">
+                    <strong class="mbc-hist-amt">{{ b.amount | inr }}</strong>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
+
+  <!-- Mobile-Only Sticky Bottom-Anchored + Add Bill / Record Button -->
+  <div class="billing-mobile-fab-wrap">
+    <button type="button" class="billing-mobile-fab" (click)="openAddBillModal()">
+      <i class="pi pi-plus"></i>
+      <span>Add Bill / Record</span>
+    </button>
+  </div>
+
+  <!-- ADD BILL / RECORD MODAL -->
+  <p-dialog
+    header="Add Bill / Record"
+    [(visible)]="showAddBillModal"
+    [modal]="true"
+    appendTo="body"
+    [style]="{ width: '30rem', maxWidth: '95vw' }"
+    [draggable]="false"
+    [resizable]="false"
+  >
+    <form (ngSubmit)="saveBillRecord()" class="bill-modal-form" novalidate>
+      <div *ngIf="billFormError" class="form-error-banner">{{ billFormError }}</div>
+
+      <div class="bill-field">
+        <label>Client <span class="req-star">*</span></label>
+        <p-select
+          [options]="clients"
+          [(ngModel)]="billForm.client_id"
+          name="bClient"
+          optionLabel="name"
+          optionValue="id"
+          placeholder="Select Client"
+          [filter]="true"
+          appendTo="body"
+          [style]="{ width: '100%' }"
+        ></p-select>
+      </div>
+
+      <div class="bill-field">
+        <label>Service <span class="req-star">*</span></label>
+        <p-select
+          [options]="services"
+          [(ngModel)]="billForm.service_id"
+          name="bService"
+          optionLabel="name"
+          optionValue="id"
+          placeholder="Select Service"
+          [filter]="true"
+          appendTo="body"
+          [style]="{ width: '100%' }"
+        ></p-select>
+      </div>
+
+      <div class="bill-field">
+        <label>Domain / Project</label>
+        <input pInputText [(ngModel)]="billForm.domain_or_project" name="bProj" placeholder="e.g. Website Renewal" />
+      </div>
+
+      <div class="bill-grid-2">
+        <div class="bill-field">
+          <label>Amount (&#8377;) <span class="req-star">*</span></label>
+          <p-inputnumber
+            [(ngModel)]="billForm.amount"
+            name="bAmount"
+            mode="currency"
+            currency="INR"
+            locale="en-IN"
+            [min]="0"
+            placeholder="0.00"
+            [style]="{ width: '100%' }"
+          ></p-inputnumber>
+        </div>
+        <div class="bill-field">
+          <label>Status</label>
+          <p-select
+            [options]="billStatusOptions"
+            [(ngModel)]="billForm.status"
+            name="bStatus"
+            optionLabel="label"
+            optionValue="value"
+            appendTo="body"
+            [style]="{ width: '100%' }"
+          ></p-select>
+        </div>
+      </div>
+
+      <div class="bill-grid-2">
+        <div class="bill-field">
+          <label>Bill Date</label>
+          <app-date-input [(ngModel)]="billForm.billing_date" name="bDate"></app-date-input>
+        </div>
+        <div class="bill-field">
+          <label>Renewal Date</label>
+          <app-date-input [(ngModel)]="billForm.renewal_date" name="bRenewal"></app-date-input>
+        </div>
+      </div>
+
+      <div class="bill-modal-actions">
+        <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="showAddBillModal = false"></p-button>
+        <p-button type="submit" label="Save Record" icon="pi pi-check" [loading]="isSavingBill" [disabled]="isSavingBill"></p-button>
+      </div>
+    </form>
+  </p-dialog>
 </section>

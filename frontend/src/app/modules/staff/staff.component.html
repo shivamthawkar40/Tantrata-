@@ -32,50 +32,91 @@
       No staff members found. Click "Add Staff" to create one.
     </div>
 
-    <p-table
-      *ngIf="filteredStaff.length"
-      [value]="filteredStaff"
-      dataKey="id"
-      [paginator]="filteredStaff.length > 10"
-      [rows]="10"
-      styleClass="p-datatable-sm p-datatable-striped"
-    >
-      <ng-template #header>
-        <tr>
-          <th pSortableColumn="name">Name <p-sortIcon field="name"></p-sortIcon></th>
-          <th>Phone</th>
-          <th pSortableColumn="email">Email <p-sortIcon field="email"></p-sortIcon></th>
-          <th pSortableColumn="role">Role <p-sortIcon field="role"></p-sortIcon></th>
-          <th pSortableColumn="is_active">Status <p-sortIcon field="is_active"></p-sortIcon></th>
-          <th style="width: 100px; text-align: right;">Actions</th>
-        </tr>
-      </ng-template>
-      <ng-template #body let-st>
-        <tr>
-          <td style="font-weight: 600;">{{ st.name }}</td>
-          <td class="tabular-nums">{{ formatPhone(st.phone) }}</td>
-          <td>{{ st.email || '-' }}</td>
-          <td>
+    <div *ngIf="filteredStaff.length" class="staff-desktop-table">
+      <p-table
+        [value]="filteredStaff"
+        dataKey="id"
+        [paginator]="filteredStaff.length > 10"
+        [rows]="10"
+        styleClass="p-datatable-sm p-datatable-striped"
+      >
+        <ng-template #header>
+          <tr>
+            <th pSortableColumn="name">Name <p-sortIcon field="name"></p-sortIcon></th>
+            <th>Phone</th>
+            <th pSortableColumn="email">Email <p-sortIcon field="email"></p-sortIcon></th>
+            <th pSortableColumn="role">Role <p-sortIcon field="role"></p-sortIcon></th>
+            <th pSortableColumn="is_active">Status <p-sortIcon field="is_active"></p-sortIcon></th>
+            <th style="width: 100px; text-align: right;">Actions</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-st>
+          <tr>
+            <td style="font-weight: 600;">{{ st.name }}</td>
+            <td class="tabular-nums">{{ formatPhone(st.phone) }}</td>
+            <td>{{ st.email || '-' }}</td>
+            <td>
+              <p-tag
+                [value]="st.role === 'super_admin' ? 'Super Admin' : st.role === 'admin' ? 'Admin' : 'Staff'"
+                [severity]="st.role === 'super_admin' ? 'contrast' : st.role === 'admin' ? 'info' : 'secondary'"
+              ></p-tag>
+            </td>
+            <td>
+              <p-tag
+                [value]="st.is_active !== false ? 'Active' : 'Inactive'"
+                [severity]="st.is_active !== false ? 'success' : 'danger'"
+              ></p-tag>
+            </td>
+            <td style="text-align: right;">
+              <div style="display: inline-flex; gap: 0.2rem;">
+                <p-button *ngIf="auth.canEdit('staff')" icon="pi pi-pencil" severity="secondary" [text]="true" [rounded]="true" title="Edit Staff" (onClick)="openViewEditStaff(st)"></p-button>
+                <p-button *ngIf="auth.canDelete('staff')" icon="pi pi-trash" severity="danger" [text]="true" [rounded]="true" title="Delete Staff" (onClick)="deleteStaff(st.id)"></p-button>
+              </div>
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+
+    <!-- Mobile-Only Stacked Staff Cards -->
+    <div *ngIf="filteredStaff.length" class="staff-mobile-cards">
+      <article *ngFor="let st of filteredStaff; let i = index" class="staff-m-card" [style.animationDelay]="(i < 10 ? i * 40 : 0) + 'ms'">
+        <div class="smc-top">
+          <span class="smc-avatar">{{ getStaffInitials(st.name) }}</span>
+          <div class="smc-identity">
+            <div class="smc-name">{{ st.name }}</div>
             <p-tag
               [value]="st.role === 'super_admin' ? 'Super Admin' : st.role === 'admin' ? 'Admin' : 'Staff'"
               [severity]="st.role === 'super_admin' ? 'contrast' : st.role === 'admin' ? 'info' : 'secondary'"
             ></p-tag>
-          </td>
-          <td>
-            <p-tag
-              [value]="st.is_active !== false ? 'Active' : 'Inactive'"
-              [severity]="st.is_active !== false ? 'success' : 'danger'"
-            ></p-tag>
-          </td>
-          <td style="text-align: right;">
-            <div style="display: inline-flex; gap: 0.2rem;">
-              <p-button *ngIf="auth.canEdit('staff')" icon="pi pi-pencil" severity="secondary" [text]="true" [rounded]="true" title="Edit Staff" (onClick)="openViewEditStaff(st)"></p-button>
-              <p-button *ngIf="auth.canDelete('staff')" icon="pi pi-trash" severity="danger" [text]="true" [rounded]="true" title="Delete Staff" (onClick)="deleteStaff(st.id)"></p-button>
-            </div>
-          </td>
-        </tr>
-      </ng-template>
-    </p-table>
+          </div>
+          <p-tag
+            [value]="st.is_active !== false ? 'Active' : 'Inactive'"
+            [severity]="st.is_active !== false ? 'success' : 'danger'"
+          ></p-tag>
+        </div>
+
+        <div class="smc-meta">
+          <div class="smc-line tabular-nums">
+            <i class="pi pi-phone"></i>
+            <span>{{ formatPhone(st.phone) }}</span>
+          </div>
+          <div class="smc-line">
+            <i class="pi pi-envelope"></i>
+            <span>{{ st.email || '-' }}</span>
+          </div>
+        </div>
+
+        <div class="smc-actions" *ngIf="auth.canEdit('staff') || auth.canDelete('staff')">
+          <button *ngIf="auth.canEdit('staff')" type="button" class="smc-btn edit" (click)="openViewEditStaff(st)">
+            <i class="pi pi-pencil"></i> Edit
+          </button>
+          <button *ngIf="auth.canDelete('staff')" type="button" class="smc-btn del" (click)="deleteStaff(st.id)">
+            <i class="pi pi-trash"></i> Delete
+          </button>
+        </div>
+      </article>
+    </div>
   </div>
 
   <p-dialog

@@ -4,24 +4,29 @@ import { FormsModule } from '@angular/forms';
 import { Subscription, forkJoin } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
+import { InputNumberModule } from 'primeng/inputnumber';
+import { DialogModule } from 'primeng/dialog';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { SelectModule } from 'primeng/select';
+import { MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
 import { SearchService } from '../../services/search.service';
 import { DdmmyyyyPipe } from '../../shared/date-format';
 import { InrPipe, formatINR } from '../../shared/currency-format';
+import { DateInputComponent } from '../../shared/date-input.component';
 
 @Component({
   selector: 'app-billings',
   standalone: true,
-  imports: [CommonModule, FormsModule, ButtonModule, InputTextModule, TableModule, TagModule, SelectModule, DdmmyyyyPipe, InrPipe],
+  imports: [CommonModule, FormsModule, ButtonModule, InputTextModule, InputNumberModule, DialogModule, TableModule, TagModule, SelectModule, DdmmyyyyPipe, InrPipe, DateInputComponent],
   templateUrl: './billings.component.html',
   styleUrl: './billings.component.scss',
 })
 export class BillingsComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private searchService = inject(SearchService);
+  private messageService = inject(MessageService);
   private cdr = inject(ChangeDetectorRef);
   private searchSub?: Subscription;
 
@@ -33,8 +38,30 @@ export class BillingsComponent implements OnInit, OnDestroy {
   allBillingsUnfiltered: any[] = [];
   clients: any[] = [];
   projects: any[] = [];
+  services: any[] = [];
   clientGroups: any[] = [];
   expandedClientId: number | null = null;
+  mobileGroupTab: Record<number, 'projects' | 'history'> = {};
+  showMobileFilters = false;
+
+  // Add Bill / Record Modal (Mobile sticky CTA)
+  showAddBillModal = false;
+  isSavingBill = false;
+  billFormError = '';
+  billForm: any = {
+    client_id: null as number | null,
+    service_id: null as number | null,
+    project_id: null as number | null,
+    domain_or_project: '',
+    amount: null as number | null,
+    billing_date: new Date().toISOString().slice(0, 10),
+    renewal_date: new Date().toISOString().slice(0, 10),
+    status: 'pending',
+  };
+  billStatusOptions = [
+    { label: 'Unpaid / Pending', value: 'pending' },
+    { label: 'Paid', value: 'paid' },
+  ];
 
   billingFilter = 'all';
   frequencyOptions = [
@@ -75,17 +102,91 @@ export class BillingsComponent implements OnInit, OnDestroy {
       billings: this.api.getBillings(),
       clients: this.api.getClients(),
       projects: this.api.getProjects(),
+      services: this.api.getServices(),
     }).subscribe({
-      next: ({ billings, clients, projects }: any) => {
+      next: ({ billings, clients, projects, services }: any) => {
         const list = Array.isArray(billings) ? billings : (billings?.data || []);
         this.allBillingsUnfiltered = list;
         this.billings = list;
         this.clients = Array.isArray(clients) ? clients : (clients?.data || []);
         this.projects = Array.isArray(projects) ? projects : (projects?.data || []);
+        this.services = Array.isArray(services) ? services : (services?.data || []);
         this.rebuildClientGroups();
         this.cdr.markForCheck();
       },
       error: () => {
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  getGroupTab(clientId: number): 'projects' | 'history' {
+    return this.mobileGroupTab[clientId] || 'projects';
+  }
+
+  setGroupTab(clientId: number, tab: 'projects' | 'history', event?: Event): void {
+    event?.stopPropagation();
+    this.mobileGroupTab[clientId] = tab;
+  }
+
+  resetMobileFilters(): void {
+    this.localSearch = '';
+    this.frequencyFilter = 'all';
+    this.billingFilter = 'all';
+    this.rebuildClientGroups();
+  }
+
+  openAddBillModal(): void {
+    this.billFormError = '';
+    const today = new Date().toISOString().slice(0, 10);
+    this.billForm = {
+      client_id: this.expandedClientId || this.clients[0]?.id || null,
+      service_id: this.services[0]?.id || null,
+      project_id: null,
+      domain_or_project: '',
+      amount: null,
+      billing_date: today,
+      renewal_date: today,
+      status: 'pending',
+    };
+    this.showAddBillModal = true;
+  }
+
+  saveBillRecord(): void {
+    this.billFormError = '';
+    if (!this.billForm.client_id) {
+      this.billFormError = 'Please select a client.';
+      return;
+    }
+    if (!this.billForm.service_id) {
+      this.billFormError = 'Please select a service.';
+      return;
+    }
+    if (!this.billForm.amount || Number(this.billForm.amount) <= 0) {
+      this.billFormError = 'Please enter a valid amount greater than 0.';
+      return;
+    }
+    this.isSavingBill = true;
+    this.api.createBilling({
+      client_id: this.billForm.client_id,
+      service_id: this.billForm.service_id,
+      project_id: this.billForm.project_id || null,
+      domain_or_project: (this.billForm.domain_or_project || '').trim() || null,
+      amount: Number(this.billForm.amount),
+      billing_date: this.billForm.billing_date,
+      renewal_date: this.billForm.renewal_date || this.billForm.billing_date,
+      status: this.billForm.status || 'pending',
+    }).subscribe({
+      next: () => {
+        this.isSavingBill = false;
+        this.showAddBillModal = false;
+        this.messageService.add({ severity: 'success', summary: 'Saved', detail: 'Billing record added.' });
+        this.loadAll();
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.isSavingBill = false;
+        this.billFormError = err?.error?.message || 'Could not save billing record.';
         this.cdr.markForCheck();
       },
     });

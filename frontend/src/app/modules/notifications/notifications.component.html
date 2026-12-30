@@ -10,7 +10,10 @@
       <p-button label="Settings" [outlined]="subTab !== 'settings'" size="small" (onClick)="setSubTab('settings')"></p-button>
     </div>
     <div class="notif-actions">
-      <p-button label="Create Reminder" icon="pi pi-plus" size="small" (onClick)="openCreateModal()"></p-button>
+      <p-button label="Create Reminder" icon="pi pi-plus" size="small" styleClass="notif-desktop-create" (onClick)="openCreateModal()"></p-button>
+      <button type="button" class="notif-mobile-create-pill" (click)="openCreateModal()">
+        <i class="pi pi-plus"></i> Create
+      </button>
     </div>
   </div>
 
@@ -29,7 +32,30 @@
           <span class="vel-pill-badge tabular-nums">{{ dashboardData.summary.overdue }} Due Alert{{ dashboardData.summary.overdue === 1 ? '' : 's' }}</span>
         </div>
 
-        <!-- Animated Gradient Timeline Bar with Milestone Nodes -->
+        <!-- Animated Segmented Urgency Bar (Mobile: Amber=Due Today, Blue=Upcoming, Red=Overdue glow + 3-col breakdown) -->
+        <div class="m-urgency-wrap">
+          <div class="m-urgency-bar">
+            <span class="m-seg amber" [style.width.%]="getUrgencyBarPct('due_today')"></span>
+            <span class="m-seg blue" [style.width.%]="getUrgencyBarPct('upcoming')"></span>
+            <span class="m-seg red" [style.width.%]="getUrgencyBarPct('overdue')"></span>
+          </div>
+          <div class="m-urgency-cols">
+            <div class="m-u-col">
+              <strong class="tabular-nums text-amber">{{ dashboardData.summary.due_today }}</strong>
+              <span>Due Today</span>
+            </div>
+            <div class="m-u-col">
+              <strong class="tabular-nums text-blue">{{ dashboardData.summary.upcoming }}</strong>
+              <span>Upcoming</span>
+            </div>
+            <div class="m-u-col">
+              <strong class="tabular-nums text-coral">{{ dashboardData.summary.overdue }}</strong>
+              <span>Overdue</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Animated Gradient Timeline Bar with Milestone Nodes (Desktop >= 768px) -->
         <div class="urgency-timeline-wrap">
           <div class="urgency-track">
             <div class="urgency-track-fill"></div>
@@ -94,6 +120,14 @@
           >
             Completed ({{ dashboardData.summary.completed }})
           </button>
+          <button
+            type="button"
+            class="filter-pill blue"
+            [class.active]="feedFilter === 'upcoming'"
+            (click)="setFeedFilter('upcoming')"
+          >
+            Upcoming ({{ dashboardData.summary.upcoming }})
+          </button>
         </div>
       </div>
     </div>
@@ -113,10 +147,15 @@
       </div>
 
       <div *ngIf="getFeedItems().length" class="glow-timeline">
-        <div *ngFor="let r of getFeedItems(); trackBy: trackById" class="gt-item">
+        <div *ngFor="let r of getFeedItems(); let idx = index; trackBy: trackById" class="gt-item mobile-card-enter" [style.animationDelay]="(idx < 10 ? idx * 40 : 0) + 'ms'">
           <div class="gt-node" [ngClass]="getNodeDotClass(r)"></div>
 
-          <div class="gt-card" [class.is-done]="r.status === 'completed'" [class.is-overdue]="isOverdueReminder(r)">
+          <div
+            class="gt-card"
+            [class.is-done]="r.status === 'completed'"
+            [class.is-overdue]="isOverdueReminder(r)"
+            [class.is-today]="!isOverdueReminder(r) && isDueToday(r)"
+          >
             <div class="gt-client-col">
               <span class="gt-avatar">{{ getClientInitials(r.client?.name) }}</span>
               <span class="gt-client-name">{{ r.client?.name || 'Client' }}</span>
@@ -181,7 +220,8 @@
 
     <div *ngIf="!reminders.length" class="empty-state">No reminders found.</div>
 
-    <p-table *ngIf="reminders.length" [value]="reminders" dataKey="id" [paginator]="reminders.length > 10" [rows]="10" styleClass="p-datatable-sm p-datatable-striped">
+    <div *ngIf="reminders.length" class="notif-desktop-table">
+    <p-table [value]="reminders" dataKey="id" [paginator]="reminders.length > 10" [rows]="10" styleClass="p-datatable-sm p-datatable-striped">
       <ng-template #header>
         <tr>
           <th pSortableColumn="client.name">Client <p-sortIcon field="client.name"></p-sortIcon></th>
@@ -216,6 +256,42 @@
         </tr>
       </ng-template>
     </p-table>
+    </div>
+
+    <!-- Mobile-Only Stacked Reminder Cards -->
+    <div *ngIf="reminders.length" class="notif-mobile-cards">
+      <article
+        *ngFor="let r of reminders; let idx = index; trackBy: trackById"
+        class="nm-card mobile-card-enter"
+        [class.is-overdue]="isOverdueReminder(r)"
+        [class.is-done]="r.status === 'completed'"
+        [style.animationDelay]="(idx < 10 ? idx * 35 : 0) + 'ms'"
+      >
+        <div class="nm-top">
+          <div class="nm-left">
+            <span class="gt-avatar">{{ getClientInitials(r.client?.name) }}</span>
+            <div class="nm-titles">
+              <strong>{{ r.title }}</strong>
+              <span>{{ r.client?.name || 'Client' }} &bull; {{ r.category || 'Reminder' }}</span>
+            </div>
+          </div>
+          <span class="gt-priority-pill" [ngClass]="'pr-' + (r.priority || 'medium')">{{ (r.priority || 'medium') | uppercase }}</span>
+        </div>
+        <div class="nm-meta tabular-nums">
+          <span><i class="pi pi-calendar"></i> Due: {{ r.due_date | ddmmyyyy }} ({{ remainingDays(r.due_date) }}d)</span>
+          <p-tag [value]="r.status | uppercase" [severity]="statusSeverity(r)"></p-tag>
+        </div>
+        <div *ngIf="r.status === 'active'" class="nm-actions">
+          <button type="button" class="gt-btn done" (click)="completeReminder(r.id)"><i class="pi pi-check"></i> Done</button>
+          <button type="button" class="gt-btn snooze" (click)="openSnoozeModal(r)"><i class="pi pi-clock"></i> Snooze</button>
+          <button type="button" class="nm-icon-btn" (click)="openEditModal(r)" aria-label="Edit reminder"><i class="pi pi-pencil"></i></button>
+          <button type="button" class="nm-icon-btn danger" (click)="cancelReminder(r.id)" aria-label="Cancel reminder"><i class="pi pi-times"></i></button>
+        </div>
+        <div *ngIf="r.status === 'completed'" class="nm-completed-bar">
+          <i class="pi pi-check-circle"></i> Completed
+        </div>
+      </article>
+    </div>
   </div>
 
   <!-- NOTIFICATION HISTORY -->
@@ -238,7 +314,8 @@
 
     <div *ngIf="!notificationLogs.length" class="empty-state">No notification logs yet.</div>
 
-    <p-table *ngIf="notificationLogs.length" [value]="notificationLogs" dataKey="id" [paginator]="notificationLogs.length > 10" [rows]="10" styleClass="p-datatable-sm p-datatable-striped">
+    <div *ngIf="notificationLogs.length" class="notif-desktop-table">
+    <p-table [value]="notificationLogs" dataKey="id" [paginator]="notificationLogs.length > 10" [rows]="10" styleClass="p-datatable-sm p-datatable-striped">
       <ng-template #header>
         <tr>
           <th pSortableColumn="client.name">Client <p-sortIcon field="client.name"></p-sortIcon></th>
@@ -284,6 +361,31 @@
         </tr>
       </ng-template>
     </p-table>
+    </div>
+
+    <!-- Mobile-Only History Cards -->
+    <div *ngIf="notificationLogs.length" class="notif-mobile-cards">
+      <article *ngFor="let log of notificationLogs; let idx = index; trackBy: trackById" class="nm-card mobile-card-enter" [style.animationDelay]="(idx < 10 ? idx * 35 : 0) + 'ms'">
+        <div class="nm-top">
+          <div class="nm-titles">
+            <strong>{{ log.reminder?.title || (log.notification_stage === 'test_alert' ? 'Multi-Channel Test Alert' : 'Alert') }}</strong>
+            <span>{{ log.client?.name || 'Admin' }} &bull; {{ log.recipient || '-' }}</span>
+          </div>
+          <p-tag [value]="log.notification_type === 'in_app' ? 'WEB' : (log.notification_type | uppercase)" severity="info"></p-tag>
+        </div>
+        <div class="nm-meta tabular-nums">
+          <span>{{ log.sent_at ? (log.sent_at | ddmmyyyyTime) : '-' }}</span>
+          <div style="display: inline-flex; gap: 4px;">
+            <p-tag [value]="(log.delivery_status || 'sent') | uppercase" [severity]="log.delivery_status === 'failed' ? 'danger' : log.delivery_status === 'logged' ? 'secondary' : 'success'"></p-tag>
+            <p-tag [value]="log.read_at ? 'Read' : 'Unread'" [severity]="log.read_at ? 'secondary' : 'warn'"></p-tag>
+          </div>
+        </div>
+        <div class="nm-hist-foot">
+          <button *ngIf="!log.read_at" type="button" class="nm-mark-read" (click)="markLogRead(log.id)">Mark Read</button>
+          <button type="button" class="nm-icon-btn danger" (click)="deleteLog(log)" aria-label="Delete log"><i class="pi pi-trash"></i></button>
+        </div>
+      </article>
+    </div>
   </div>
 
   <!-- REMINDER SETTINGS -->
@@ -293,6 +395,7 @@
       <p-button label="Save Settings" icon="pi pi-save" size="small" (onClick)="saveSettings()"></p-button>
     </div>
 
+    <div class="notif-desktop-table">
     <p-table [value]="settings" dataKey="billing_type" styleClass="p-datatable-sm">
       <ng-template #header>
         <tr>
@@ -317,6 +420,30 @@
         </tr>
       </ng-template>
     </p-table>
+    </div>
+
+    <!-- Mobile-Only Settings Cards -->
+    <div class="notif-mobile-cards">
+      <article *ngFor="let st of settings" class="nm-card">
+        <div class="nm-setting-head">{{ st.billing_type | titlecase }}</div>
+        <div class="nm-setting-inputs">
+          <label>
+            <span>Days Before</span>
+            <p-inputnumber [(ngModel)]="st.reminder_days" [min]="0" [max]="365" [style]="{ width: '100%' }"></p-inputnumber>
+          </label>
+          <label>
+            <span>Emails / Day</span>
+            <p-inputnumber [(ngModel)]="st.emails_per_day" [min]="1" [max]="24" [style]="{ width: '100%' }"></p-inputnumber>
+          </label>
+        </div>
+        <div class="nm-setting-checks">
+          <label><input type="checkbox" [(ngModel)]="st.notification_enabled" /> Auto Reminders</label>
+          <label><input type="checkbox" [(ngModel)]="st.in_app_enabled" /> Web App</label>
+          <label><input type="checkbox" [(ngModel)]="st.email_enabled" /> Email</label>
+          <label><input type="checkbox" [(ngModel)]="st.stop_on_acknowledge" /> Stop on Done</label>
+        </div>
+      </article>
+    </div>
   </div>
 
   <!-- CREATE / EDIT REMINDER DIALOG (2-STEP SPLIT WIZARD) -->

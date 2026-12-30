@@ -266,10 +266,55 @@
 
 .svc-search-input {
   padding-left: 1.95rem !important;
+  padding-right: 1.85rem !important;
   width: 210px;
   height: 34px;
   font-size: 0.8rem;
   border-radius: 9px !important;
+}
+
+.svc-search-clear {
+  position: absolute;
+  right: 6px;
+  border: none;
+  background: transparent;
+  color: #94A3B8;
+  cursor: pointer;
+  padding: 3px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.svc-filter-sort-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.svc-sort-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid #DCE6E6;
+  background: #FFFFFF;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.svc-sort-btn:hover {
+  background: #E6F7F5;
+  border-color: #199A9E;
+  color: #0F766E;
+}
+
+.svc-act-lbl,
+.svc-mobile-cards-fallback {
+  display: none;
 }
 
 :host ::ng-deep .svc-status-select {
@@ -775,20 +820,93 @@ tr.row-inactive {
   }
 }
 
-@media (max-width: 768px) {
-  .svc-kpi-grid,
+@media (max-width: 767.98px) {
+  .svc-desktop-table,
+  .svc-card-add,
+  .view-toggle {
+    display: none !important;
+  }
+
+  .svc-header {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .svc-header > div {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .svc-title {
+    font-size: 1.08rem;
+  }
+
+  .svc-sub {
+    font-size: 0.72rem;
+    line-height: 1.3;
+  }
+
+  .svc-add-btn {
+    width: auto !important;
+    flex-shrink: 0;
+    border-radius: 999px;
+    padding: 7px 12px;
+    font-size: 0.74rem;
+    white-space: nowrap;
+  }
+
+  .svc-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .kpi-periwinkle {
+    grid-column: 1 / -1;
+  }
+
+  .svc-kpi-card {
+    padding: 11px 12px;
+  }
+
+  .kpi-value {
+    font-size: 1.25rem;
+  }
+
   .svc-grid {
     grid-template-columns: 1fr;
+    gap: 9px;
+  }
+
+  .svc-card {
+    padding: 12px 13px;
+    gap: 9px;
+    border-radius: 14px;
+  }
+
+  .svc-act-lbl {
+    display: inline;
+  }
+
+  .svc-act-btn.edit {
+    width: auto;
+    padding: 0 10px;
+    gap: 4px;
+    font-weight: 700;
+    font-size: 0.72rem;
   }
 
   .svc-toolbar {
     flex-direction: column;
     align-items: stretch;
+    padding: 10px;
+    gap: 8px;
   }
 
   .svc-toolbar-left {
     flex-direction: column;
     align-items: stretch;
+    gap: 7px;
   }
 
   .svc-search-wrap,
@@ -796,33 +914,74 @@ tr.row-inactive {
     width: 100%;
   }
 
+  .svc-filter-sort-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
   :host ::ng-deep .svc-status-select {
+    flex: 1;
+    min-width: 0;
     width: 100%;
   }
 
   .cycle-pills {
     width: 100%;
-    justify-content: space-between;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .cycle-pills::-webkit-scrollbar {
+    display: none;
   }
 
   .cycle-pill {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     text-align: center;
   }
 
-  .view-toggle {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .svc-mobile-cards-fallback.show-in-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
   }
 
-  .vt-btn {
-    justify-content: center;
+  .svc-m-card {
+    background: #FFFFFF;
+    border: 1px solid rgba(25, 154, 158, 0.16);
+    border-radius: 14px;
+    padding: 12px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
   }
 
-  .svc-add-btn {
-    width: 100%;
-    justify-content: center;
+  .svcm-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .svcm-name {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: #0F172A;
+    word-break: break-word;
+  }
+
+  .svcm-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 7px;
+    border-top: 1px solid #EAF2F2;
   }
 
   .kpi-pill-blue {

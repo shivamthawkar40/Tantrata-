@@ -1,7 +1,18 @@
 <section class="projects-bento-wrap">
+  <!-- Mobile-Only Full-Width Top Add Project CTA -->
+  <div class="proj-mobile-top-cta">
+    <p-button
+      label="Add Project"
+      icon="pi pi-plus"
+      size="small"
+      styleClass="proj-m-cta-btn"
+      (onClick)="openProjectModal()"
+    ></p-button>
+  </div>
+
   <!-- Interactive Financial Bento Strip (3 Compact Cards) -->
   <div class="proj-bento-strip">
-    <!-- 1. Total Quoted + Mini SVG Bar Breakdown -->
+    <!-- 1. Total Quoted + Mini SVG Bar Breakdown (Desktop) / Animated Progress Bar (Mobile) -->
     <div class="pb-card quoted">
       <div class="pb-top">
         <div>
@@ -9,6 +20,9 @@
           <div class="pb-value tabular-nums">{{ allProjectsTotal | inr }}</div>
         </div>
         <span class="pb-icon teal"><i class="pi pi-wallet"></i></span>
+      </div>
+      <div class="pb-mobile-bar-track">
+        <span class="pb-mobile-bar-fill" [style.width.%]="barsAnimated ? collectedPct : 0"></span>
       </div>
       <div class="mini-bars" *ngIf="topBarSpark.length">
         <div
@@ -90,14 +104,14 @@
 
       <div class="proj-toolbar-right">
         <div class="view-toggle-group" role="tablist" aria-label="Switch project view">
-          <button type="button" class="vt-btn" [class.active]="viewMode === 'list'" (click)="viewMode = 'list'">
-            <i class="pi pi-list"></i> List View
+          <button type="button" class="vt-btn" [class.active]="viewMode === 'list'" (click)="viewMode = 'list'" aria-label="List view">
+            <i class="pi pi-list"></i> <span class="vt-label">List View</span>
           </button>
-          <button type="button" class="vt-btn" [class.active]="viewMode === 'cards'" (click)="viewMode = 'cards'">
-            <i class="pi pi-th-large"></i> Card View
+          <button type="button" class="vt-btn" [class.active]="viewMode === 'cards'" (click)="viewMode = 'cards'" aria-label="Card view">
+            <i class="pi pi-th-large"></i> <span class="vt-label">Card View</span>
           </button>
         </div>
-        <p-button label="Add Project" icon="pi pi-plus" size="small" (onClick)="openProjectModal()"></p-button>
+        <p-button label="Add Project" icon="pi pi-plus" size="small" styleClass="proj-desktop-add-btn" (onClick)="openProjectModal()"></p-button>
       </div>
     </div>
 
@@ -108,14 +122,17 @@
     <!-- CARD VIEW: PROJECTS PORTFOLIO DECK -->
     <div *ngIf="filteredProjects.length && viewMode === 'cards'" class="portfolio-deck">
       <div
-        *ngFor="let p of filteredProjects; trackBy: trackById"
-        class="portfolio-card"
+        *ngFor="let p of filteredProjects; let idx = index; trackBy: trackById"
+        class="portfolio-card mobile-card-enter"
         [class.is-paid]="p._outstanding <= 0 && p._quoted > 0"
+        [class.is-partial]="p._outstanding > 0 && p._paidPct > 0"
+        [class.is-unpaid]="p._outstanding > 0 && p._paidPct === 0"
         [class.is-pending]="p._outstanding > 0"
+        [style.animationDelay]="(idx < 10 ? idx * 40 : 0) + 'ms'"
       >
         <div class="pc-main-row" (click)="toggleCardExpand(p.id)">
           <!-- Left: Circular SVG Progress Ring -->
-          <div class="pc-ring" [class.paid]="p._outstanding <= 0 && p._quoted > 0">
+          <div class="pc-ring" [class.paid]="p._outstanding <= 0 && p._quoted > 0" [class.unpaid]="p._outstanding > 0 && p._paidPct === 0">
             <svg viewBox="0 0 46 46" class="pc-ring-svg" aria-hidden="true">
               <circle cx="23" cy="23" r="19" class="pc-ring-bg" />
               <circle
@@ -142,29 +159,33 @@
             </div>
           </div>
 
-          <!-- Staff Avatar Chip -->
-          <div class="pc-staff">
+          <!-- Staff Avatar Chip (Desktop position) -->
+          <div class="pc-staff pc-staff-desktop">
             <span class="staff-avatar">{{ p._staffInitials }}</span>
             <span class="staff-name">{{ p._staffName }}</span>
           </div>
 
           <!-- Right: Amount + Expand Chevron -->
           <div class="pc-amount-col">
-            <div class="pc-amount tabular-nums" [class.due]="p._outstanding > 0">
+            <div class="pc-amount tabular-nums" [class.due]="p._outstanding > 0" [class.zero-paid]="p._outstanding > 0 && p._paidPct === 0">
               {{ (p._outstanding > 0 ? p._outstanding : p._quoted) | inr }}
             </div>
-            <div class="pc-amt-label">{{ p._outstanding > 0 ? 'Outstanding' : 'Collected' }}</div>
+            <div class="pc-amt-label">{{ p._outstanding > 0 ? 'OUTSTANDING' : 'COLLECTED' }}</div>
           </div>
 
           <i class="pi pc-chevron" [ngClass]="expandedCardId === p.id ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
         </div>
 
-        <!-- Optional Expanded Mini Details -->
-        <div *ngIf="expandedCardId === p.id" class="pc-expand-drawer">
-          <div><span>Start Date</span><strong class="tabular-nums">{{ p.start_date ? (p.start_date | ddmmyyyy) : '-' }}</strong></div>
-          <div><span>Due Date</span><strong class="tabular-nums">{{ p.end_date ? (p.end_date | ddmmyyyy) : '-' }}</strong></div>
-          <div><span>Frequency</span><strong>{{ (p.frequency || p.payment_plan || 'one_time') | titlecase }}</strong></div>
-          <div><span>Total Quoted</span><strong class="tabular-nums">{{ p._quoted | inr }}</strong></div>
+        <!-- Optional Expanded Mini Details (Smooth Accordion) -->
+        <div class="accordion-grid-collapse" [class.open]="expandedCardId === p.id">
+          <div class="accordion-grid-inner">
+            <div *ngIf="expandedCardId === p.id" class="pc-expand-drawer">
+              <div><span>Start Date</span><strong class="tabular-nums">{{ p.start_date ? (p.start_date | ddmmyyyy) : '-' }}</strong></div>
+              <div><span>Due Date</span><strong class="tabular-nums">{{ p.end_date ? (p.end_date | ddmmyyyy) : '-' }}</strong></div>
+              <div><span>Frequency</span><strong>{{ (p.frequency || p.payment_plan || 'one_time') | titlecase }}</strong></div>
+              <div><span>Total Quoted</span><strong class="tabular-nums">{{ p._quoted | inr }}</strong></div>
+            </div>
+          </div>
         </div>
 
         <!-- Full-Width Progress Bar + Bottom Actions -->
@@ -174,6 +195,7 @@
               <div
                 class="pc-prog-fill"
                 [class.paid]="p._outstanding <= 0 && p._quoted > 0"
+                [class.unpaid]="p._outstanding > 0 && p._paidPct === 0"
                 [style.width.%]="barsAnimated ? p._paidPct : 0"
               ></div>
             </div>
@@ -182,7 +204,7 @@
                 100% Paid &bull; Collected
               </ng-container>
               <ng-container *ngIf="p._outstanding > 0">
-                {{ p._collected | inr:0 }} Paid ({{ p._paidPct }}%) &bull; {{ p._outstanding | inr:0 }} Due ({{ p._duePct }}%)
+                {{ p._collected | inr:0 }} Paid &bull; {{ p._outstanding | inr:0 }} Due
               </ng-container>
               <ng-container *ngIf="p._quoted <= 0">
                 No quote set yet
@@ -190,21 +212,62 @@
             </div>
           </div>
 
-          <div class="pc-actions" (click)="$event.stopPropagation()">
-            <button type="button" class="pc-btn remind" title="Set Reminder" (click)="openProjectReminder(p)">
-              <i class="pi pi-bell"></i> Remind
-            </button>
-            <button type="button" class="pc-btn delete" title="Delete Project" (click)="deleteProject(p.id)">
-              <i class="pi pi-trash"></i>
-            </button>
+          <div class="pc-actions-row">
+            <div class="pc-staff pc-staff-mobile">
+              <span class="staff-avatar">{{ p._staffInitials }}</span>
+              <span class="staff-name">{{ p._staffName }}</span>
+            </div>
+            <div class="pc-actions" (click)="$event.stopPropagation()">
+              <button type="button" class="pc-btn remind" title="Set Reminder" (click)="openProjectReminder(p)">
+                <i class="pi pi-bell"></i> Remind
+              </button>
+              <button type="button" class="pc-btn delete" title="Delete Project" (click)="deleteProject(p.id)" aria-label="Delete Project">
+                <i class="pi pi-trash"></i>
+              </button>
+            </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- LIST VIEW: EXISTING PRIME-NG TABLE -->
+    <!-- LIST VIEW: MOBILE COMPACT CARDS (Zero table on < 768px) -->
+    <div *ngIf="filteredProjects.length && viewMode === 'list'" class="proj-mobile-list-cards">
+      <div
+        *ngFor="let p of filteredProjects; let idx = index; trackBy: trackById"
+        class="m-proj-compact mobile-card-enter"
+        [class.is-paid]="p._outstanding <= 0 && p._quoted > 0"
+        [class.is-partial]="p._outstanding > 0 && p._paidPct > 0"
+        [class.is-unpaid]="p._outstanding > 0 && p._paidPct === 0"
+        [style.animationDelay]="(idx < 10 ? idx * 35 : 0) + 'ms'"
+      >
+        <div class="mpc-top">
+          <div class="mpc-info">
+            <span class="mpc-title">{{ p.project_name || ('Project #' + p.id) }}</span>
+            <span class="mpc-sub">{{ p.client?.name || ('Client #' + p.client_id) }}<span *ngIf="p.client?.company_name"> &bull; {{ p.client.company_name }}</span></span>
+          </div>
+          <span class="pc-service-pill">{{ p._primaryService }}</span>
+        </div>
+        <div class="mpc-amounts tabular-nums">
+          <span>Quoted: <strong>{{ p._quoted | inr }}</strong></span>
+          <span class="text-success-ink">Paid: <strong>{{ p._collected | inr }}</strong></span>
+          <span [style.color]="p._outstanding > 0 ? '#DC2626' : '#047857'">Due: <strong>{{ p._outstanding | inr }}</strong></span>
+        </div>
+        <div class="mpc-foot">
+          <div class="pc-staff">
+            <span class="staff-avatar">{{ p._staffInitials }}</span>
+            <span class="staff-name">{{ p._staffName }}</span>
+          </div>
+          <div class="pc-actions">
+            <button type="button" class="pc-btn remind" (click)="openProjectReminder(p)"><i class="pi pi-bell"></i> Remind</button>
+            <button type="button" class="pc-btn delete" (click)="deleteProject(p.id)" aria-label="Delete Project"><i class="pi pi-trash"></i></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LIST VIEW: EXISTING PRIME-NG TABLE (Desktop >= 768px only) -->
+    <div *ngIf="filteredProjects.length && viewMode === 'list'" class="proj-desktop-table">
     <p-table
-      *ngIf="filteredProjects.length && viewMode === 'list'"
       [value]="filteredProjects"
       dataKey="id"
       [paginator]="filteredProjects.length > 10"
@@ -276,6 +339,7 @@
         </tr>
       </ng-template>
     </p-table>
+    </div>
   </div>
 
   <p-dialog

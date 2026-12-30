@@ -67,7 +67,8 @@ export class ShellComponent implements OnInit, OnDestroy {
   sidebarCollapsed = false;
   mobileExpanded = false;
   mobileMoreOpen = false;
-  isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+  mobileSearchOpen = false;
+  isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
   showRailTooltips = false;
   searchQuery = '';
   searchFocused = false;
@@ -120,12 +121,12 @@ export class ShellComponent implements OnInit, OnDestroy {
   readonly mobileBottomTabs = [
     { module: 'dashboard', label: 'Dashboard', icon: 'pi pi-home', route: '/dashboard' },
     { module: 'clients', label: 'Clients', icon: 'pi pi-users', route: '/clients' },
+    { module: 'projects', label: 'Projects', icon: 'pi pi-folder', route: '/projects' },
     { module: 'billings', label: 'Billing', icon: 'pi pi-receipt', route: '/billings' },
-    { module: 'services', label: 'Services', icon: 'pi pi-briefcase', route: '/services' },
   ];
 
   readonly mobileMoreEntries = [
-    { module: 'projects', label: 'Projects', icon: 'pi pi-folder', route: '/projects' },
+    { module: 'services', label: 'Services', icon: 'pi pi-briefcase', route: '/services' },
     { module: 'staff', label: 'Staff', icon: 'pi pi-id-card', route: '/staff' },
     { module: 'notifications', label: 'Notifications & Reminders', icon: 'pi pi-bell', route: '/notifications' },
     { module: 'activity-log', label: 'Activity Log', icon: 'pi pi-history', route: '/activity-log' },
@@ -171,6 +172,21 @@ export class ShellComponent implements OnInit, OnDestroy {
     if (this.pollTimer) {
       clearInterval(this.pollTimer);
       this.pollTimer = undefined;
+    }
+  }
+
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    const nextMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+    if (nextMobile !== this.isMobile) {
+      this.isMobile = nextMobile;
+      if (!nextMobile) {
+        this.mobileExpanded = false;
+        this.mobileMoreOpen = false;
+        this.mobileSearchOpen = false;
+      }
+      this.updateRailTooltips();
+      this.cdr.markForCheck();
     }
   }
 
@@ -392,26 +408,33 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   toggleMobileMore(): void {
     this.mobileMoreOpen = !this.mobileMoreOpen;
+    if (this.mobileMoreOpen) {
+      this.mobileSearchOpen = false;
+    }
   }
 
   closeMobileMore(): void {
     this.mobileMoreOpen = false;
   }
 
-  onMobileFilterClick(): void {
-    if (this.activeRoute.startsWith('/dashboard') || this.activeRoute.startsWith('/notifications')) {
-      this.router.navigate(['/clients']);
-      return;
+  toggleMobileSearch(): void {
+    this.mobileSearchOpen = !this.mobileSearchOpen;
+    if (this.mobileSearchOpen) {
+      this.mobileMoreOpen = false;
+      this.refreshSearchIndex(false);
+      setTimeout(() => {
+        const input = this.elRef.nativeElement.querySelector('.top-search') as HTMLInputElement | null;
+        input?.focus();
+      }, 60);
+    } else {
+      this.searchFocused = false;
     }
-    this.mobileMoreOpen = false;
-    this.searchFocused = true;
-    const input = this.elRef.nativeElement.querySelector('.top-search') as HTMLInputElement | null;
-    input?.focus();
   }
 
   navigate(route: string): void {
     this.mobileExpanded = false;
     this.mobileMoreOpen = false;
+    this.mobileSearchOpen = false;
     this.updateRailTooltips();
     this.router.navigate([route]);
   }

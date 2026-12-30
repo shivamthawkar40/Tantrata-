@@ -48,7 +48,7 @@ export class NotificationsComponent implements OnInit {
   private cdr = inject(ChangeDetectorRef);
 
   subTab: 'dashboard' | 'all' | 'upcoming' | 'overdue' | 'history' | 'settings' = 'dashboard';
-  feedFilter: 'all' | 'due_today' | 'overdue' | 'completed' = 'all';
+  feedFilter: 'all' | 'due_today' | 'overdue' | 'completed' | 'upcoming' = 'all';
   dashboardData: any = null;
   reminders: any[] = [];
   notificationLogs: any[] = [];
@@ -120,11 +120,22 @@ export class NotificationsComponent implements OnInit {
     { label: 'Cancelled', value: 'cancelled' },
   ];
 
-  setFeedFilter(filter: 'all' | 'due_today' | 'overdue' | 'completed'): void {
+  setFeedFilter(filter: 'all' | 'due_today' | 'overdue' | 'completed' | 'upcoming'): void {
     this.feedFilter = filter;
     if (filter !== 'due_today' && !this.reminders.length) {
       this.loadReminders();
     }
+  }
+
+  getUrgencyBarPct(kind: 'due_today' | 'upcoming' | 'overdue'): number {
+    const s = this.dashboardData?.summary || {};
+    const dt = Number(s.due_today || 0);
+    const up = Number(s.upcoming || 0);
+    const ov = Number(s.overdue || 0);
+    const total = dt + up + ov;
+    if (!total) return kind === 'upcoming' ? 100 : 0;
+    const val = kind === 'due_today' ? dt : kind === 'upcoming' ? up : ov;
+    return val > 0 ? Math.max(8, Math.round((val / total) * 100)) : 0;
   }
 
   getClientInitials(name: string | null | undefined): string {
@@ -153,6 +164,13 @@ export class NotificationsComponent implements OnInit {
     }
     if (this.feedFilter === 'completed') {
       return pool.filter((r) => r.status === 'completed');
+    }
+    if (this.feedFilter === 'upcoming') {
+      return pool.filter((r) => {
+        if (r.status !== 'active') return false;
+        const due = String(r.due_date || '').slice(0, 10);
+        return !!due && due > todayIso;
+      });
     }
     // 'all': show today_notifications first, plus any other active reminders without duplicates
     const seen = new Set<number>();
