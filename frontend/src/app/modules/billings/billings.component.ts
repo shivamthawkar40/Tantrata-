@@ -13,7 +13,7 @@ import { MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
 import { SearchService } from '../../services/search.service';
 import { DdmmyyyyPipe } from '../../shared/date-format';
-import { InrPipe, formatINR } from '../../shared/currency-format';
+import { InrPipe, formatINR, parseInrAmount } from '../../shared/currency-format';
 import { DateInputComponent } from '../../shared/date-input.component';
 
 @Component({
@@ -29,6 +29,7 @@ export class BillingsComponent implements OnInit, OnDestroy {
   private messageService = inject(MessageService);
   private cdr = inject(ChangeDetectorRef);
   private searchSub?: Subscription;
+  private loadSub?: Subscription;
 
   @Input() searchQuery = '';
   localSearch = '';
@@ -54,6 +55,7 @@ export class BillingsComponent implements OnInit, OnDestroy {
     project_id: null as number | null,
     domain_or_project: '',
     amount: null as number | null,
+    payment_date: new Date().toISOString().slice(0, 10),
     billing_date: new Date().toISOString().slice(0, 10),
     renewal_date: new Date().toISOString().slice(0, 10),
     status: 'pending',
@@ -91,18 +93,20 @@ export class BillingsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.searchSub?.unsubscribe();
+    this.loadSub?.unsubscribe();
   }
 
   trackByGroup(_index: number, g: any): any {
     return g?.client?.id ?? _index;
   }
 
-  loadAll(): void {
-    forkJoin({
-      billings: this.api.getBillings(),
-      clients: this.api.getClients(),
-      projects: this.api.getProjects(),
-      services: this.api.getServices(),
+  loadAll(force = false): void {
+    this.loadSub?.unsubscribe();
+    this.loadSub = forkJoin({
+      billings: this.api.getBillings(undefined, force),
+      clients: this.api.getClients(force),
+      projects: this.api.getProjects(force),
+      services: this.api.getServices(force),
     }).subscribe({
       next: ({ billings, clients, projects, services }: any) => {
         const list = Array.isArray(billings) ? billings : (billings?.data || []);
@@ -145,6 +149,7 @@ export class BillingsComponent implements OnInit, OnDestroy {
       project_id: null,
       domain_or_project: '',
       amount: null,
+      payment_date: today,
       billing_date: today,
       renewal_date: today,
       status: 'pending',
@@ -162,31 +167,43 @@ export class BillingsComponent implements OnInit, OnDestroy {
       this.billFormError = 'Please select a service.';
       return;
     }
-    if (!this.billForm.amount || Number(this.billForm.amount) <= 0) {
-      this.billFormError = 'Please enter a valid amount greater than 0.';
+    const parsedAmt = parseInrAmount(this.billForm.amount);
+    if (isNaN(parsedAmt) || parsedAmt <= 0) {
+      this.billFormError = 'Please enter a valid amount greater than ₹0.00.';
       return;
     }
+    const today = new Date().toISOString().slice(0, 10);
     this.isSavingBill = true;
     this.api.createBilling({
       client_id: this.billForm.client_id,
       service_id: this.billForm.service_id,
       project_id: this.billForm.project_id || null,
       domain_or_project: (this.billForm.domain_or_project || '').trim() || null,
-      amount: Number(this.billForm.amount),
-      billing_date: this.billForm.billing_date,
-      renewal_date: this.billForm.renewal_date || this.billForm.billing_date,
+      amount: parsedAmt,
+      payment_date: this.billForm.payment_date || today,
+      billing_date: this.billForm.billing_date || today,
+      renewal_date: this.billForm.renewal_date || this.billForm.billing_date || today,
       status: this.billForm.status || 'pending',
     }).subscribe({
-      next: () => {
+      next: (res: any) => {
+        const created = res?.data || res;
         this.isSavingBill = false;
         this.showAddBillModal = false;
+        if (created?.id) {
+          this.allBillingsUnfiltered = [created, ...this.allBillingsUnfiltered];
+          this.billings = [created, ...this.billings];
+          this.rebuildClientGroups();
+        } else {
+          this.loadAll();
+        }
         this.messageService.add({ severity: 'success', summary: 'Saved', detail: 'Billing record added.' });
-        this.loadAll();
         this.cdr.markForCheck();
       },
       error: (err) => {
         this.isSavingBill = false;
-        this.billFormError = err?.error?.message || 'Could not save billing record.';
+        const errors = err?.error?.errors;
+        const firstErr = errors && typeof errors === 'object' ? errors[Object.keys(errors)[0]]?.[0] : null;
+        this.billFormError = firstErr || err?.error?.message || 'Could not save billing record.';
         this.cdr.markForCheck();
       },
     });

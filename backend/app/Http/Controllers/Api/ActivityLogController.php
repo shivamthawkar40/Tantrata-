@@ -21,6 +21,23 @@ class ActivityLogController extends Controller
             $query->whereDate('created_at', $request->string('date')->toString());
         }
 
+        if ($request->filled('actor') && $request->string('actor')->toString() !== 'all') {
+            $actorFilter = trim($request->string('actor')->toString());
+            if (strtolower($actorFilter) === 'admin') {
+                $query->where(function ($sub) {
+                    $sub->where('actor', 'like', '%(Admin)%')
+                        ->orWhere('actor', 'like', '%(Super Admin)%')
+                        ->orWhere('actor', 'Admin');
+                });
+            } else {
+                $query->where(function ($sub) use ($actorFilter) {
+                    $sub->where('actor', $actorFilter)
+                        ->orWhere('actor', 'like', $actorFilter . ' (%)')
+                        ->orWhere('actor', 'like', $actorFilter . '%');
+                });
+            }
+        }
+
         if ($request->filled('search')) {
             $q = '%' . $request->string('search')->toString() . '%';
             $query->where(function ($sub) use ($q) {
@@ -41,6 +58,9 @@ class ActivityLogController extends Controller
                     $log->action_type = $log->action_type === 'Admin Login' ? 'Staff Login' : 'Staff Logout';
                 }
             }
+            $meta = is_array($log->meta) ? $log->meta : [];
+            $log->setAttribute('changes', $meta['changes'] ?? []);
+            $log->setAttribute('total_quoted', $meta['total_quoted'] ?? null);
             return $log;
         });
 

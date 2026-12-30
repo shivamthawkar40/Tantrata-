@@ -252,14 +252,23 @@
       </div>
 
       <div class="page-title-row" [class.no-subtitle]="!activeEntry.subtitle">
-        <div>
+        <div class="page-title-meta">
           <h1>{{ activeEntry.label }}</h1>
           <p class="subtitle" *ngIf="activeEntry.subtitle">{{ activeEntry.subtitle }}</p>
+        </div>
+        <div class="page-title-actions" *ngIf="showShellAddService">
+          <button
+            type="button"
+            class="shell-add-service-btn"
+            (click)="triggerAddService()"
+          >
+            <i class="pi pi-plus"></i> Add Service
+          </button>
         </div>
       </div>
     </header>
 
-    <main class="content">
+    <main class="content" [class.services-route]="activeEntry.route === '/services'">
       <router-outlet></router-outlet>
     </main>
   </div>
@@ -298,16 +307,17 @@
 
   <!-- Mobile Fixed Bottom Navigation Bar -->
   <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
-    <button
+    <a
       *ngFor="let tab of visibleMobileBottomTabs; trackBy: trackByRoute"
-      type="button"
+      [routerLink]="tab.route"
+      routerLinkActive="active"
+      [routerLinkActiveOptions]="{ exact: true }"
       class="bottom-nav-btn"
-      [class.active]="isRouteActive(tab.route)"
-      (click)="navigate(tab.route)"
+      (click)="onBottomNavTap(tab.route)"
     >
       <i [class]="tab.icon"></i>
       <span>{{ tab.label }}</span>
-    </button>
+    </a>
     <button
       type="button"
       class="bottom-nav-btn"

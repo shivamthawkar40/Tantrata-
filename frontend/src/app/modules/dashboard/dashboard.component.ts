@@ -1,6 +1,7 @@
 import { Component, OnInit, OnDestroy, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
@@ -54,9 +55,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private animTimer: any = null;
   private highlightTimer: any = null;
   private countRafId: number | null = null;
+  private loadSub?: Subscription;
 
   dashboard: any = null;
   isLoading = true;
+  loadError = '';
   velocityAnimated = false;
   waveHover = false;
 
@@ -97,23 +100,30 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.loadSub?.unsubscribe();
     if (this.animTimer) clearTimeout(this.animTimer);
     if (this.highlightTimer) clearTimeout(this.highlightTimer);
     if (this.countRafId !== null) cancelAnimationFrame(this.countRafId);
   }
 
-  load(): void {
+  load(force = false): void {
+    this.loadSub?.unsubscribe();
     this.isLoading = true;
-    this.api.getDashboard().subscribe({
+    this.loadError = '';
+    this.loadSub = this.api.getDashboard(force).subscribe({
       next: (res: any) => {
-        this.dashboard = res || {};
+        this.dashboard = res && typeof res === 'object' ? res : {};
+        this.loadError = '';
         this.computeLiveState();
         this.isLoading = false;
         this.triggerAnimations();
         this.cdr.markForCheck();
       },
-      error: () => {
+      error: (err: any) => {
         this.isLoading = false;
+        if (!this.dashboard) {
+          this.loadError = err?.error?.message || 'Could not reach the backend API. Please check your connection and try again.';
+        }
         this.cdr.markForCheck();
       },
     });
@@ -253,7 +263,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private triggerAnimations(): void {
     const reduced =
       typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      (window.innerWidth < 768 ||
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
     if (reduced) {
       this.velocityAnimated = true;

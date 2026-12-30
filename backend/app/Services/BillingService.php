@@ -2,16 +2,19 @@
 
 namespace App\Services;
 
+use App\Http\Controllers\Api\DashboardController;
 use App\Models\Billing;
 use App\Models\Project;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class BillingService
 {
     public function list(array $filters = []): Collection
     {
-        $query = Billing::with(['client', 'service'])->latest('billing_date');
+        $query = Billing::with(['client', 'service', 'project'])->latest('billing_date');
 
         if (!empty($filters['status'])) {
             $query->where('status', $filters['status']);
@@ -26,8 +29,12 @@ class BillingService
 
     public function create(array $data): Billing
     {
+        if (empty($data['payment_date']) && (($data['status'] ?? null) === 'paid')) {
+            $data['payment_date'] = $data['billing_date'] ?? now()->toDateString();
+        }
         $this->assertWithinProjectBalance($data);
         $billing = Billing::create($data);
+        Cache::forget(DashboardController::CACHE_KEY);
 
         return $billing->load(['client', 'service']);
     }
@@ -36,11 +43,17 @@ class BillingService
     {
         $this->assertWithinProjectBalance($data, $billing);
 
-        if (($data['status'] ?? null) === 'paid' && !$billing->paid_at) {
-            $data['paid_at'] = now();
+        if (($data['status'] ?? null) === 'paid') {
+            if (!$billing->paid_at) {
+                $data['paid_at'] = now();
+            }
+            if (empty($data['payment_date']) && empty($billing->payment_date)) {
+                $data['payment_date'] = $data['billing_date'] ?? $billing->billing_date?->toDateString() ?? now()->toDateString();
+            }
         }
 
         $billing->update($data);
+        Cache::forget(DashboardController::CACHE_KEY);
 
         return $billing->load(['client', 'service']);
     }
@@ -55,7 +68,9 @@ class BillingService
         $billing->update([
             'status' => 'paid',
             'paid_at' => now(),
+            'payment_date' => $billing->payment_date ?: now()->toDateString(),
         ]);
+        Cache::forget(DashboardController::CACHE_KEY);
 
         return $billing->load(['client', 'service']);
     }
@@ -63,6 +78,7 @@ class BillingService
     public function delete(Billing $billing): void
     {
         $billing->delete();
+        Cache::forget(DashboardController::CACHE_KEY);
     }
 
     private function assertWithinProjectBalance(array $data, ?Billing $exclude = null): void
@@ -115,6 +131,15 @@ class BillingService
 
         if ($amount > $remaining + 0.001) {
             $formatted = $this->formatInrAmount($remaining);
+            Log::warning('Billing rejected: amount exceeds project remaining balance', [
+                'project_id' => $project->id,
+                'client_id' => $project->client_id,
+                'amount' => $amount,
+                'quoted' => $quoted,
+                'already_paid' => $alreadyPaid,
+                'remaining' => $remaining,
+                'exclude_billing_id' => $exclude?->id,
+            ]);
             throw ValidationException::withMessages([
                 'amount' => ["Payment amount cannot exceed the remaining balance of ₹{$formatted}."],
             ]);

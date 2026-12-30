@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject, ChangeDetectorRef, Input } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, ChangeDetectorRef, ChangeDetectionStrategy, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -14,6 +14,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
 import { SearchService } from '../../services/search.service';
+import { PageActionService } from '../../services/page-action.service';
 import { capitalizeFirst } from '../../shared/validation';
 import { CapitalizeFirstDirective } from '../../shared/capitalize-first.directive';
 
@@ -51,16 +52,20 @@ interface ServiceDecorated {
   ],
   templateUrl: './services.component.html',
   styleUrl: './services.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ServicesComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private router = inject(Router);
   auth = inject(AuthService);
   private searchService = inject(SearchService);
+  private pageActionService = inject(PageActionService);
   private cdr = inject(ChangeDetectorRef);
   private messageService = inject(MessageService);
   private confirmationService = inject(ConfirmationService);
   private searchSub?: Subscription;
+  private addActionSub?: Subscription;
+  private loadSub?: Subscription;
   private countRafId: number | null = null;
 
   @Input() searchQuery = '';
@@ -128,18 +133,27 @@ export class ServicesComponent implements OnInit, OnDestroy {
       this.updateFilteredServices();
       this.cdr.markForCheck();
     });
+    this.addActionSub = this.pageActionService.addService$.subscribe(() => {
+      if (this.auth.canAdd('services')) {
+        this.openServiceModal();
+        this.cdr.markForCheck();
+      }
+    });
     this.loadServices();
   }
 
   ngOnDestroy(): void {
     this.searchSub?.unsubscribe();
+    this.addActionSub?.unsubscribe();
+    this.loadSub?.unsubscribe();
     if (this.countRafId !== null) {
       cancelAnimationFrame(this.countRafId);
     }
   }
 
   loadServices(): void {
-    this.api.getServices().subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.api.getServices().subscribe({
       next: (res) => {
         this.services = Array.isArray(res) ? res : [];
         this.computeStats(true);
@@ -298,7 +312,8 @@ export class ServicesComponent implements OnInit, OnDestroy {
 
     const reduced =
       typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      (window.innerWidth < 768 ||
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     if (reduced) {
       this.displayTotalServices = total;
       this.displayActiveServices = active;

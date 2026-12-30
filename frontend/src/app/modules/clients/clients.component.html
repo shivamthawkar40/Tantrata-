@@ -132,7 +132,7 @@
             <th pSortableColumn="name">Client Name <p-sortIcon field="name"></p-sortIcon></th>
             <th pSortableColumn="phone">Phone Number <p-sortIcon field="phone"></p-sortIcon></th>
             <th pSortableColumn="_dueAmount" class="text-right">Due Amount <p-sortIcon field="_dueAmount"></p-sortIcon></th>
-            <th class="text-right" style="width: 78px;">Actions</th>
+            <th class="text-right" style="width: 112px;">Actions</th>
           </tr>
         </ng-template>
         <ng-template #body let-c>
@@ -146,6 +146,20 @@
               <div class="client-cell">
                 <span class="avatar">{{ c._initials }}</span>
                 <span class="client-name">{{ c.name }}</span>
+                <span
+                  *ngIf="c.is_locked && !isClientUnlockedInSession(c)"
+                  class="lock-status-pill is-locked"
+                  title="Locked — PIN required"
+                >
+                  <i class="pi pi-lock"></i>
+                </span>
+                <span
+                  *ngIf="c.is_locked && isClientUnlockedInSession(c)"
+                  class="lock-status-pill is-unlocked"
+                  title="Unlocked for this session"
+                >
+                  <i class="pi pi-lock-open"></i>
+                </span>
                 <span *ngIf="c._isPinnedMatch" class="match-pill">Match</span>
               </div>
             </td>
@@ -161,6 +175,16 @@
             </td>
             <td class="text-right" (click)="$event.stopPropagation()">
               <div class="row-actions">
+                <button
+                  *ngIf="auth.isAdmin"
+                  type="button"
+                  class="icon-btn lock-action-btn"
+                  [class.is-locked]="c.is_locked"
+                  [title]="c.is_locked ? 'Client Lock Settings' : 'Lock Client & Set PIN'"
+                  (click)="openLockModal(c, $event)"
+                >
+                  <i [class]="c.is_locked ? 'pi pi-shield' : 'pi pi-lock'"></i>
+                </button>
                 <button
                   type="button"
                   class="icon-btn chevron-btn"
@@ -214,6 +238,25 @@
                         <span class="pill-label">Remaining</span>
                         <span class="pill-val tabular-nums">{{ clientTotalDue | inr }}</span>
                       </div>
+                      <button
+                        *ngIf="selectedClientHistory.is_locked"
+                        type="button"
+                        class="relock-pill-btn"
+                        title="Lock client view again"
+                        (click)="relockClient(selectedClientHistory, $event)"
+                      >
+                        <i class="pi pi-lock"></i> Re-lock
+                      </button>
+                      <button
+                        *ngIf="auth.isAdmin"
+                        type="button"
+                        class="icon-btn lock-action-btn"
+                        [class.is-locked]="selectedClientHistory.is_locked"
+                        [title]="selectedClientHistory.is_locked ? 'Client Lock Settings' : 'Lock Client & Set PIN'"
+                        (click)="openLockModal(selectedClientHistory, $event)"
+                      >
+                        <i [class]="selectedClientHistory.is_locked ? 'pi pi-shield' : 'pi pi-lock'"></i>
+                      </button>
                       <button type="button" class="icon-btn" title="Collapse" (click)="closeClientDetail()">
                         <i class="pi pi-times"></i>
                       </button>
@@ -532,16 +575,18 @@
                         <ng-template #body let-p>
                           <tr class="billing-row" [class.expanded]="expandedBillingProjectId === p.id" (click)="toggleBillingHistory(p)">
                             <td class="project-link-cell">
-                              <i class="pi" [ngClass]="expandedBillingProjectId === p.id ? 'pi-chevron-down' : 'pi-chevron-right'"></i>
-                              <span>{{ p.project_name || 'Untitled Project' }}</span>
+                              <div class="project-link-inner">
+                                <i class="pi" [ngClass]="expandedBillingProjectId === p.id ? 'pi-chevron-down' : 'pi-chevron-right'"></i>
+                                <span>{{ p.project_name || 'Untitled Project' }}</span>
+                              </div>
                             </td>
-                            <td class="whitespace-nowrap">
+                            <td class="whitespace-nowrap tabular-nums">
                               <span class="date-with-auto">
                                 <span class="tabular-nums">{{ getCachedProjectMeta(p).startDateLabel }}</span>
                                 <app-auto-set-badge *ngIf="getCachedProjectMeta(p).autoStartDate"></app-auto-set-badge>
                               </span>
                             </td>
-                            <td class="whitespace-nowrap">
+                            <td class="whitespace-nowrap tabular-nums">
                               <span class="date-with-auto">
                                 <span class="tabular-nums">{{ getCachedProjectMeta(p).dueDateLabel }}</span>
                                 <app-auto-set-badge *ngIf="getCachedProjectMeta(p).autoDueDate"></app-auto-set-badge>
@@ -557,14 +602,13 @@
                                 {{ getCachedProjectMeta(p).billingStatus }}
                               </span>
                             </td>
-                            <td class="text-right" (click)="$event.stopPropagation()">
+                            <td class="text-right whitespace-nowrap" (click)="$event.stopPropagation()">
                               <div class="row-actions">
                                 <button
-                                  *ngIf="getCachedProjectMeta(p).isFullPaid"
                                   type="button"
                                   class="icon-btn invoice"
-                                  title="View Paid Invoice"
-                                  (click)="openPaidInvoice(p, $event)"
+                                  title="View Invoice"
+                                  (click)="openInvoicePreview(p, undefined, $event)"
                                 >
                                   <i class="pi pi-file-pdf"></i>
                                 </button>
@@ -654,13 +698,16 @@
                                           <td class="col-notes"><span class="missed-pill">Due: {{ b.monthLabel }}</span></td>
                                           <td class="col-actions text-right">
                                             <div class="row-actions">
+                                              <button type="button" class="icon-btn invoice" title="View Due Invoice" (click)="openInvoicePreview(p, b, $event)">
+                                                <i class="pi pi-file-pdf"></i>
+                                              </button>
                                               <button type="button" class="icon-btn email" title="Email Due Notice" (click)="sendEmailForProject(p, b, $event)">
                                                 <i class="pi pi-envelope"></i>
                                               </button>
                                               <button type="button" class="icon-btn whatsapp" title="WhatsApp Due Notice" (click)="openWhatsAppForProject(p, b, $event)">
                                                 <i class="pi pi-whatsapp"></i>
                                               </button>
-                                              <button *ngIf="getCachedProjectMeta(p).canAddPayment && (auth.canAdd('billings') || auth.canAdd('clients'))" type="button" class="icon-btn success" title="Record Payment" (click)="openAddPaymentModal(p, $event)">
+                                              <button *ngIf="getCachedProjectMeta(p).canAddPayment && (auth.canAdd('billings') || auth.canAdd('clients'))" type="button" class="icon-btn success" title="Record Payment" (click)="openAddPaymentModal(p, $event, b)">
                                                 <i class="pi pi-plus"></i>
                                               </button>
                                             </div>
@@ -740,6 +787,20 @@
           <div class="m-client-identity">
             <div class="m-client-name-row">
               <span class="m-client-name">{{ c.name }}</span>
+              <span
+                *ngIf="c.is_locked && !isClientUnlockedInSession(c)"
+                class="lock-status-pill is-locked"
+                title="Locked — PIN required"
+              >
+                <i class="pi pi-lock"></i>
+              </span>
+              <span
+                *ngIf="c.is_locked && isClientUnlockedInSession(c)"
+                class="lock-status-pill is-unlocked"
+                title="Unlocked for this session"
+              >
+                <i class="pi pi-lock-open"></i>
+              </span>
               <span *ngIf="c._isPinnedMatch" class="match-pill">Match</span>
             </div>
             <span class="m-client-phone tabular-nums">{{ c._formattedPhone }}</span>
@@ -768,6 +829,26 @@
               </div>
 
               <ng-container *ngIf="selectedClientHistory">
+                <div *ngIf="selectedClientHistory.is_locked || auth.isAdmin" class="m-lock-bar">
+                  <button
+                    *ngIf="selectedClientHistory.is_locked"
+                    type="button"
+                    class="relock-pill-btn"
+                    (click)="relockClient(selectedClientHistory, $event)"
+                  >
+                    <i class="pi pi-lock"></i> Re-lock
+                  </button>
+                  <button
+                    *ngIf="auth.isAdmin"
+                    type="button"
+                    class="relock-pill-btn manage"
+                    (click)="openLockModal(selectedClientHistory, $event)"
+                  >
+                    <i [class]="selectedClientHistory.is_locked ? 'pi pi-shield' : 'pi pi-lock'"></i>
+                    {{ selectedClientHistory.is_locked ? 'Lock Settings' : 'Lock Client' }}
+                  </button>
+                </div>
+
                 <!-- 3-Column Financial Summary Strip (full unclipped ₹ formatting) -->
                 <div class="m-fin-strip">
                   <div class="m-fin-box neutral">
@@ -1078,7 +1159,7 @@
                         </div>
 
                         <div class="m-bill-actions" (click)="$event.stopPropagation()">
-                          <button *ngIf="bMeta.isFullPaid" type="button" class="icon-btn invoice" title="View Paid Invoice" (click)="openPaidInvoice(p, $event)">
+                          <button type="button" class="icon-btn invoice" title="View Invoice" (click)="openInvoicePreview(p, undefined, $event)">
                             <i class="pi pi-file-pdf"></i>
                           </button>
                           <button type="button" class="icon-btn email" title="Send Email Summary" [disabled]="sendingEmailKey === 'proj-' + p.id" (click)="sendEmailForProject(p, undefined, $event)">
@@ -1120,9 +1201,10 @@
                                       </div>
                                       <div class="m-hist-sub missed-text tabular-nums">Due: {{ b._formattedDueDate }} &bull; Monthly</div>
                                       <div class="m-hist-actions">
+                                        <button type="button" class="icon-btn invoice" title="View Due Invoice" (click)="openInvoicePreview(p, b, $event)"><i class="pi pi-file-pdf"></i></button>
                                         <button type="button" class="icon-btn email" (click)="sendEmailForProject(p, b, $event)"><i class="pi pi-envelope"></i></button>
                                         <button type="button" class="icon-btn whatsapp" (click)="openWhatsAppForProject(p, b, $event)"><i class="pi pi-whatsapp"></i></button>
-                                        <button *ngIf="bMeta.canAddPayment && (auth.canAdd('billings') || auth.canAdd('clients'))" type="button" class="icon-btn success" (click)="openAddPaymentModal(p, $event)"><i class="pi pi-plus"></i></button>
+                                        <button *ngIf="bMeta.canAddPayment && (auth.canAdd('billings') || auth.canAdd('clients'))" type="button" class="icon-btn success" (click)="openAddPaymentModal(p, $event, b)"><i class="pi pi-plus"></i></button>
                                       </div>
                                     </ng-container>
 
@@ -1137,6 +1219,7 @@
                                         <span *ngIf="b.notes"> &bull; {{ b.notes }}</span>
                                       </div>
                                       <div class="m-hist-actions">
+                                        <button type="button" class="icon-btn invoice" title="View Due Invoice" (click)="openInvoicePreview(p, b, $event)"><i class="pi pi-file-pdf"></i></button>
                                         <button type="button" class="icon-btn email" (click)="sendEmailForProject(p, b, $event)"><i class="pi pi-envelope"></i></button>
                                         <button type="button" class="icon-btn whatsapp" (click)="openWhatsAppForProject(p, b, $event)"><i class="pi pi-whatsapp"></i></button>
                                         <button *ngIf="auth.canEdit('billings') || auth.canEdit('clients')" type="button" class="icon-btn" (click)="openEditPaymentEntry(b._rawRef || b, p, $event)"><i class="pi pi-pencil"></i></button>
@@ -1283,7 +1366,12 @@
           ></p-select>
         </div>
         <div class="kv-field">
-          <label>Assign to Staff</label>
+          <div class="label-inline-action">
+            <label>Assign to Staff</label>
+            <button type="button" class="quick-add-service-btn" (click)="openQuickStaffModal()" title="Add new staff">
+              <i class="pi pi-plus"></i> Add Staff
+            </button>
+          </div>
           <p-select
             [options]="staffSelectOptions"
             [(ngModel)]="projectForm.staff_id"
@@ -1468,9 +1556,14 @@
             [style]="{ width: '100%' }"
           ></p-select>
         </div>
+        <div class="kv-field kv-full">
+          <label>Payment Date (DD/MM/YYYY) <span class="req-star">*</span></label>
+          <app-date-input [(ngModel)]="paymentEntryForm.payment_date" [required]="true"></app-date-input>
+          <span class="field-hint-msg">Actual date received (tracks early vs. late payment).</span>
+        </div>
         <div class="kv-field" [class.kv-full]="paymentEntryForm.frequency === 'one_time'">
           <label class="label-with-auto">
-            <span>{{ paymentEntryForm.frequency === 'one_time' ? 'Payment Date' : 'Payment Start Date' }}</span>
+            <span>{{ paymentEntryForm.frequency === 'one_time' ? 'Billing Date' : 'Payment Start Date' }}</span>
             <app-auto-set-badge *ngIf="paymentAutoStart && paymentEntryForm.frequency !== 'one_time'"></app-auto-set-badge>
           </label>
           <app-date-input [(ngModel)]="paymentEntryForm.billing_date" (ngModelChange)="onPaymentStartDateChange(true)"></app-date-input>
@@ -1541,43 +1634,224 @@
     </div>
   </p-dialog>
 
-  <!-- PAID INVOICE PREVIEW MODAL (Only for Full Paid Projects) -->
+  <!-- QUICK ADD STAFF MODAL (Stacked above Add Project) -->
   <p-dialog
-    header="Paid Invoice Preview"
+    header="Add Staff"
+    [(visible)]="showQuickStaffModal"
+    [modal]="true"
+    appendTo="body"
+    [baseZIndex]="1400"
+    [style]="{ width: '28rem', maxWidth: '95vw' }"
+    [draggable]="false"
+    [resizable]="false"
+  >
+    <div class="modal-form">
+      <div *ngIf="quickStaffError" class="form-error-banner">{{ quickStaffError }}</div>
+      <div class="kv-field">
+        <label>Staff Name <span class="req-star">*</span></label>
+        <input
+          pInputText
+          appCapitalizeFirst
+          [(ngModel)]="quickStaffForm.name"
+          (ngModelChange)="quickStaffError = ''"
+          placeholder="e.g. Amit Verma"
+        />
+      </div>
+      <div class="modal-grid">
+        <div class="kv-field">
+          <label>Phone (+91)</label>
+          <div class="phone-input-group">
+            <span class="phone-prefix">+91</span>
+            <p-inputmask
+              [(ngModel)]="quickStaffForm.phone"
+              mask="99999 99999"
+              placeholder="98765 43210"
+              [autoClear]="false"
+              [style]="{ width: '100%' }"
+            ></p-inputmask>
+          </div>
+        </div>
+        <div class="kv-field">
+          <label>Role</label>
+          <p-select
+            [options]="quickStaffRoleOptions"
+            [(ngModel)]="quickStaffForm.role"
+            optionLabel="label"
+            optionValue="value"
+            appendTo="body"
+            [style]="{ width: '100%' }"
+          ></p-select>
+        </div>
+      </div>
+      <div class="kv-field">
+        <label>Email</label>
+        <input pInputText type="email" [(ngModel)]="quickStaffForm.email" placeholder="amit@tantrata.com" />
+      </div>
+      <div class="modal-grid">
+        <div class="kv-field">
+          <label>Password <span class="req-star">*</span></label>
+          <input pInputText type="password" [(ngModel)]="quickStaffForm.password" autocomplete="new-password" placeholder="Min 6 chars" />
+        </div>
+        <div class="kv-field">
+          <label>Confirm Password <span class="req-star">*</span></label>
+          <input pInputText type="password" [(ngModel)]="quickStaffForm.password_confirmation" autocomplete="new-password" placeholder="Re-enter" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="showQuickStaffModal = false" [disabled]="isSavingQuickStaff"></p-button>
+        <p-button label="Save &amp; Select" icon="pi pi-check" (onClick)="saveQuickStaff()" [loading]="isSavingQuickStaff" [disabled]="isSavingQuickStaff"></p-button>
+      </div>
+    </div>
+  </p-dialog>
+
+  <!-- INVOICE PREVIEW MODAL (Paid / Full Project Summary / Single Due) -->
+  <p-dialog
+    [header]="invoiceTitle"
     [visible]="!!invoiceProject"
     (visibleChange)="!($event) && (invoiceProject = null)"
     [modal]="true"
     appendTo="body"
-    [style]="{ width: '38rem', maxWidth: '95vw' }"
+    [style]="{ width: '44rem', maxWidth: '96vw' }"
     [draggable]="false"
     [resizable]="false"
   >
-    <div *ngIf="invoiceProject && invoiceMeta" class="invoice-preview-box">
-      <div class="inv-head-bar">
-        <div>
-          <div class="inv-brand">Tantrata Solution Pvt. Ltd.</div>
-          <div class="inv-proj">{{ invoiceProject.project_name }}</div>
+    <div *ngIf="invoiceProject && invoiceMeta" class="inv-modern-wrap">
+      <div class="inv-modern-header">
+        <div class="inv-brand-row">
+          <div class="inv-logo-mark">T</div>
+          <div>
+            <div class="inv-modern-eyebrow">Tantrata Solution Pvt. Ltd.</div>
+            <div class="inv-modern-title">
+              {{ invoiceMode === 'paid' ? 'PAID INVOICE' : (invoiceMode === 'due' ? 'DUE INVOICE' : 'INVOICE') }}
+            </div>
+            <div class="inv-modern-ref tabular-nums">
+              Ref: {{ invoiceRef }} &bull; Issued: {{ invoiceIssueDate }}
+              <ng-container *ngIf="invoiceMode !== 'paid'">
+                &bull; Due: {{ invoiceMode === 'due' ? (invoiceDueRow?._formattedDueDate || '-') : (invoiceMeta.dueDateLabel || '-') }}
+              </ng-container>
+            </div>
+          </div>
         </div>
-        <span class="inv-paid-stamp">FULL PAID</span>
+        <span class="inv-status-pill" [ngClass]="invoiceStatusClass">{{ invoiceStatusLabel }}</span>
       </div>
-      <div class="inv-meta-grid">
-        <div><span>Client</span><strong>{{ selectedClientHistory?.name }}</strong></div>
-        <div><span>Service</span><strong>{{ invoiceMeta.serviceType }}</strong></div>
-        <div><span>Frequency</span><strong>{{ invoiceMeta.frequencyLabel }}</strong></div>
-        <div><span>Total Quoted</span><strong class="tabular-nums">{{ invoiceMeta.quoted | inr }}</strong></div>
-        <div><span>Total Paid</span><strong class="tabular-nums" style="color: #047857;">{{ invoiceMeta.paid | inr }}</strong></div>
-        <div><span>Remaining</span><strong class="tabular-nums">{{ 0 | inr }}</strong></div>
-      </div>
-      <div *ngIf="invoiceHistory.length" class="inv-mini-list">
-        <div *ngFor="let r of invoiceHistory" class="inv-mini-row">
-          <span class="tabular-nums">{{ r._displayDate }}</span>
-          <span>{{ r._freqLabel }}</span>
-          <strong class="tabular-nums">{{ r.amount | inr }}</strong>
+
+      <div class="inv-modern-grid">
+        <div class="inv-modern-card">
+          <div class="inv-card-lbl">Billed To</div>
+          <strong>{{ selectedClientHistory?.name || 'Client' }}</strong>
+          <span *ngIf="selectedClientHistory?.company_name">{{ selectedClientHistory.company_name }}</span>
+          <span *ngIf="selectedClientHistory?.phone">{{ selectedClientHistory.phone }}</span>
+          <span *ngIf="selectedClientHistory?.email">{{ selectedClientHistory.email }}</span>
         </div>
+        <div class="inv-modern-card">
+          <div class="inv-card-lbl">Project Summary</div>
+          <strong>{{ invoiceProject.project_name || 'Project' }}</strong>
+          <span class="inv-teal-txt">{{ invoiceMeta.serviceType }}</span>
+          <span>Frequency: {{ invoiceMeta.frequencyLabel }}</span>
+          <span *ngIf="invoiceMode === 'due' && invoiceDueRow?._formattedDueDate" class="inv-due-txt">
+            Due Date: {{ invoiceDueRow._formattedDueDate }}
+          </span>
+          <span *ngIf="invoiceMode !== 'due'">
+            {{ invoiceMeta.startDateLabel }} &rarr; {{ invoiceMeta.dueDateLabel }}
+          </span>
+        </div>
+      </div>
+
+      <div class="inv-modern-table-wrap">
+        <table class="inv-modern-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Description / Cycle</th>
+              <th>Frequency</th>
+              <th class="text-right">Amount</th>
+              <th class="text-center">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <ng-container *ngIf="invoiceMode === 'due' && invoiceDueRow">
+              <tr>
+                <td class="whitespace-nowrap tabular-nums">{{ invoiceDueRow._formattedDueDate || '-' }}</td>
+                <td>Due: {{ invoiceDueRow.monthLabel || 'Cycle' }}</td>
+                <td>{{ invoiceMeta.frequencyLabel || 'Monthly' }}</td>
+                <td class="text-right whitespace-nowrap tabular-nums inv-due-txt">{{ invoiceRemaining | inr }}</td>
+                <td class="text-center"><span class="inv-row-pill st-unpaid">DUE</span></td>
+              </tr>
+            </ng-container>
+            <ng-container *ngIf="invoiceMode !== 'due'">
+              <tr *ngFor="let r of invoiceHistory">
+                <td class="whitespace-nowrap tabular-nums">{{ r.isMissedPlaceholder ? ('Due: ' + r._formattedDueDate) : r._displayDate }}</td>
+                <td>{{ r.isMissedPlaceholder ? ('Due: ' + r.monthLabel) : (r.notes || r._monthInfo?.label || 'Payment Received') }}</td>
+                <td>{{ r._freqLabel || invoiceMeta.frequencyLabel || '-' }}</td>
+                <td class="text-right whitespace-nowrap tabular-nums"><strong>{{ (r.amount || 0) | inr }}</strong></td>
+                <td class="text-center">
+                  <span class="inv-row-pill" [ngClass]="r.isMissedPlaceholder ? 'st-unpaid' : 'st-paid'">
+                    {{ r.isMissedPlaceholder ? 'DUE' : 'PAID' }}
+                  </span>
+                </td>
+              </tr>
+              <tr *ngIf="!invoiceHistory.length">
+                <td class="whitespace-nowrap tabular-nums">{{ invoiceMeta.startDateLabel || invoiceIssueDate || '-' }}</td>
+                <td><strong>{{ invoiceProject.project_name || 'Project' }}</strong> &mdash; {{ invoiceMeta.serviceType || 'Service' }}</td>
+                <td>{{ invoiceMeta.frequencyLabel || '-' }}</td>
+                <td class="text-right whitespace-nowrap tabular-nums"><strong>{{ (invoiceMeta.quoted || 0) | inr }}</strong></td>
+                <td class="text-center">
+                  <span class="inv-row-pill" [ngClass]="invoiceStatusClass">{{ invoiceStatusLabel }}</span>
+                </td>
+              </tr>
+            </ng-container>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Balanced 2-Column Summary Section (Left: UPI & Terms, Right: Totals) -->
+      <div class="inv-summary-grid">
+        <div class="inv-pay-info-card" [class.is-clear]="invoiceMode === 'paid' || invoiceRemaining <= 0">
+          <ng-container *ngIf="invoiceMode !== 'paid' && invoiceRemaining > 0 && invoiceUpiId; else paidClearCard">
+            <div class="inv-pay-head">
+              <span class="inv-pay-eyebrow"><i class="pi pi-wallet"></i> Pay via UPI</span>
+              <button type="button" class="inv-upi-copy-btn" (click)="copyInvoiceUpi()">
+                <i [class]="copiedUpi ? 'pi pi-check' : 'pi pi-copy'"></i>
+                {{ copiedUpi ? 'Copied' : 'Copy UPI ID' }}
+              </button>
+            </div>
+            <div class="inv-pay-upi-val">{{ invoiceUpiId }}</div>
+            <div class="inv-pay-terms">Please mention Invoice Ref <strong>{{ invoiceRef }}</strong> in UPI remarks.</div>
+          </ng-container>
+          <ng-template #paidClearCard>
+            <div class="inv-pay-eyebrow is-clear"><i class="pi pi-check-circle"></i> Payment Status</div>
+            <div class="inv-pay-clear-msg">Paid in Full &mdash; Thank You!</div>
+            <div class="inv-pay-terms">Invoice Ref: <strong>{{ invoiceRef }}</strong></div>
+          </ng-template>
+        </div>
+
+        <div *ngIf="invoiceMode === 'due'" class="inv-due-summary-box">
+          <span>Due Amount ({{ invoiceDueRow?.monthLabel || 'Cycle' }})</span>
+          <strong class="tabular-nums">{{ invoiceRemaining | inr }}</strong>
+        </div>
+
+        <div *ngIf="invoiceMode !== 'due'" class="inv-totals-box">
+          <div class="inv-tot-row">
+            <span>Total Quoted</span>
+            <strong class="tabular-nums">{{ invoiceMeta.quoted | inr }}</strong>
+          </div>
+          <div class="inv-tot-row is-paid">
+            <span>Total Paid</span>
+            <strong class="tabular-nums">{{ invoiceMeta.paid | inr }}</strong>
+          </div>
+          <div class="inv-tot-row" [ngClass]="invoiceRemaining > 0 ? 'is-due' : 'is-paid'">
+            <span>Balance Due</span>
+            <strong class="tabular-nums">{{ invoiceRemaining | inr }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="inv-modern-note">
+        Thank you for your business! &bull; Tantrata Solution Pvt. Ltd.
       </div>
     </div>
     <ng-template #footer>
-      <div class="inv-footer-actions">
+      <div class="inv-dual-footer">
         <p-button
           label="Close"
           severity="secondary"
@@ -1585,26 +1859,212 @@
           styleClass="inv-close-btn"
           (onClick)="invoiceProject = null"
         ></p-button>
-        <div class="inv-footer-right">
+        <div class="inv-dual-actions">
           <p-button
-            [label]="isSendingInvoiceEmail ? 'Sending...' : 'Send'"
+            [label]="isSendingInvoiceEmail ? 'Sending...' : 'Send Email'"
+            icon="pi pi-envelope"
+            [outlined]="true"
+            styleClass="inv-email-btn inv-compact-btn"
+            [loading]="isSendingInvoiceEmail"
+            [disabled]="isSendingInvoiceEmail || isSendingInvoiceBoth"
+            (onClick)="sendPaidInvoiceEmail()"
+          ></p-button>
+          <p-button
+            label="Send WhatsApp"
+            icon="pi pi-whatsapp"
+            [outlined]="true"
+            styleClass="inv-wa-btn inv-compact-btn"
+            [disabled]="isSendingInvoiceEmail || isSendingInvoiceBoth"
+            (onClick)="sendInvoiceWhatsApp(true)"
+          ></p-button>
+          <p-button
+            [label]="isSendingInvoiceBoth ? 'Sending...' : 'Send Both'"
             icon="pi pi-send"
             [outlined]="true"
-            styleClass="inv-send-btn"
-            [loading]="isSendingInvoiceEmail"
-            [disabled]="isSendingInvoiceEmail"
-            (onClick)="sendPaidInvoiceEmail()"
+            styleClass="inv-both-btn inv-compact-btn"
+            [loading]="isSendingInvoiceBoth"
+            [disabled]="isSendingInvoiceBoth || isSendingInvoiceEmail"
+            (onClick)="sendInvoiceBoth()"
           ></p-button>
           <p-button
             [label]="isDownloadingInvoicePdf ? 'Saving...' : 'Save PDF'"
             icon="pi pi-download"
-            styleClass="inv-save-btn"
+            styleClass="inv-save-btn inv-compact-btn"
             [loading]="isDownloadingInvoicePdf"
-            [disabled]="isDownloadingInvoicePdf"
+            [disabled]="isDownloadingInvoicePdf || isSendingInvoiceBoth"
             (onClick)="downloadPaidInvoicePdf()"
           ></p-button>
         </div>
       </div>
     </ng-template>
+  </p-dialog>
+
+  <!-- ENTER PIN TO UNLOCK CLIENT MODAL -->
+  <p-dialog
+    header="Enter PIN to Unlock"
+    [visible]="!!pinPromptClient"
+    (visibleChange)="!($event) && closePinPrompt()"
+    [modal]="true"
+    appendTo="body"
+    [style]="{ width: '24rem', maxWidth: '95vw' }"
+    [draggable]="false"
+    [resizable]="false"
+  >
+    <form *ngIf="pinPromptClient" (ngSubmit)="submitPinPrompt()" class="lock-modal-form" [class.shake-error]="pinPromptShake" novalidate>
+      <div class="lock-modal-sub">
+        <i class="pi pi-lock"></i>
+        <span>Enter the 4–6 digit PIN to open <strong>{{ pinPromptClient.name }}</strong>.</span>
+      </div>
+      <div class="kv-field">
+        <label>Security PIN <span class="req-star">*</span></label>
+        <div class="pin-input-wrap">
+          <input
+            pInputText
+            [type]="pinPromptShow ? 'text' : 'password'"
+            inputmode="numeric"
+            maxlength="6"
+            autocomplete="off"
+            [(ngModel)]="pinPromptInput"
+            name="clientUnlockPin"
+            (ngModelChange)="pinPromptError = ''"
+            placeholder="••••"
+            class="pin-code-input"
+            [class.input-invalid]="!!pinPromptError"
+          />
+          <button
+            type="button"
+            class="pin-eye-btn"
+            (click)="pinPromptShow = !pinPromptShow"
+            [attr.aria-label]="pinPromptShow ? 'Hide PIN' : 'Show PIN'"
+          >
+            <i [class]="pinPromptShow ? 'pi pi-eye-slash' : 'pi pi-eye'"></i>
+          </button>
+        </div>
+        <span *ngIf="pinPromptError" class="field-error-msg">{{ pinPromptError }}</span>
+      </div>
+      <div class="modal-actions">
+        <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="closePinPrompt()" [disabled]="isVerifyingPin"></p-button>
+        <p-button type="submit" label="Unlock" icon="pi pi-lock-open" [loading]="isVerifyingPin" [disabled]="isVerifyingPin"></p-button>
+      </div>
+    </form>
+  </p-dialog>
+
+  <!-- ADMIN LOCK CLIENT & SETTINGS MODAL -->
+  <p-dialog
+    [header]="lockModalClient?.is_locked ? 'Client Lock Settings' : 'Lock Client & Set PIN'"
+    [visible]="!!lockModalClient"
+    (visibleChange)="!($event) && closeLockModal()"
+    [modal]="true"
+    appendTo="body"
+    [style]="{ width: '30rem', maxWidth: '95vw' }"
+    [draggable]="false"
+    [resizable]="false"
+  >
+    <div *ngIf="lockModalClient" class="lock-modal-form">
+      <div class="lock-modal-sub">
+        <i [class]="lockModalClient.is_locked ? 'pi pi-shield' : 'pi pi-lock'"></i>
+        <span>
+          <strong>{{ lockModalClient.name }}</strong>
+          {{ lockModalClient.is_locked ? ' — Manage lock PIN, staff visibility, or remove lock.' : ' — Set a custom 4–6 digit PIN to protect this client.' }}
+        </span>
+      </div>
+
+      <div *ngIf="lockModalError" class="form-error-banner">{{ lockModalError }}</div>
+
+      <div class="lock-section-box">
+        <div class="lock-section-title">{{ lockModalClient.is_locked ? 'Change PIN' : 'Set Security PIN' }}</div>
+        <div class="modal-grid">
+          <div class="kv-field">
+            <label>New PIN (4–6 digits) <span class="req-star">*</span></label>
+            <div class="pin-input-wrap">
+              <input
+                pInputText
+                [type]="lockPinShow ? 'text' : 'password'"
+                inputmode="numeric"
+                maxlength="6"
+                autocomplete="new-password"
+                [(ngModel)]="lockPinInput"
+                (ngModelChange)="lockModalError = ''"
+                placeholder="4–6 digits"
+                class="pin-code-input"
+              />
+              <button type="button" class="pin-eye-btn" (click)="lockPinShow = !lockPinShow">
+                <i [class]="lockPinShow ? 'pi pi-eye-slash' : 'pi pi-eye'"></i>
+              </button>
+            </div>
+          </div>
+          <div class="kv-field">
+            <label>Confirm PIN <span class="req-star">*</span></label>
+            <input
+              pInputText
+              [type]="lockPinShow ? 'text' : 'password'"
+              inputmode="numeric"
+              maxlength="6"
+              autocomplete="new-password"
+              [(ngModel)]="lockPinConfirm"
+              (ngModelChange)="lockModalError = ''"
+              placeholder="Re-enter PIN"
+              class="pin-code-input"
+            />
+          </div>
+        </div>
+        <div class="lock-section-actions">
+          <p-button
+            [label]="lockModalClient.is_locked ? 'Update PIN' : 'Lock Client'"
+            [icon]="lockModalClient.is_locked ? 'pi pi-key' : 'pi pi-lock'"
+            size="small"
+            styleClass="lock-primary-btn"
+            [loading]="isSavingLock"
+            [disabled]="isSavingLock"
+            (onClick)="saveLockPin()"
+          ></p-button>
+        </div>
+      </div>
+
+      <div *ngIf="lockModalClient.is_locked" class="lock-section-box">
+        <div class="lock-section-title">Staff Access Permissions</div>
+        <div *ngIf="lockPermissionsLoading" class="lock-perm-note">Loading staff list...</div>
+        <div *ngIf="!lockPermissionsLoading && !lockStaffPermissions.length" class="lock-perm-note">
+          No staff members found. Admins always have access.
+        </div>
+        <div *ngIf="!lockPermissionsLoading && lockStaffPermissions.length" class="lock-perm-list">
+          <label *ngFor="let st of lockStaffPermissions" class="lock-perm-row">
+            <input type="checkbox" [(ngModel)]="st.can_view" />
+            <div class="lock-perm-meta">
+              <strong>{{ st.name }}</strong>
+              <span *ngIf="st.email">{{ st.email }}</span>
+            </div>
+            <span class="lock-perm-badge" [class.allowed]="st.can_view">
+              {{ st.can_view ? 'Allowed' : 'Hidden' }}
+            </span>
+          </label>
+        </div>
+        <div *ngIf="lockStaffPermissions.length" class="lock-section-actions">
+          <p-button
+            label="Save Access"
+            icon="pi pi-check"
+            size="small"
+            styleClass="lock-primary-btn"
+            [loading]="lockPermissionsSaving"
+            [disabled]="lockPermissionsSaving"
+            (onClick)="saveLockPermissions()"
+          ></p-button>
+        </div>
+      </div>
+
+      <div *ngIf="lockModalClient.is_locked" class="lock-danger-zone">
+        <span>Permanently unlock this client and clear its PIN &amp; staff overrides.</span>
+        <p-button
+          label="Remove Lock"
+          icon="pi pi-lock-open"
+          size="small"
+          severity="danger"
+          [outlined]="true"
+          [loading]="isRemovingLock"
+          [disabled]="isRemovingLock"
+          (onClick)="removeClientLock()"
+        ></p-button>
+      </div>
+    </div>
   </p-dialog>
 </section>

@@ -6,11 +6,11 @@
 }
 
 .bento-card {
-  background: #FBFEFE;
-  border: 1px solid #DCECEC;
-  border-radius: 14px;
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 12px;
   padding: 10px 14px;
-  box-shadow: 0 2px 8px -6px rgba(27, 154, 170, 0.14);
+  box-shadow: 0 2px 8px -6px rgba(15, 23, 42, 0.08);
   min-width: 0;
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
@@ -240,14 +240,14 @@
   gap: 8px;
   padding: 5px 8px;
   border-radius: 9px;
-  background: #F4FAFA;
-  border: 1px solid #DCECEC;
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
   cursor: pointer;
   font-family: inherit;
   text-align: left;
   transition: background-color 0.16s ease, transform 0.16s ease;
 }
-.const-row:hover { background: #E6F7F7; transform: translateX(2px); }
+.const-row:hover { background: #F1F5F9; transform: translateX(2px); }
 
 .const-avatar {
   width: 26px;
@@ -305,12 +305,12 @@
   padding: 4px 8px;
   min-height: 34px;
   border-radius: 9px;
-  background: #F8FCFC;
-  border: 1px solid #DCECEC;
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
   cursor: pointer;
   transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
 }
-.slim-row:hover { background: #EEF7F7; border-color: #9DD6D6; transform: translateY(-1px); }
+.slim-row:hover { background: #F1F5F9; border-color: #94A3B8; transform: translateY(-1px); }
 .slim-row.is-highlighted { background: #E6F7F7; border-color: #2DA9A9; box-shadow: 0 0 0 2px rgba(45, 169, 169, 0.28); }
 
 .day-circle {
@@ -376,57 +376,119 @@
 }
 @media (max-width: 767.98px) {
   .dash-bento {
-    gap: 10px;
+    gap: 14px;
   }
 
   .top-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    grid-template-columns: 1fr;
+    gap: 14px;
   }
 
   .cashflow-card {
     grid-column: 1 / -1;
-    min-height: 136px;
+    width: 100%;
+    min-height: 140px;
+    padding: 13px 15px;
   }
 
-  .radar-card,
-  .const-card {
-    min-height: 142px;
-    padding: 9px 10px;
+  .radar-card {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 196px;
+    padding: 14px 16px 12px;
+    overflow: hidden;
+  }
+
+  .radar-card .compact-head {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+
+  .radar-card .compact-head > div {
+    min-width: 0;
+  }
+
+  .radar-card .pill-sky {
+    flex-shrink: 0;
   }
 
   .radar-wrap {
-    height: 92px;
+    width: 100%;
+    max-width: 320px;
+    height: 128px;
+    margin: 2px auto 4px;
+    padding: 0 12px;
+    overflow: visible;
+    box-sizing: border-box;
   }
 
-  .radar-card .eyebrow,
+  .radar-svg {
+    width: 100%;
+    max-width: 280px;
+    height: 100%;
+    margin: 0 auto;
+    overflow: visible;
+  }
+
+  .orbit-pill {
+    padding: 2.5px 8px;
+    font-size: 10px;
+    z-index: 3;
+  }
+
+  .radar-caption {
+    font-size: 10.5px;
+    margin-top: 2px;
+  }
+
+  .const-card {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 0;
+    padding: 13px 15px;
+  }
+
+  .velocity-card {
+    padding: 13px 15px;
+  }
+
+  .radar-card .eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+
   .const-card .eyebrow {
-    font-size: 8.8px;
-    letter-spacing: 0.03em;
+    font-size: 10px;
+    letter-spacing: 0.05em;
   }
 
   .const-row {
-    padding: 4px 6px;
-    gap: 6px;
+    padding: 6px 8px;
+    gap: 8px;
   }
 
   .const-avatar {
-    width: 22px;
-    height: 22px;
-    font-size: 8.5px;
+    width: 26px;
+    height: 26px;
+    font-size: 9.5px;
   }
 
   .const-name {
-    font-size: 10.5px;
+    font-size: 12px;
   }
 
   .const-sub {
-    font-size: 9px;
+    font-size: 10px;
   }
 
   .teal-new-pill {
-    padding: 2px 7px;
-    font-size: 9.5px;
+    padding: 3px 10px;
+    font-size: 10.5px;
   }
 
   .vel-subcards {
@@ -477,7 +539,7 @@
   }
 
   .bento-card {
-    animation: dashMobileUp 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: dashMobileUp 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 }
 
@@ -488,7 +550,7 @@
 }
 
 @keyframes dashMobileUp {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0.96; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {

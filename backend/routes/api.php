@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BillingController;
 use App\Http\Controllers\Api\ClientController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\LeadController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Controllers\Api\ProjectServiceController;
@@ -27,8 +28,14 @@ Route::middleware('auth.token')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('module.perm:dashboard');
 
     Route::post('/billings/send-project-email', [BillingController::class, 'sendProjectEmail'])->middleware('module.perm:billings,clients');
+    Route::post('/invoices/send-both', [BillingController::class, 'sendInvoiceBoth'])->middleware('module.perm:billings,clients');
     Route::patch('/billings/{billing}/mark-paid', [BillingController::class, 'markPaid'])->middleware('module.perm:billings,clients');
     Route::apiResource('billings', BillingController::class)->middleware('module.perm:billings,clients,projects,dashboard,notifications');
+    Route::post('/clients/{client}/lock', [ClientController::class, 'lock'])->middleware('module.perm:clients');
+    Route::post('/clients/{client}/verify-pin', [ClientController::class, 'verifyPin'])->middleware('module.perm:clients,projects,billings');
+    Route::post('/clients/{client}/unlock', [ClientController::class, 'unlock'])->middleware('module.perm:clients');
+    Route::get('/clients/{client}/permissions', [ClientController::class, 'permissions'])->middleware('module.perm:clients');
+    Route::post('/clients/{client}/permissions', [ClientController::class, 'updatePermissions'])->middleware('module.perm:clients');
     Route::apiResource('clients', ClientController::class)->middleware('module.perm:clients,projects,billings,notifications,dashboard');
     Route::apiResource('services', ServiceController::class)->middleware('module.perm:services,projects,clients,notifications');
     Route::apiResource('projects', ProjectController::class)->middleware('module.perm:projects,clients,billings,notifications');
@@ -61,6 +68,10 @@ Route::middleware('auth.token')->group(function () {
     Route::get('/notifications', [NotificationController::class, 'index']);
     Route::patch('/notifications/mark-all-read', [NotificationController::class, 'markAllRead']);
     Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markRead']);
+
+    // Lead Generation
+    Route::post('/leads/{lead}/convert-to-client', [LeadController::class, 'convertToClient'])->middleware('module.perm:leads');
+    Route::apiResource('leads', LeadController::class)->middleware('module.perm:leads');
 
     // Activity Log (read-only audit trail — delete/clear disabled)
     Route::get('/activity-logs', [ActivityLogController::class, 'index'])->middleware('module.perm:activity-log');

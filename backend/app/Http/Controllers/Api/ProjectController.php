@@ -22,6 +22,11 @@ class ProjectController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $projects = $this->projectService->list($request->only(['client_id', 'service_id', 'payment_plan']));
+        $user = $request->user();
+        if ($user && !$user->isAdmin()) {
+            $visibleIds = \App\Models\Client::visibleTo($user)->pluck('id')->all();
+            $projects = $projects->filter(fn ($p) => in_array((int) $p->client_id, $visibleIds, true))->values();
+        }
 
         return ProjectResource::collection($projects);
     }

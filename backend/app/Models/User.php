@@ -58,6 +58,7 @@ class User extends Authenticatable
             'staff' => 'staff',
             'billings', 'billing', 'billing & renewals', 'billing and renewals' => 'billings',
             'notifications', 'notification', 'reminders', 'notifications & reminders', 'notifications and reminders' => 'notifications',
+            'leads', 'lead', 'lead-generation', 'lead_generation', 'lead generation' => 'leads',
             'activity-log', 'activity_log', 'activity log', 'activity logs' => 'activity-log',
             default => $v,
         };
@@ -72,7 +73,7 @@ class User extends Authenticatable
     {
         $allModules = [
             'dashboard', 'clients', 'services', 'projects',
-            'staff', 'billings', 'notifications', 'activity-log',
+            'staff', 'billings', 'notifications', 'leads', 'activity-log',
         ];
         if ($this->isAdmin()) {
             $map = [];

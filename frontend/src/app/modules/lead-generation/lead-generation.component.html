@@ -1,0 +1,277 @@
+<section class="leads-wrap">
+  <!-- KPI Summary Strip -->
+  <div class="leads-kpi-grid">
+    <div class="leads-kpi neutral">
+      <span class="lk-label">Total Leads</span>
+      <strong class="lk-val tabular-nums">{{ totalLeads }}</strong>
+    </div>
+    <div class="leads-kpi info">
+      <span class="lk-label">New</span>
+      <strong class="lk-val tabular-nums">{{ newCount }}</strong>
+    </div>
+    <div class="leads-kpi warn">
+      <span class="lk-label">Qualified / Proposal</span>
+      <strong class="lk-val tabular-nums">{{ qualifiedCount }}</strong>
+    </div>
+    <div class="leads-kpi success">
+      <span class="lk-label">Converted</span>
+      <strong class="lk-val tabular-nums">{{ convertedCount }}</strong>
+    </div>
+    <div class="leads-kpi teal">
+      <span class="lk-label">Pipeline Value</span>
+      <strong class="lk-val tabular-nums">{{ pipelineValue | inr }}</strong>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="leads-toolbar">
+      <div class="leads-filters">
+        <div class="search-input-wrap">
+          <i class="pi pi-search"></i>
+          <input
+            pInputText
+            [(ngModel)]="localSearch"
+            (ngModelChange)="applyFilters()"
+            placeholder="Search leads..."
+            class="search-compact"
+          />
+        </div>
+
+        <p-select
+          [options]="statusFilterOptions"
+          [(ngModel)]="statusFilter"
+          optionLabel="label"
+          optionValue="value"
+          appendTo="body"
+          (onChange)="loadLeads()"
+          [style]="{ minWidth: '145px' }"
+        ></p-select>
+
+        <p-select
+          [options]="sourceFilterOptions"
+          [(ngModel)]="sourceFilter"
+          optionLabel="label"
+          optionValue="value"
+          appendTo="body"
+          (onChange)="loadLeads()"
+          [style]="{ minWidth: '145px' }"
+        ></p-select>
+
+        <p-select
+          [options]="staffFilterOptions"
+          [(ngModel)]="staffFilter"
+          optionLabel="label"
+          optionValue="value"
+          appendTo="body"
+          (onChange)="loadLeads()"
+          [style]="{ minWidth: '145px' }"
+        ></p-select>
+
+        <p-button
+          *ngIf="localSearch || statusFilter !== 'all' || sourceFilter !== 'all' || staffFilter !== 'all'"
+          label="Clear"
+          severity="secondary"
+          [text]="true"
+          size="small"
+          (onClick)="clearFilters()"
+        ></p-button>
+      </div>
+
+      <p-button
+        *ngIf="auth.canAdd('leads')"
+        label="Add Lead"
+        icon="pi pi-plus"
+        size="small"
+        styleClass="lead-add-btn"
+        (onClick)="openAddLead()"
+      ></p-button>
+    </div>
+
+    <div *ngIf="isLoading && !leads.length" class="empty-state">
+      <i class="pi pi-spin pi-spinner" style="margin-right: 0.4rem;"></i> Loading leads...
+    </div>
+
+    <div *ngIf="!isLoading && !filteredLeads.length" class="empty-state">
+      No leads found. Click <strong>+ Add Lead</strong> to capture your first lead.
+    </div>
+
+    <!-- Desktop Table -->
+    <div *ngIf="filteredLeads.length" class="leads-desktop-table">
+      <p-table
+        [value]="filteredLeads"
+        dataKey="id"
+        [paginator]="filteredLeads.length > 15"
+        [rows]="15"
+        styleClass="p-datatable-sm p-datatable-striped"
+      >
+        <ng-template #header>
+          <tr>
+            <th>Lead Name</th>
+            <th class="whitespace-nowrap">Phone</th>
+            <th>Service Interest</th>
+            <th class="whitespace-nowrap">Source</th>
+            <th class="text-right whitespace-nowrap">Est. Value</th>
+            <th class="whitespace-nowrap">Follow-Up</th>
+            <th class="whitespace-nowrap">Assigned</th>
+            <th class="whitespace-nowrap">Status</th>
+            <th class="text-right whitespace-nowrap">Actions</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-l>
+          <tr>
+            <td>
+              <div class="lead-name-cell">
+                <strong>{{ l.name }}</strong>
+                <span *ngIf="l.company_name" class="lead-sub">{{ l.company_name }}</span>
+              </div>
+            </td>
+            <td class="whitespace-nowrap tabular-nums">{{ l.phone }}</td>
+            <td>{{ l.service_interest || '—' }}</td>
+            <td><span class="service-pill">{{ l.source || 'Website' }}</span></td>
+            <td class="text-right whitespace-nowrap tabular-nums"><strong>{{ formatEst(l.estimated_value) }}</strong></td>
+            <td class="whitespace-nowrap tabular-nums">{{ l.follow_up_date ? (l.follow_up_date | ddmmyyyy) : '—' }}</td>
+            <td class="whitespace-nowrap">{{ l.assigned_user?.name || 'Unassigned' }}</td>
+            <td class="whitespace-nowrap">
+              <p-tag [value]="l.status" [severity]="getStatusSeverity(l.status)"></p-tag>
+            </td>
+            <td class="text-right whitespace-nowrap">
+              <div class="lead-actions">
+                <button type="button" class="icon-btn" title="Call" (click)="callLead(l)">
+                  <i class="pi pi-phone"></i>
+                </button>
+                <button type="button" class="icon-btn whatsapp" title="WhatsApp" (click)="openWhatsAppLead(l)">
+                  <i class="pi pi-whatsapp"></i>
+                </button>
+                <button
+                  *ngIf="auth.canEdit('leads')"
+                  type="button"
+                  class="icon-btn convert-btn"
+                  [title]="l.status === 'Converted' ? 'Open Client' : 'Convert to Client'"
+                  (click)="convertLead(l)"
+                >
+                  <i [class]="l.status === 'Converted' ? 'pi pi-external-link' : 'pi pi-user-plus'"></i>
+                </button>
+                <button *ngIf="auth.canEdit('leads')" type="button" class="icon-btn" title="Edit" (click)="openEditLead(l)">
+                  <i class="pi pi-pencil"></i>
+                </button>
+                <button *ngIf="auth.canDelete('leads')" type="button" class="icon-btn danger" title="Delete" (click)="deleteLead(l)">
+                  <i class="pi pi-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+
+    <!-- Mobile Cards -->
+    <div *ngIf="filteredLeads.length" class="leads-mobile-cards">
+      <article *ngFor="let l of filteredLeads; trackBy: trackById" class="lead-m-card">
+        <div class="lmc-top">
+          <div>
+            <strong>{{ l.name }}</strong>
+            <div class="lead-sub">{{ l.phone }}<span *ngIf="l.company_name"> &bull; {{ l.company_name }}</span></div>
+          </div>
+          <p-tag [value]="l.status" [severity]="getStatusSeverity(l.status)"></p-tag>
+        </div>
+        <div class="lmc-meta">
+          <span class="service-pill">{{ l.source || 'Website' }}</span>
+          <span *ngIf="l.service_interest">{{ l.service_interest }}</span>
+          <strong *ngIf="l.estimated_value" class="tabular-nums">{{ l.estimated_value | inr }}</strong>
+        </div>
+        <div class="lmc-foot">
+          <span class="lead-sub">
+            {{ l.assigned_user?.name || 'Unassigned' }}
+            <span *ngIf="l.follow_up_date"> &bull; Follow-up: {{ l.follow_up_date | ddmmyyyy }}</span>
+          </span>
+          <div class="lead-actions">
+            <button type="button" class="icon-btn" title="Call" (click)="callLead(l)"><i class="pi pi-phone"></i></button>
+            <button type="button" class="icon-btn whatsapp" title="WhatsApp" (click)="openWhatsAppLead(l)"><i class="pi pi-whatsapp"></i></button>
+            <button *ngIf="auth.canEdit('leads')" type="button" class="icon-btn convert-btn" [title]="l.status === 'Converted' ? 'Open Client' : 'Convert to Client'" (click)="convertLead(l)">
+              <i [class]="l.status === 'Converted' ? 'pi pi-external-link' : 'pi pi-user-plus'"></i>
+            </button>
+            <button *ngIf="auth.canEdit('leads')" type="button" class="icon-btn" title="Edit" (click)="openEditLead(l)"><i class="pi pi-pencil"></i></button>
+            <button *ngIf="auth.canDelete('leads')" type="button" class="icon-btn danger" title="Delete" (click)="deleteLead(l)"><i class="pi pi-trash"></i></button>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+
+  <!-- ADD / EDIT LEAD MODAL -->
+  <p-dialog
+    [header]="editingLeadId ? 'Edit Lead' : 'Add Lead'"
+    [(visible)]="showLeadModal"
+    [modal]="true"
+    appendTo="body"
+    [style]="{ width: '34rem', maxWidth: '95vw' }"
+    [draggable]="false"
+    [resizable]="false"
+  >
+    <form (ngSubmit)="saveLead()" class="lead-modal-form" novalidate>
+      <div *ngIf="leadFormError" class="form-error-banner">{{ leadFormError }}</div>
+
+      <div class="lead-grid-2">
+        <div class="lead-field">
+          <label>Lead Name <span class="req-star">*</span></label>
+          <input pInputText [(ngModel)]="leadForm.name" name="lName" placeholder="e.g. Rajesh Verma" />
+        </div>
+        <div class="lead-field">
+          <label>Company Name</label>
+          <input pInputText [(ngModel)]="leadForm.company_name" name="lCompany" placeholder="Optional" />
+        </div>
+        <div class="lead-field">
+          <label>Phone <span class="req-star">*</span></label>
+          <input pInputText [(ngModel)]="leadForm.phone" name="lPhone" placeholder="10-digit mobile" />
+        </div>
+        <div class="lead-field">
+          <label>Email</label>
+          <input pInputText type="email" [(ngModel)]="leadForm.email" name="lEmail" placeholder="name@company.com" />
+        </div>
+        <div class="lead-field">
+          <label>Service Interest</label>
+          <input pInputText [(ngModel)]="leadForm.service_interest" name="lService" placeholder="e.g. Website Development" />
+        </div>
+        <div class="lead-field">
+          <label>Estimated Value (&#8377;)</label>
+          <p-inputnumber
+            [(ngModel)]="leadForm.estimated_value"
+            name="lValue"
+            mode="currency"
+            currency="INR"
+            locale="en-IN"
+            [min]="0"
+            placeholder="0.00"
+            [style]="{ width: '100%' }"
+          ></p-inputnumber>
+        </div>
+        <div class="lead-field">
+          <label>Source</label>
+          <p-select [options]="sourceOptions" [(ngModel)]="leadForm.source" name="lSource" optionLabel="label" optionValue="value" appendTo="body" [style]="{ width: '100%' }"></p-select>
+        </div>
+        <div class="lead-field">
+          <label>Status</label>
+          <p-select [options]="statusOptions" [(ngModel)]="leadForm.status" name="lStatus" optionLabel="label" optionValue="value" appendTo="body" [style]="{ width: '100%' }"></p-select>
+        </div>
+        <div class="lead-field">
+          <label>Follow-Up Date</label>
+          <app-date-input [(ngModel)]="leadForm.follow_up_date" name="lFollowUp"></app-date-input>
+        </div>
+        <div class="lead-field">
+          <label>Assigned Staff</label>
+          <p-select [options]="staffSelectOptions" [(ngModel)]="leadForm.assigned_to" name="lStaff" optionLabel="label" optionValue="value" appendTo="body" [style]="{ width: '100%' }"></p-select>
+        </div>
+      </div>
+
+      <div class="lead-field">
+        <label>Notes</label>
+        <textarea class="crm-textarea" rows="2" [(ngModel)]="leadForm.notes" name="lNotes" placeholder="Discussion summary or next steps..."></textarea>
+      </div>
+
+      <div class="lead-modal-actions">
+        <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="showLeadModal = false" [disabled]="isSavingLead"></p-button>
+        <p-button type="submit" [label]="editingLeadId ? 'Update Lead' : 'Save Lead'" icon="pi pi-check" styleClass="lock-primary-btn" [loading]="isSavingLead" [disabled]="isSavingLead"></p-button>
+      </div>
+    </form>
+  </p-dialog>
+</section>

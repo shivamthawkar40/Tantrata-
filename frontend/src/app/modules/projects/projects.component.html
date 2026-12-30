@@ -141,7 +141,7 @@
                 r="19"
                 class="pc-ring-fg"
                 [style.stroke-dasharray]="ringCircumference"
-                [style.stroke-dashoffset]="getCardRingOffset(p)"
+                [style.stroke-dashoffset]="barsAnimated ? p._ringOffset : ringCircumference"
               />
             </svg>
             <span class="pc-ring-pct tabular-nums">{{ p._paidPct }}%</span>
@@ -379,34 +379,47 @@
           <!-- STEP 1: ONE-LINE PROJECT DETAILS + INLINE SERVICES ACCORDION -->
           <form *ngIf="projectModalStep === 1" (ngSubmit)="saveProject()" style="display: flex; flex-direction: column; gap: 1rem;">
             <div class="proj-form-strip">
-              <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label for="projName" class="proj-field-label">Project Name</label>
-                <input pInputText appCapitalizeFirst id="projName" [(ngModel)]="newProject.project_name" (ngModelChange)="projectNameError = ''" [class.input-invalid]="!!projectNameError" name="projName" placeholder="e.g. E-commerce Site" style="width: 100%;" />
+              <div style="display: flex; flex-direction: column; gap: 0.25rem;" [class.shake-error]="projectNameShake">
+                <label for="projName" class="proj-field-label">Project Name <span class="req-star">*</span></label>
+                <input
+                  pInputText
+                  appCapitalizeFirst
+                  id="projName"
+                  [(ngModel)]="newProject.project_name"
+                  (ngModelChange)="projectNameError = ''; projectNameShake = false"
+                  [class.input-invalid]="!!projectNameError"
+                  name="projName"
+                  placeholder="e.g. E-commerce Site"
+                  style="width: 100%;"
+                />
                 <span *ngIf="projectNameError" class="field-error-msg">{{ projectNameError }}</span>
               </div>
 
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
-                  <label for="projClient" class="proj-field-label">Client</label>
+                  <label for="projClient" class="proj-field-label">Client <span class="req-star">*</span></label>
                   <span (click)="showQuickClientModal = true" class="proj-quick-add">+ New</span>
                 </div>
                 <p-select
                   inputId="projClient"
                   [options]="clients"
                   [(ngModel)]="newProject.client_id"
+                  (onChange)="projectClientError = ''"
                   name="projClient"
                   optionLabel="name"
                   optionValue="id"
                   placeholder="Select Client"
                   [filter]="true"
                   appendTo="body"
+                  [styleClass]="projectClientError ? 'input-invalid' : ''"
                   [style]="{ width: '100%' }"
                 ></p-select>
+                <span *ngIf="projectClientError" class="field-error-msg">{{ projectClientError }}</span>
               </div>
 
-              <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+              <div style="display: flex; flex-direction: column; gap: 0.25rem;" [class.shake-error]="projectServicesShake">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
-                  <label for="projService" class="proj-field-label">Services</label>
+                  <label for="projService" class="proj-field-label">Services <span class="req-star">*</span></label>
                   <span (click)="showQuickServiceModal = true" class="proj-quick-add">+ New</span>
                 </div>
                 <p-multiselect
@@ -420,9 +433,11 @@
                   placeholder="Select Services"
                   [filter]="true"
                   appendTo="body"
-                  (onChange)="onProjectServiceChange(); buildStep2Services()"
+                  [styleClass]="projectServicesError ? 'input-invalid' : ''"
+                  (onChange)="projectServicesError = ''; projectServicesShake = false; onProjectServiceChange(); buildStep2Services()"
                   [style]="{ width: '100%' }"
                 ></p-multiselect>
+                <span *ngIf="projectServicesError" class="field-error-msg">{{ projectServicesError }}</span>
               </div>
 
               <div style="display: flex; flex-direction: column; gap: 0.25rem;">
@@ -501,7 +516,10 @@
                   <td colspan="8" style="background: var(--bg-hover); padding: 1rem;">
                     <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.75rem; margin-bottom: 0.75rem;">
                       <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                        <label style="font-size: 0.72rem; font-weight: 600; color: var(--text-muted);">Assigned Staff</label>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px;">
+                          <label style="font-size: 0.72rem; font-weight: 600; color: var(--text-muted);">Assign to Staff</label>
+                          <span (click)="openQuickStaffModal(item)" class="proj-quick-add">+ Add Staff</span>
+                        </div>
                         <p-select [options]="staff" [(ngModel)]="item.staff_id" [name]="'accStaff' + i" optionLabel="name" optionValue="id" placeholder="Select Staff" [showClear]="true" [filter]="true" appendTo="body" [style]="{ width: '100%' }"></p-select>
                       </div>
                       <div style="display: flex; flex-direction: column; gap: 0.25rem;">
@@ -1186,6 +1204,57 @@
       <div style="display: flex; justify-content: flex-end; gap: 0.45rem;">
         <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="showQuickServiceModal = false"></p-button>
         <p-button type="submit" label="Save Service" icon="pi pi-check" [disabled]="isSubmitting" [loading]="isSubmitting"></p-button>
+      </div>
+    </form>
+  </p-dialog>
+
+  <!-- QUICK ADD STAFF MODAL (Stacked above Add Project) -->
+  <p-dialog
+    header="Add Staff"
+    [(visible)]="showQuickStaffModal"
+    [modal]="true"
+    appendTo="body"
+    [baseZIndex]="1400"
+    [style]="{ width: '28rem', maxWidth: '95vw' }"
+    [draggable]="false"
+    [resizable]="false"
+  >
+    <form (ngSubmit)="saveQuickStaff()" style="display: flex; flex-direction: column; gap: 0.75rem; padding-top: 0.35rem;" novalidate>
+      <div *ngIf="quickStaffError" class="form-error-banner">{{ quickStaffError }}</div>
+      <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+        <label style="font-size: 0.8rem; font-weight: 600;">Staff Name <span class="req-star">*</span></label>
+        <input pInputText appCapitalizeFirst [(ngModel)]="quickStaffForm.name" (ngModelChange)="quickStaffError = ''" name="qstName" placeholder="e.g. Amit Verma" style="width: 100%;" />
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+        <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+          <label style="font-size: 0.8rem; font-weight: 600;">Phone (+91)</label>
+          <div class="phone-input-group">
+            <span class="phone-prefix">+91</span>
+            <p-inputmask [(ngModel)]="quickStaffForm.phone" name="qstPhone" mask="99999 99999" placeholder="98765 43210" [autoClear]="false" [style]="{ width: '100%' }"></p-inputmask>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+          <label style="font-size: 0.8rem; font-weight: 600;">Role</label>
+          <p-select [options]="quickStaffRoleOptions" [(ngModel)]="quickStaffForm.role" name="qstRole" optionLabel="label" optionValue="value" appendTo="body" [style]="{ width: '100%' }"></p-select>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+        <label style="font-size: 0.8rem; font-weight: 600;">Email</label>
+        <input pInputText type="email" [(ngModel)]="quickStaffForm.email" name="qstEmail" placeholder="amit@tantrata.com" style="width: 100%;" />
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+        <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+          <label style="font-size: 0.8rem; font-weight: 600;">Password <span class="req-star">*</span></label>
+          <input pInputText type="password" [(ngModel)]="quickStaffForm.password" name="qstPass" autocomplete="new-password" placeholder="Min 6 chars" style="width: 100%;" />
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+          <label style="font-size: 0.8rem; font-weight: 600;">Confirm <span class="req-star">*</span></label>
+          <input pInputText type="password" [(ngModel)]="quickStaffForm.password_confirmation" name="qstPassConf" autocomplete="new-password" placeholder="Re-enter" style="width: 100%;" />
+        </div>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 0.45rem;">
+        <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="showQuickStaffModal = false" [disabled]="isSavingQuickStaff"></p-button>
+        <p-button type="submit" label="Save &amp; Select" icon="pi pi-check" [disabled]="isSavingQuickStaff" [loading]="isSavingQuickStaff"></p-button>
       </div>
     </form>
   </p-dialog>

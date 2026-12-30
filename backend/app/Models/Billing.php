@@ -17,6 +17,7 @@ class Billing extends Model
         'domain_or_project',
         'amount',
         'billing_date',
+        'payment_date',
         'renewal_date',
         'status',
         'paid_at',
@@ -26,6 +27,7 @@ class Billing extends Model
     protected $casts = [
         'amount' => 'decimal:2',
         'billing_date' => 'date:Y-m-d',
+        'payment_date' => 'date:Y-m-d',
         'renewal_date' => 'date:Y-m-d',
         'paid_at' => 'datetime',
     ];

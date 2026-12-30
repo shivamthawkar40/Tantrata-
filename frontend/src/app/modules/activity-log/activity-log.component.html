@@ -18,6 +18,7 @@
           [(ngModel)]="moduleFilter"
           optionLabel="label"
           optionValue="value"
+          appendTo="body"
           (onChange)="loadLogs()"
           [style]="{ minWidth: '160px' }"
         ></p-select>
@@ -26,8 +27,19 @@
           <app-date-input [(ngModel)]="dateFilter" (ngModelChange)="loadLogs()" placeholder="DD/MM/YYYY" [showClear]="true"></app-date-input>
         </div>
 
+        <p-select
+          [options]="staffFilterOptions"
+          [(ngModel)]="actorFilter"
+          optionLabel="label"
+          optionValue="value"
+          placeholder="All Staff"
+          appendTo="body"
+          (onChange)="loadLogs()"
+          [style]="{ minWidth: '155px' }"
+        ></p-select>
+
         <p-button
-          *ngIf="localSearch || moduleFilter !== 'all' || dateFilter"
+          *ngIf="localSearch || moduleFilter !== 'all' || dateFilter || actorFilter !== 'all'"
           label="Clear Filters"
           severity="secondary"
           [text]="true"
@@ -65,6 +77,7 @@
             <th pSortableColumn="module" class="whitespace-nowrap">Module <p-sortIcon field="module"></p-sortIcon></th>
             <th pSortableColumn="action_type" class="whitespace-nowrap">Action <p-sortIcon field="action_type"></p-sortIcon></th>
             <th pSortableColumn="actor" class="whitespace-nowrap">User / Role <p-sortIcon field="actor"></p-sortIcon></th>
+            <th class="whitespace-nowrap">Change Details</th>
             <th>Description</th>
           </tr>
         </ng-template>
@@ -76,6 +89,23 @@
               <p-tag [value]="getDisplayActionType(log)" [severity]="getActionSeverity(getDisplayActionType(log))"></p-tag>
             </td>
             <td class="actor-cell">{{ log.actor || 'Admin' }}</td>
+            <td class="changes-cell">
+              <div *ngIf="log._changes?.length; else noChanges" class="change-chips">
+                <div *ngFor="let c of log._changes" class="change-chip tabular-nums">
+                  <span class="chg-field">{{ c.field }}:</span>
+                  <ng-container *ngIf="c.from && c.to">
+                    <span class="chg-from">{{ c.from }}</span>
+                    <span class="chg-arrow">&rarr;</span>
+                    <strong class="chg-to">{{ c.to }}</strong>
+                  </ng-container>
+                  <strong *ngIf="!c.from && c.to" class="chg-to">{{ c.to }}</strong>
+                  <span *ngIf="c.from && !c.to" class="chg-del">{{ c.from }}</span>
+                </div>
+              </div>
+              <ng-template #noChanges>
+                <span class="chg-empty">&mdash;</span>
+              </ng-template>
+            </td>
             <td class="desc-cell">{{ log.description }}</td>
           </tr>
         </ng-template>
@@ -93,6 +123,18 @@
               <p-tag [value]="getDisplayActionType(log)" [severity]="getActionSeverity(getDisplayActionType(log))"></p-tag>
             </div>
             <span class="act-tl-time tabular-nums">{{ log.created_at | ddmmyyyyTime }}</span>
+          </div>
+          <div *ngIf="log._changes?.length" class="change-chips m-chips">
+            <div *ngFor="let c of log._changes" class="change-chip tabular-nums">
+              <span class="chg-field">{{ c.field }}:</span>
+              <ng-container *ngIf="c.from && c.to">
+                <span class="chg-from">{{ c.from }}</span>
+                <span class="chg-arrow">&rarr;</span>
+                <strong class="chg-to">{{ c.to }}</strong>
+              </ng-container>
+              <strong *ngIf="!c.from && c.to" class="chg-to">{{ c.to }}</strong>
+              <span *ngIf="c.from && !c.to" class="chg-del">{{ c.from }}</span>
+            </div>
           </div>
           <p class="act-tl-desc">{{ log.description }}</p>
           <div class="act-tl-actor">

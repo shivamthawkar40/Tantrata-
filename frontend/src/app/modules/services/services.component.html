@@ -1,12 +1,7 @@
 <section class="services-bento">
-  <!-- Header Row -->
-  <div class="svc-header">
-    <div>
-      <h2 class="svc-title">Services</h2>
-      <p class="svc-sub">Configure service catalog categories and billing cycles.</p>
-    </div>
+  <!-- Compact Right-Aligned Action Row (shell header already shows Services title & subtitle) -->
+  <div class="svc-header" *ngIf="auth.canAdd('services')">
     <button
-      *ngIf="auth.canAdd('services')"
       type="button"
       class="svc-add-btn"
       (click)="openServiceModal()"
@@ -105,6 +100,7 @@
           optionLabel="label"
           optionValue="value"
           placeholder="All Statuses"
+          appendTo="body"
           styleClass="svc-status-select"
         ></p-select>
 
@@ -390,19 +386,7 @@
         <span *ngIf="serviceNameError" class="field-error-msg">{{ serviceNameError }}</span>
       </div>
       <div style="display: flex; flex-direction: column; gap: 0.28rem;">
-        <label for="sDesc" style="font-weight: 600; font-size: 0.8rem;">Description</label>
-        <textarea
-          id="sDesc"
-          [(ngModel)]="newService.description"
-          name="sDesc"
-          rows="2"
-          placeholder="Short 1–2 line summary of this service category..."
-          class="p-inputtext"
-          style="width: 100%; resize: vertical; font-family: inherit;"
-        ></textarea>
-      </div>
-      <div style="display: flex; flex-direction: column; gap: 0.28rem;">
-        <label for="sCycle" style="font-weight: 600; font-size: 0.8rem;">Default Billing Cycle</label>
+        <label for="sCycle" style="font-weight: 600; font-size: 0.8rem;">Frequency</label>
         <p-select
           inputId="sCycle"
           [options]="cycleOptions"
@@ -426,6 +410,18 @@
           appendTo="body"
           [style]="{ width: '100%' }"
         ></p-select>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 0.28rem;">
+        <label for="sDesc" style="font-weight: 600; font-size: 0.8rem;">Description</label>
+        <textarea
+          id="sDesc"
+          [(ngModel)]="newService.description"
+          name="sDesc"
+          rows="2"
+          placeholder="Short 1–2 line summary of this service category..."
+          class="p-inputtext"
+          style="width: 100%; resize: vertical; font-family: inherit;"
+        ></textarea>
       </div>
       <div class="modal-actions">
         <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="showServiceModal = false"></p-button>

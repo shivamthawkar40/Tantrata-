@@ -21,15 +21,15 @@
 }
 
 .group-card {
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border: 1px solid #CBD5E1;
+  border-radius: 12px;
   overflow: hidden;
   background: #FFFFFF;
   transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 
 .group-card:hover {
-  border-color: var(--teal-border);
+  border-color: #94A3B8;
   box-shadow: var(--shadow-card-hover);
 }
 
@@ -40,18 +40,18 @@
   gap: 0.8rem;
   padding: 0.72rem 1rem;
   cursor: pointer;
-  background: var(--bg-subtle);
+  background: #F8FAFC;
   transition: background-color 0.2s ease;
   flex-wrap: wrap;
 }
 
 .group-head:hover {
-  background: #EDF7F6;
+  background: #F1F5F9;
 }
 
 .group-head.open {
-  background: #F0FDFA;
-  border-bottom: 1px solid var(--teal-border);
+  background: #E6F7F5;
+  border-bottom: 1.5px solid #0D9488;
 }
 
 .group-title-row {
@@ -234,7 +234,7 @@
     width: 36px;
     height: 36px;
     border-radius: 10px;
-    border: 1px solid #DCECEC;
+    border: 1px solid #CBD5E1;
     background: #FFFFFF;
     color: #475569;
     flex-shrink: 0;
@@ -244,14 +244,13 @@
 
   .m-filter-icon-btn.active {
     background: #E6F7F5;
-    border-color: #199A9E;
+    border-color: #0F766E;
     color: #0F766E;
   }
 
   .group-card {
-    border-radius: 14px;
-    border-color: rgba(25, 154, 158, 0.16);
-    box-shadow: 0 3px 12px -6px rgba(15, 23, 42, 0.08);
+    border-radius: 12px;
+    border-color: #CBD5E1;
   }
 
   .group-head {
@@ -288,17 +287,17 @@
     border-radius: 9px;
     padding: 6px 4px;
     background: #FFFFFF;
-    border: 1px solid #E5ECEC;
+    border: 1px solid #CBD5E1;
   }
 
   .metric-box.paid {
     background: #E9F9F1;
-    border-color: #BBEFD5;
+    border-color: #86EFAC;
   }
 
   .metric-box.pending {
     background: #FFF1EB;
-    border-color: #FCDAD0;
+    border-color: #FDBA74;
   }
 
   .metric-label {
@@ -326,9 +325,9 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     padding: 3px;
-    border-radius: 11px;
-    background: #E6F4F0;
-    border: 1px solid rgba(25, 154, 158, 0.16);
+    border-radius: 10px;
+    background: #E2E8F0;
+    border: 1px solid #CBD5E1;
   }
 
   .m-bill-seg-pill {
@@ -375,7 +374,7 @@
 
   .m-bill-card {
     background: #FFFFFF;
-    border: 1px solid #E2ECEC;
+    border: 1px solid #CBD5E1;
     border-radius: 11px;
     padding: 10px 11px;
     display: flex;
@@ -426,8 +425,8 @@
     gap: 3px;
     padding: 7px 8px;
     border-radius: 8px;
-    background: #F6FAFA;
-    border: 1px solid #E6F0F0;
+    background: #F8FAFC;
+    border: 1px solid #CBD5E1;
     font-size: 0.72rem;
     color: #475569;
   }

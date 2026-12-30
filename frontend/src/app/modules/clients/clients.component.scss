@@ -402,7 +402,6 @@
 
 .billing-row.expanded {
   background: #E6F7F5 !important;
-  box-shadow: inset 4px 0 0 #1CA99F;
 }
 
 .billing-row.expanded .project-link-cell {
@@ -550,12 +549,12 @@
 
 .summary-pill.success {
   background: #E9F9F1;
-  border-color: #C6F0DC;
+  border-color: #86EFAC;
 }
 
 .summary-pill.danger {
   background: #FFF1EB;
-  border-color: #FCDAD0;
+  border-color: #FDBA74;
 }
 
 .pill-label {
@@ -739,21 +738,25 @@
   border-radius: 999px;
   font-size: 0.69rem;
   font-weight: 600;
+  border: 1px solid transparent;
 }
 
 .badge-success {
   background: var(--color-success-bg);
   color: var(--color-success-text);
+  border-color: #6EE7B7;
 }
 
 .badge-warning {
   background: var(--color-warning-bg);
   color: var(--color-warning-text);
+  border-color: #FCD34D;
 }
 
 .badge-danger {
   background: var(--color-danger-bg);
   color: var(--color-danger-text);
+  border-color: #FCA5A5;
 }
 
 /* Projects Accordion */
@@ -862,12 +865,18 @@
 }
 
 .project-link-cell {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
+  display: table-cell;
+  vertical-align: middle !important;
   font-weight: 600;
   color: var(--text-primary);
   cursor: pointer;
+}
+
+.project-link-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  line-height: 1.25;
 }
 
 .project-link-cell i {
@@ -882,6 +891,8 @@
 
 .history-panel {
   padding: 0.7rem 0.9rem;
+  background: #F1F5F9;
+  border-left: 3px solid #0D9488;
 }
 
 .history-header {
@@ -906,17 +917,17 @@
   width: 100%;
   min-width: 680px;
   table-layout: fixed;
-  border-collapse: separate;
-  border-spacing: 0;
+  border-collapse: collapse;
   background: #FFFFFF;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  overflow: hidden;
   font-size: 0.78rem;
 }
 
 .history-table th,
 .history-table td {
-  padding: 10px 16px;
+  padding: 12px 14px;
   box-sizing: border-box;
   vertical-align: middle;
 }
@@ -927,16 +938,28 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--text-muted);
-  border-bottom: 1px solid var(--border-color);
-  background: var(--bg-table-head);
+  color: #334155;
+  border-bottom: 1.5px solid #CBD5E1;
+  background: #E2E8F0;
   white-space: nowrap;
 }
 
 .history-table td {
-  border-bottom: 1px solid var(--border-soft);
+  border-bottom: 1px solid #CBD5E1;
   color: var(--text-secondary);
   overflow-wrap: anywhere;
+}
+
+.history-table tbody tr:nth-child(even) td {
+  background: #F8FAFC;
+}
+
+.history-table tbody tr:hover td {
+  background: #F1F5F9;
+}
+
+.history-table tbody tr:last-child td {
+  border-bottom: none;
 }
 
 .history-table th.col-date,
@@ -1275,16 +1298,16 @@
     gap: 2px;
     text-align: center;
     min-width: 0;
-    border: 1px solid #E2ECEC;
+    border: 1px solid #CBD5E1;
   }
 
   .m-fin-box.neutral {
-    background: #F4F7F8;
+    background: #F8FAFC;
   }
 
   .m-fin-box.paid {
     background: #E9F9F1;
-    border-color: #BBEFD5;
+    border-color: #86EFAC;
   }
 
   .m-fin-box.paid .m-fin-val {
@@ -1293,7 +1316,7 @@
 
   .m-fin-box.remaining {
     background: #FFF1EB;
-    border-color: #FCDAD0;
+    border-color: #FDBA74;
   }
 
   .m-fin-box.remaining .m-fin-val {

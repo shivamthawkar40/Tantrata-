@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { BehaviorSubject, Observable, tap, catchError, of, firstValueFrom } from 'rxjs';
+import { resolveApiBaseUrl } from '../../environments/api-url';
 
 export type PermissionAction = 'read' | 'add' | 'edit' | 'delete';
 
@@ -33,6 +34,7 @@ export const ALL_MODULES: Array<{ key: string; label: string; route: string }> =
   { key: 'staff', label: 'Staff', route: '/staff' },
   { key: 'billings', label: 'Billing & Renewals', route: '/billings' },
   { key: 'notifications', label: 'Notifications & Reminders', route: '/notifications' },
+  { key: 'leads', label: 'Lead Generation', route: '/leads' },
   { key: 'activity-log', label: 'Activity Log', route: '/activity-log' },
 ];
 
@@ -43,7 +45,7 @@ const USER_KEY = 'tantrata_auth_user';
 export class AuthService {
   private http = inject(HttpClient);
   private router = inject(Router);
-  private baseUrl = 'http://127.0.0.1:8000/api';
+  private baseUrl = resolveApiBaseUrl();
 
   private currentUserSubject = new BehaviorSubject<AuthUser | null>(this.readStoredUser());
   readonly currentUser$ = this.currentUserSubject.asObservable();
@@ -96,6 +98,12 @@ export class AuthService {
       case 'notifications & reminders':
       case 'notifications and reminders':
         return 'notifications';
+      case 'lead':
+      case 'leads':
+      case 'lead-generation':
+      case 'lead_generation':
+      case 'lead generation':
+        return 'leads';
       case 'activity-log':
       case 'activity_log':
       case 'activity log':

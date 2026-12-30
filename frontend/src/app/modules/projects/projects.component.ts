@@ -56,6 +56,7 @@ export class ProjectsComponent implements OnInit, OnDestroy {
   private messageService = inject(MessageService);
   private confirmationService = inject(ConfirmationService);
   private searchSub?: Subscription;
+  private loadSub?: Subscription;
 
   @Input() searchQuery = '';
   localSearch = '';
@@ -69,10 +70,32 @@ export class ProjectsComponent implements OnInit, OnDestroy {
   collectedRingOffset = this.ringCircumference;
   barsAnimated = false;
   projectNameError = '';
+  projectNameShake = false;
+  projectServicesError = '';
+  projectServicesShake = false;
+  projectClientError = '';
   quickClientNameError = '';
   quickServiceNameError = '';
   serviceNameError = '';
   reminderTitleError = '';
+
+  // Quick Add Staff Modal (stacked above Add Project)
+  showQuickStaffModal = false;
+  isSavingQuickStaff = false;
+  quickStaffError = '';
+  quickStaffTargetItem: any = null;
+  quickStaffForm: any = {
+    name: '',
+    phone: '',
+    email: '',
+    password: '',
+    password_confirmation: '',
+    role: 'staff',
+  };
+  quickStaffRoleOptions = [
+    { label: 'Staff', value: 'staff' },
+    { label: 'Admin', value: 'admin' },
+  ];
 
   projects: any[] = [];
   filteredProjects: any[] = [];
@@ -195,10 +218,15 @@ export class ProjectsComponent implements OnInit, OnDestroy {
       amount: x._quoted,
       heightPct: Math.max(18, Math.round((x._quoted / maxQ) * 100)),
     }));
-    setTimeout(() => {
+    const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 768;
+    if (isMobileViewport) {
       this.barsAnimated = true;
-      this.cdr.markForCheck();
-    }, 60);
+    } else {
+      setTimeout(() => {
+        this.barsAnimated = true;
+        this.cdr.markForCheck();
+      }, 60);
+    }
 
     const q = (this.localSearch || this.searchQuery).trim().toLowerCase();
     this.filteredProjects = enriched.filter((p) => {
@@ -373,10 +401,12 @@ export class ProjectsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.searchSub?.unsubscribe();
+    this.loadSub?.unsubscribe();
   }
 
   loadAll(): void {
-    forkJoin({
+    this.loadSub?.unsubscribe();
+    this.loadSub = forkJoin({
       projects: this.api.getProjects(),
       clients: this.api.getClients(),
       services: this.api.getServices(),
@@ -657,10 +687,62 @@ export class ProjectsComponent implements OnInit, OnDestroy {
   }
 
   saveProject(): void {
+    if (this.isSubmitting) return;
     this.projectNameError = '';
-    if (this.isSubmitting || !this.newProject.client_id || !this.newProject.service_id) return;
+    this.projectServicesError = '';
+    this.projectClientError = '';
+    this.projectNameShake = false;
+    this.projectServicesShake = false;
+
     const pname = capitalizeFirst((this.newProject.project_name || '').trim());
     this.newProject.project_name = pname;
+    const hasServices =
+      (Array.isArray(this.newProject.selected_service_ids) && this.newProject.selected_service_ids.length > 0) ||
+      Number(this.newProject.service_id) > 0;
+
+    if (!pname) {
+      this.projectNameError = 'Project Name is required';
+      this.projectModalStep = 1;
+      setTimeout(() => {
+        this.projectNameShake = true;
+        const el = document.getElementById('projName') as HTMLInputElement | null;
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el?.focus();
+        this.cdr.markForCheck();
+      }, 20);
+      return;
+    }
+
+    if (!hasServices) {
+      this.projectServicesError = 'Please select at least one service';
+      this.projectModalStep = 1;
+      setTimeout(() => {
+        this.projectServicesShake = true;
+        const el = document.getElementById('projService') as HTMLElement | null;
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const focusTarget = el?.querySelector('input, [tabindex]') as HTMLElement | null;
+        (focusTarget || el)?.focus?.();
+        this.cdr.markForCheck();
+      }, 20);
+      return;
+    }
+
+    if (!this.newProject.client_id) {
+      this.projectClientError = 'Please select a client';
+      this.projectModalStep = 1;
+      setTimeout(() => {
+        const el = document.getElementById('projClient') as HTMLElement | null;
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el?.focus?.();
+        this.cdr.markForCheck();
+      }, 20);
+      return;
+    }
+
+    if (!this.newProject.service_id && this.newProject.selected_service_ids?.length) {
+      this.newProject.service_id = Number(this.newProject.selected_service_ids[0]);
+    }
+
     this.isSubmitting = true;
     const payload = {
       ...this.newProject,
@@ -851,6 +933,88 @@ export class ProjectsComponent implements OnInit, OnDestroy {
       },
       error: () => { this.isSubmitting = false; this.cdr.markForCheck(); },
     });
+  }
+
+  openQuickStaffModal(targetItem?: any): void {
+    this.quickStaffError = '';
+    this.quickStaffTargetItem = targetItem || null;
+    this.quickStaffForm = {
+      name: '',
+      phone: '',
+      email: '',
+      password: '',
+      password_confirmation: '',
+      role: 'staff',
+    };
+    this.showQuickStaffModal = true;
+  }
+
+  saveQuickStaff(): void {
+    if (this.isSavingQuickStaff) return;
+    this.quickStaffError = '';
+    const name = capitalizeFirst((this.quickStaffForm.name || '').trim());
+    const email = (this.quickStaffForm.email || '').trim();
+    const digits = extractIndianPhoneDigits(this.quickStaffForm.phone);
+    const password = this.quickStaffForm.password || '';
+    const confirm = this.quickStaffForm.password_confirmation || '';
+
+    if (!name) {
+      this.quickStaffError = 'Staff name is required.';
+      return;
+    }
+    if (digits && !/^[6-9]\d{9}$/.test(digits)) {
+      this.quickStaffError = 'Enter a valid 10-digit Indian mobile number starting with 6-9.';
+      return;
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      this.quickStaffError = 'Please enter a valid email address.';
+      return;
+    }
+    if (password.length < 6) {
+      this.quickStaffError = 'Password must be at least 6 characters.';
+      return;
+    }
+    if (password !== confirm) {
+      this.quickStaffError = 'Password confirmation does not match.';
+      return;
+    }
+
+    this.isSavingQuickStaff = true;
+    this.api
+      .createStaff({
+        name,
+        phone: digits ? `+91${digits}` : null,
+        email: email || null,
+        role: this.quickStaffForm.role || 'staff',
+        is_active: true,
+        password,
+        password_confirmation: confirm,
+      })
+      .subscribe({
+        next: (res: any) => {
+          const created = res?.data || res;
+          this.staff = [created, ...this.staff];
+          if (this.quickStaffTargetItem) {
+            this.quickStaffTargetItem.staff_id = created.id;
+          }
+          this.isSavingQuickStaff = false;
+          this.showQuickStaffModal = false;
+          this.quickStaffTargetItem = null;
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Staff Added',
+            detail: `"${created.name}" added and selected.`,
+          });
+          this.cdr.markForCheck();
+        },
+        error: (err: any) => {
+          this.isSavingQuickStaff = false;
+          const errors = err?.error?.errors;
+          const firstErr = errors && typeof errors === 'object' ? errors[Object.keys(errors)[0]]?.[0] : null;
+          this.quickStaffError = firstErr || err?.error?.message || 'Could not create staff member.';
+          this.cdr.markForCheck();
+        },
+      });
   }
 
   saveQuickService(): void {

@@ -114,8 +114,9 @@
                 <tr>
                   <th>Service</th>
                   <th>Domain / Project</th>
-                  <th pSortableColumn="billing_date" class="whitespace-nowrap">Bill Date <p-sortIcon field="billing_date"></p-sortIcon></th>
-                  <th pSortableColumn="renewal_date" class="whitespace-nowrap">Renewal Date <p-sortIcon field="renewal_date"></p-sortIcon></th>
+                  <th pSortableColumn="billing_date" class="whitespace-nowrap">Start / Bill Date <p-sortIcon field="billing_date"></p-sortIcon></th>
+                  <th pSortableColumn="payment_date" class="whitespace-nowrap">Payment Date <p-sortIcon field="payment_date"></p-sortIcon></th>
+                  <th pSortableColumn="renewal_date" class="whitespace-nowrap">Due / Renewal <p-sortIcon field="renewal_date"></p-sortIcon></th>
                   <th pSortableColumn="amount" class="text-right whitespace-nowrap">Amount <p-sortIcon field="amount"></p-sortIcon></th>
                   <th class="text-right whitespace-nowrap">Status</th>
                 </tr>
@@ -125,6 +126,7 @@
                   <td>{{ b.service?.name || ('Service #' + b.service_id) }}</td>
                   <td>{{ b.domain_or_project || '-' }}</td>
                   <td class="whitespace-nowrap tabular-nums">{{ b.billing_date | ddmmyyyy }}</td>
+                  <td class="whitespace-nowrap tabular-nums">{{ (b.payment_date || b.paid_at) ? ((b.payment_date || b.paid_at) | ddmmyyyy) : '-' }}</td>
                   <td class="whitespace-nowrap tabular-nums">{{ b.renewal_date | ddmmyyyy }}</td>
                   <td class="text-right whitespace-nowrap tabular-nums cell-strong">{{ b.amount | inr }}</td>
                   <td class="text-right whitespace-nowrap">
@@ -203,9 +205,11 @@
                   </div>
                   <div class="mbc-dates tabular-nums">
                     <i class="pi pi-calendar"></i>
-                    <span>{{ b.billing_date | ddmmyyyy }}</span>
+                    <span>Paid: {{ (b.payment_date || b.paid_at) ? ((b.payment_date || b.paid_at) | ddmmyyyy) : '-' }}</span>
                     <span>&bull;</span>
-                    <span>Renewal {{ b.renewal_date | ddmmyyyy }}</span>
+                    <span>Bill: {{ b.billing_date | ddmmyyyy }}</span>
+                    <span>&bull;</span>
+                    <span>Due: {{ b.renewal_date | ddmmyyyy }}</span>
                   </div>
                   <div class="mbc-amounts tabular-nums">
                     <strong class="mbc-hist-amt">{{ b.amount | inr }}</strong>
@@ -303,13 +307,19 @@
         </div>
       </div>
 
+      <div class="bill-field">
+        <label>Payment Date (DD/MM/YYYY) <span class="req-star">*</span></label>
+        <app-date-input [(ngModel)]="billForm.payment_date" name="bPayDate" [required]="true"></app-date-input>
+        <span class="field-hint-msg">Actual date received (tracks early vs. late payment).</span>
+      </div>
+
       <div class="bill-grid-2">
         <div class="bill-field">
-          <label>Bill Date</label>
+          <label>Payment Start / Bill Date</label>
           <app-date-input [(ngModel)]="billForm.billing_date" name="bDate"></app-date-input>
         </div>
         <div class="bill-field">
-          <label>Renewal Date</label>
+          <label>Due / Renewal Date</label>
           <app-date-input [(ngModel)]="billForm.renewal_date" name="bRenewal"></app-date-input>
         </div>
       </div>

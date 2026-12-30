@@ -1,7 +1,7 @@
-import { Component, OnInit, OnDestroy, inject, ChangeDetectorRef, HostListener, ElementRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, ChangeDetectorRef, HostListener, ElementRef, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, NavigationEnd, RouterOutlet, RouterLink } from '@angular/router';
+import { Router, NavigationEnd, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { Subscription, filter } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -14,6 +14,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { ApiService } from '../../services/api.service';
 import { AuthService, AuthUser } from '../../services/auth.service';
 import { SearchService } from '../../services/search.service';
+import { PageActionService } from '../../services/page-action.service';
 import { DdmmyyyyTimePipe } from '../../shared/date-format';
 import {
   capitalizeFirst,
@@ -38,6 +39,7 @@ interface NavEntry {
     FormsModule,
     RouterOutlet,
     RouterLink,
+    RouterLinkActive,
     ButtonModule,
     InputTextModule,
     InputMaskModule,
@@ -55,12 +57,16 @@ export class ShellComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private auth = inject(AuthService);
   private searchService = inject(SearchService);
+  private pageActionService = inject(PageActionService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private messageService = inject(MessageService);
   private confirmationService = inject(ConfirmationService);
   private elRef = inject(ElementRef);
+  private ngZone = inject(NgZone);
   private subs = new Subscription();
+  private resizeListener?: () => void;
+  private resizeTimer: ReturnType<typeof setTimeout> | null = null;
   private lastSearchIndexFetch = 0;
   private isRefreshingSearch = false;
 
@@ -89,6 +95,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   userInitials = 'AD';
   activeRoute = '/dashboard';
   activeEntry: NavEntry;
+  showShellAddService = false;
   visibleNavEntries: NavEntry[] = [];
   visibleMobileBottomTabs: Array<{ module: string; label: string; icon: string; route: string }> = [];
   visibleMobileMoreEntries: Array<{ module: string; label: string; icon: string; route: string }> = [];
@@ -115,6 +122,7 @@ export class ShellComponent implements OnInit, OnDestroy {
     { module: 'staff', label: 'Staff', icon: 'pi pi-id-card', route: '/staff', subtitle: 'Manage team members, roles, and project assignees.' },
     { module: 'billings', label: 'Billing & Renewals', icon: 'pi pi-receipt', route: '/billings', subtitle: 'Monitor client balances, invoices, and upcoming renewals.' },
     { module: 'notifications', label: 'Notifications & Reminders', icon: 'pi pi-bell', route: '/notifications', subtitle: 'Schedule reminders, alerts, and review sent email history.' },
+    { module: 'leads', label: 'Lead Generation', icon: 'pi pi-user-plus', route: '/leads', subtitle: 'Track prospective leads, follow-ups, and convert into clients.' },
     { module: 'activity-log', label: 'Activity Log', icon: 'pi pi-history', route: '/activity-log', subtitle: 'Audit trail of CRM, billing, auth, and alert events.' },
   ];
 
@@ -129,6 +137,7 @@ export class ShellComponent implements OnInit, OnDestroy {
     { module: 'services', label: 'Services', icon: 'pi pi-briefcase', route: '/services' },
     { module: 'staff', label: 'Staff', icon: 'pi pi-id-card', route: '/staff' },
     { module: 'notifications', label: 'Notifications & Reminders', icon: 'pi pi-bell', route: '/notifications' },
+    { module: 'leads', label: 'Lead Generation', icon: 'pi pi-user-plus', route: '/leads' },
     { module: 'activity-log', label: 'Activity Log', icon: 'pi pi-history', route: '/activity-log' },
   ];
 
@@ -142,6 +151,7 @@ export class ShellComponent implements OnInit, OnDestroy {
     this.visibleNavEntries = this.navEntries.filter((e) => this.auth.canAccess(e.module));
     this.visibleMobileBottomTabs = this.mobileBottomTabs.filter((e) => this.auth.canAccess(e.module));
     this.visibleMobileMoreEntries = this.mobileMoreEntries.filter((e) => this.auth.canAccess(e.module));
+    this.updateShellAddServiceState();
     const allowed = this.auth.canAccess('notifications');
     this.canViewNotifications = allowed;
     if (!allowed) {
@@ -175,19 +185,31 @@ export class ShellComponent implements OnInit, OnDestroy {
     }
   }
 
-  @HostListener('window:resize')
-  onWindowResize(): void {
-    const nextMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-    if (nextMobile !== this.isMobile) {
-      this.isMobile = nextMobile;
-      if (!nextMobile) {
-        this.mobileExpanded = false;
-        this.mobileMoreOpen = false;
-        this.mobileSearchOpen = false;
-      }
-      this.updateRailTooltips();
-      this.cdr.markForCheck();
-    }
+  private bindResizeOutsideZone(): void {
+    if (typeof window === 'undefined') return;
+    this.ngZone.runOutsideAngular(() => {
+      const handler = () => {
+        if (this.resizeTimer) return;
+        this.resizeTimer = setTimeout(() => {
+          this.resizeTimer = null;
+          const nextMobile = window.innerWidth < 768;
+          if (nextMobile !== this.isMobile) {
+            this.ngZone.run(() => {
+              this.isMobile = nextMobile;
+              if (!nextMobile) {
+                this.mobileExpanded = false;
+                this.mobileMoreOpen = false;
+                this.mobileSearchOpen = false;
+              }
+              this.updateRailTooltips();
+              this.cdr.markForCheck();
+            });
+          }
+        }, 150);
+      };
+      window.addEventListener('resize', handler, { passive: true });
+      this.resizeListener = () => window.removeEventListener('resize', handler);
+    });
   }
 
   @HostListener('document:click', ['$event'])
@@ -244,6 +266,16 @@ export class ShellComponent implements OnInit, OnDestroy {
     this.activeEntry =
       this.navEntries.find((n) => this.activeRoute.startsWith(n.route)) ||
       this.navEntries[0];
+    this.updateShellAddServiceState();
+  }
+
+  private updateShellAddServiceState(): void {
+    this.showShellAddService =
+      this.activeEntry?.route === '/services' && this.auth.canAdd('services');
+  }
+
+  triggerAddService(): void {
+    this.pageActionService.triggerAddService();
   }
 
   private updateRailTooltips(): void {
@@ -303,6 +335,7 @@ export class ShellComponent implements OnInit, OnDestroy {
     this.activeRoute = this.router.url || '/dashboard';
     this.updateActiveEntry();
     this.updateRailTooltips();
+    this.bindResizeOutsideZone();
 
     this.subs.add(
       this.router.events
@@ -319,7 +352,16 @@ export class ShellComponent implements OnInit, OnDestroy {
 
     this.subs.add(
       this.auth.currentUser$.subscribe((u) => {
+        const prevId = this.currentUser?.id ?? null;
+        const nextId = u?.id ?? null;
         this.currentUser = u;
+        if (prevId !== nextId) {
+          this.allClientsCache = [];
+          this.allProjectsCache = [];
+          this.matchingClients = [];
+          this.matchingProjects = [];
+          this.lastSearchIndexFetch = 0;
+        }
         this.updateUserInitials();
         this.updateVisibleMenus();
         if (this.canViewNotifications) {
@@ -348,6 +390,8 @@ export class ShellComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.subs.unsubscribe();
     this.stopNotificationPolling();
+    if (this.resizeTimer) clearTimeout(this.resizeTimer);
+    this.resizeListener?.();
   }
 
   refreshSearchIndex(force = false): void {
@@ -398,12 +442,26 @@ export class ShellComponent implements OnInit, OnDestroy {
     this.updateRailTooltips();
   }
 
+  private cleanRoutePath(url: string): string {
+    return (url || '/dashboard').split('?')[0].split('#')[0] || '/dashboard';
+  }
+
   isRouteActive(route: string): boolean {
-    return this.activeRoute.startsWith(route);
+    const clean = this.cleanRoutePath(this.activeRoute);
+    return clean === route || (route === '/dashboard' && clean === '/');
   }
 
   isMoreRouteActive(): boolean {
-    return this.visibleMobileMoreEntries.some((m) => this.activeRoute.startsWith(m.route));
+    const clean = this.cleanRoutePath(this.activeRoute);
+    return this.visibleMobileMoreEntries.some((m) => clean === m.route);
+  }
+
+  onBottomNavTap(route: string): void {
+    this.activeRoute = route;
+    this.mobileExpanded = false;
+    this.mobileMoreOpen = false;
+    this.mobileSearchOpen = false;
+    this.updateActiveEntry();
   }
 
   toggleMobileMore(): void {
@@ -432,9 +490,11 @@ export class ShellComponent implements OnInit, OnDestroy {
   }
 
   navigate(route: string): void {
+    this.activeRoute = route;
     this.mobileExpanded = false;
     this.mobileMoreOpen = false;
     this.mobileSearchOpen = false;
+    this.updateActiveEntry();
     this.updateRailTooltips();
     this.router.navigate([route]);
   }

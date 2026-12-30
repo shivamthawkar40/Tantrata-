@@ -17,6 +17,7 @@ class BillingResource extends JsonResource
             'domain_or_project' => $this->domain_or_project,
             'amount' => $this->amount,
             'billing_date' => $this->billing_date?->format('Y-m-d'),
+            'payment_date' => $this->payment_date?->format('Y-m-d'),
             'renewal_date' => $this->renewal_date?->format('Y-m-d'),
             'status' => $this->status,
             'paid_at' => $this->paid_at?->toISOString(),

@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Http\Controllers\Api\DashboardController;
 use App\Models\Billing;
 use App\Models\Project;
 use App\Models\ProjectServiceItem;
 use App\Models\Reminder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -35,6 +37,7 @@ class ProjectService
     {
         $data = $this->syncFrequencyFields($data);
         $project = Project::create($data);
+        Cache::forget(DashboardController::CACHE_KEY);
 
         return $project->load(['client', 'service', 'staff', 'projectServices']);
     }
@@ -43,6 +46,7 @@ class ProjectService
     {
         $data = $this->syncFrequencyFields($data);
         $project->update($data);
+        Cache::forget(DashboardController::CACHE_KEY);
 
         return $project->load(['client', 'service', 'staff', 'projectServices']);
     }
@@ -108,6 +112,7 @@ class ProjectService
             // 4. Delete the project itself
             $project->delete();
         });
+        Cache::forget(DashboardController::CACHE_KEY);
     }
 
     private function syncFrequencyFields(array $data): array

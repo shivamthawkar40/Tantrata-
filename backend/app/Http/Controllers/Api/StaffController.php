@@ -19,6 +19,7 @@ class StaffController extends Controller
         'staff',
         'billings',
         'notifications',
+        'leads',
         'activity-log',
     ];
 

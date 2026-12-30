@@ -25,4 +25,16 @@ return [
     'tantrata' => [
         'upi_id' => env('COMPANY_UPI_ID', 'tantrata@upi'),
     ],
+
+    'whatsapp' => [
+        'provider' => env('WHATSAPP_PROVIDER', ''),
+        'token' => env('WHATSAPP_TOKEN', ''),
+        'phone_id' => env('WHATSAPP_PHONE_ID', ''),
+        'api_version' => env('WHATSAPP_API_VERSION', 'v21.0'),
+        'twilio_sid' => env('TWILIO_SID', ''),
+        'twilio_token' => env('TWILIO_TOKEN', ''),
+        'twilio_from' => env('TWILIO_WHATSAPP_FROM', ''),
+        'ultramsg_instance' => env('ULTRAMSG_INSTANCE_ID', ''),
+        'ultramsg_token' => env('ULTRAMSG_TOKEN', ''),
+    ],
 ];

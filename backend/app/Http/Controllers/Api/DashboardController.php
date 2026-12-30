@@ -9,22 +9,45 @@ use App\Models\Project;
 use App\Models\ProjectServiceItem;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public const CACHE_KEY = 'tantrata_dashboard_summary';
+
+    public function index(Request $request)
+    {
+        $user = $request->user();
+        if ($user && $user->isAdmin()) {
+            $payload = Cache::remember(self::CACHE_KEY, 15, function () use ($user) {
+                return $this->buildSummaryPayload($user);
+            });
+        } else {
+            // Staff dashboards must strictly exclude unauthorized locked clients
+            $payload = $this->buildSummaryPayload($user);
+        }
+
+        return response()->json($payload);
+    }
+
+    private function buildSummaryPayload(?User $user = null): array
     {
         $todayCarbon = now('Asia/Kolkata')->startOfDay();
         $today = $todayCarbon->toDateString();
         $thirtyDaysCarbon = $todayCarbon->copy()->addDays(30);
         $thirtyDays = $thirtyDaysCarbon->toDateString();
 
-        $clients = Client::query()->latest('id')->get();
+        $clients = Client::query()->visibleTo($user)->latest('id')->get();
+        $visibleClientIds = $clients->pluck('id')->all();
         $totalClients = $clients->count();
 
         $projects = Schema::hasTable('projects')
-            ? Project::with(['client', 'service'])->latest('id')->get()
+            ? Project::with(['client', 'service'])
+                ->whereIn('client_id', $visibleClientIds)
+                ->latest('id')
+                ->get()
             : collect();
         $projectIds = $projects->pluck('id')->all();
         $projectNamesByClient = [];
@@ -289,7 +312,7 @@ class DashboardController extends Controller
         $effectiveOpenCount = max($pendingBillsCount, $pendingInvoices->count());
         $effectiveOverdueCount = max($overdueBills, $overdueProjectCount);
 
-        return response()->json([
+        return [
             'total_quoted' => round($totalQuoted, 2),
             'total_collected' => round($totalCollected, 2),
             'total_paid' => round($totalCollected, 2),
@@ -305,6 +328,6 @@ class DashboardController extends Controller
             'pending_invoices' => $pendingInvoices,
             'client_nodes' => $clientNodes,
             'admin_contact' => $adminPhone,
-        ]);
+        ];
     }
 }
