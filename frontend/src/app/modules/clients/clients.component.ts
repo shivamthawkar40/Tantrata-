@@ -2817,14 +2817,10 @@ export class ClientsComponent implements OnInit, OnDestroy {
           if (res?.whatsapp_sent) {
             this.messageService.add({ severity: 'success', summary: 'WhatsApp Sent', detail: res.whatsapp_message });
           } else if (waConfigured === false) {
-            const url = buildWhatsAppUrl(client?.phone, caption);
-            if (url) {
-              window.open(url, '_blank', 'noopener,noreferrer');
-            }
             this.messageService.add({
               severity: 'info',
-              summary: 'WhatsApp Fallback',
-              detail: 'WhatsApp API not configured — opened WhatsApp Web. Click Save PDF if you want to attach it.',
+              summary: 'WhatsApp Bot Not Configured',
+              detail: 'Set WHATSAPP_PROVIDER=bot in backend/.env and run whatsapp-bot for automatic WhatsApp PDF delivery.',
             });
           } else {
             this.messageService.add({ severity: 'warn', summary: 'WhatsApp Status', detail: res?.whatsapp_message || 'WhatsApp not sent.' });

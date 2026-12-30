@@ -15,6 +15,9 @@ class WhatsAppService
     public function isConfigured(): bool
     {
         $provider = $this->provider();
+        if ($provider === 'bot' || $provider === 'local') {
+            return !empty(config('services.whatsapp.bot_url'));
+        }
         if ($provider === 'meta') {
             return !empty(config('services.whatsapp.token')) && !empty(config('services.whatsapp.phone_id'));
         }
@@ -85,6 +88,9 @@ class WhatsAppService
         }
 
         try {
+            if ($provider === 'bot' || $provider === 'local') {
+                return $this->sendViaLocalBot($phone, $caption, $pdfBinary, $filename);
+            }
             if ($provider === 'meta') {
                 return $this->sendViaMeta($phone, $caption, $pdfBinary, $filename);
             }
@@ -112,6 +118,33 @@ class WhatsAppService
             'sent' => false,
             'provider' => $provider,
             'message' => 'Unsupported WhatsApp provider configured.',
+        ];
+    }
+
+    private function sendViaLocalBot(string $phone, string $caption, string $pdfBinary, string $filename): array
+    {
+        $botUrl = rtrim((string) config('services.whatsapp.bot_url', 'http://127.0.0.1:3001'), '/');
+        $send = Http::timeout(8)->post("{$botUrl}/send-invoice", [
+            'phone' => $phone,
+            'message' => $caption,
+            'pdf_base64' => base64_encode($pdfBinary),
+            'filename' => $filename,
+        ]);
+
+        if (!$send->successful() || !$send->json('sent')) {
+            return [
+                'configured' => true,
+                'sent' => false,
+                'provider' => 'bot',
+                'message' => $send->json('message') ?: "WhatsApp bot returned status {$send->status()}.",
+            ];
+        }
+
+        return [
+            'configured' => true,
+            'sent' => true,
+            'provider' => 'bot',
+            'message' => 'Invoice PDF sent automatically via local WhatsApp bot.',
         ];
     }
 

@@ -13,6 +13,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Services\BillingService;
 use App\Services\WhatsAppService;
+use App\Support\SimpleInvoicePdf;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -311,49 +312,54 @@ class BillingController extends Controller
             ];
         }
 
+        $mailPayload = [
+            'client_name' => $client->name,
+            'client_company' => $client->company_name,
+            'client_email' => $client->email,
+            'client_phone' => $client->phone,
+            'project_name' => $project->project_name ?: ($project->service?->name ?? 'Project'),
+            'service_name' => $project->service?->name ?? 'Service',
+            'frequency' => $frequencyLabel,
+            'invoice_ref' => $invoiceRef,
+            'invoice_mode' => $invoiceMode,
+            'invoice_status' => $statusText,
+            'issue_date' => now()->format('d/m/Y'),
+            'start_date' => $validated['start_date'] ?? ($project->start_date ? Carbon::parse($project->start_date)->format('d/m/Y') : '-'),
+            'project_due_date' => $validated['project_due_date'] ?? ($project->end_date ? Carbon::parse($project->end_date)->format('d/m/Y') : '-'),
+            'is_paid_invoice' => $isPaid,
+            'is_due_invoice' => $isDue,
+            'total_quoted' => $totalQuoted,
+            'total_quoted_formatted' => $this->formatInr($totalQuoted),
+            'total_paid_formatted' => $this->formatInr($paidTotal),
+            'remaining_formatted' => $this->formatInr($isPaid ? 0.0 : $remaining),
+            'due_amount' => $isPaid ? 0.0 : $remaining,
+            'due_amount_formatted' => $this->formatInr($isPaid ? 0.0 : $remaining),
+            'due_label' => $validated['due_label'] ?? null,
+            'due_date' => $validated['due_date'] ?? null,
+            'is_single_entry' => false,
+            'history' => $historyRows,
+            'upi_id' => $upiId,
+            'admin_contact' => $adminContact,
+        ];
+
+        // Generate lightweight (<10 KB, <5ms) PDF on backend if none was uploaded
+        if (empty($pdfBinary)) {
+            $pdfBinary = SimpleInvoicePdf::render($mailPayload);
+        }
+
         $emailSent = false;
         $emailMessage = 'Skipped';
         if ($doEmail) {
             if (empty($client->email)) {
                 $emailMessage = "No email address saved for {$client->name}.";
             } else {
-                $mailPayload = [
-                    'client_name' => $client->name,
-                    'client_company' => $client->company_name,
-                    'client_email' => $client->email,
-                    'client_phone' => $client->phone,
-                    'project_name' => $project->project_name ?: ($project->service?->name ?? 'Project'),
-                    'service_name' => $project->service?->name ?? 'Service',
-                    'frequency' => $frequencyLabel,
-                    'invoice_ref' => $invoiceRef,
-                    'invoice_mode' => $invoiceMode,
-                    'invoice_status' => $statusText,
-                    'issue_date' => now()->format('d/m/Y'),
-                    'start_date' => $validated['start_date'] ?? ($project->start_date ? Carbon::parse($project->start_date)->format('d/m/Y') : '-'),
-                    'project_due_date' => $validated['project_due_date'] ?? ($project->end_date ? Carbon::parse($project->end_date)->format('d/m/Y') : '-'),
-                    'is_paid_invoice' => $isPaid,
-                    'is_due_invoice' => $isDue,
-                    'total_quoted' => $totalQuoted,
-                    'total_quoted_formatted' => $this->formatInr($totalQuoted),
-                    'total_paid_formatted' => $this->formatInr($paidTotal),
-                    'remaining_formatted' => $this->formatInr($isPaid ? 0.0 : $remaining),
-                    'due_amount' => $isPaid ? 0.0 : $remaining,
-                    'due_amount_formatted' => $this->formatInr($isPaid ? 0.0 : $remaining),
-                    'due_label' => $validated['due_label'] ?? null,
-                    'due_date' => $validated['due_date'] ?? null,
-                    'is_single_entry' => false,
-                    'history' => $historyRows,
-                    'upi_id' => $upiId,
-                    'admin_contact' => $adminContact,
-                ];
-
                 $defaultMailer = config('mail.default', 'log');
                 try {
                     Mail::to($client->email)->send(new ProjectPaymentSummaryMail($mailPayload, $pdfBinary, $pdfFilename));
                     $emailSent = true;
                     $isLogged = in_array($defaultMailer, ['log', 'array'], true);
                     $emailMessage = $isLogged
-                        ? "Invoice email prepared & logged for {$client->email} (MAIL_MAILER={$defaultMailer})."
+                        ? "Invoice email with PDF logged for {$client->email} (MAIL_MAILER={$defaultMailer})."
                         : "Invoice email with PDF sent to {$client->email}.";
                 } catch (\Throwable $e) {
                     $emailMessage = 'Failed to send email: ' . $e->getMessage();
