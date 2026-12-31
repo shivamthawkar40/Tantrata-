@@ -4,62 +4,242 @@
       <img src="/logo.png" alt="Tantrata Solution Pvt. Ltd." class="login-logo" />
     </div>
 
-    <div class="form-head">
-      <h1>Admin Sign In</h1>
-      <p>Sign in with your administrator email and password to continue.</p>
+    <!-- SIGN IN VIEW -->
+    <div *ngIf="view === 'login'" class="view-panel">
+      <div class="form-head">
+        <h1>Sign In</h1>
+        <p>Sign in with your registered email and password to continue.</p>
+      </div>
+
+      <div *ngIf="successMessage" class="login-success" role="status">
+        <i class="pi pi-check-circle"></i>
+        <span>{{ successMessage }}</span>
+      </div>
+      <div *ngIf="errorMessage" class="login-error" role="alert">
+        <i class="pi pi-exclamation-circle"></i>
+        <span>{{ errorMessage }}</span>
+      </div>
+
+      <form (ngSubmit)="onSubmit()" class="login-form" novalidate>
+        <div class="form-group">
+          <label for="loginEmail">Email Address</label>
+          <div class="input-with-icon">
+            <i class="pi pi-envelope left-icon"></i>
+            <input
+              id="loginEmail"
+              name="email"
+              type="email"
+              [(ngModel)]="email"
+              placeholder="name@tantrata.com"
+              autocomplete="email"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="loginPassword">Password</label>
+          <div class="input-with-icon">
+            <i class="pi pi-lock left-icon"></i>
+            <input
+              id="loginPassword"
+              name="password"
+              [type]="showPassword ? 'text' : 'password'"
+              [(ngModel)]="password"
+              placeholder="Enter your password"
+              autocomplete="current-password"
+              required
+            />
+            <button
+              type="button"
+              class="toggle-pw-btn"
+              (click)="showPassword = !showPassword"
+              [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'"
+            >
+              <i class="pi" [ngClass]="showPassword ? 'pi-eye-slash' : 'pi-eye'"></i>
+            </button>
+          </div>
+          <div class="forgot-link-row">
+            <button type="button" class="forgot-link-btn" (click)="openForgotPassword()">
+              Forgot Password?
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="login-submit-btn" [disabled]="isSubmitting">
+          <i *ngIf="isSubmitting" class="pi pi-spin pi-spinner"></i>
+          <span>{{ isSubmitting ? 'Signing in...' : 'Sign In' }}</span>
+          <i *ngIf="!isSubmitting" class="pi pi-arrow-right"></i>
+        </button>
+      </form>
     </div>
 
-    <div *ngIf="errorMessage" class="login-error" role="alert">
-      <i class="pi pi-exclamation-circle"></i>
-      <span>{{ errorMessage }}</span>
+    <!-- STEP 1: FORGOT PASSWORD — ENTER REGISTERED EMAIL -->
+    <div *ngIf="view === 'forgot-email'" class="view-panel">
+      <div class="form-head">
+        <div class="step-pill">Step 1 of 3</div>
+        <h1>Forgot Password</h1>
+        <p>Enter your registered email address and we'll send a 6-digit OTP code.</p>
+      </div>
+
+      <div *ngIf="errorMessage" class="login-error" role="alert">
+        <i class="pi pi-exclamation-circle"></i>
+        <span>{{ errorMessage }}</span>
+      </div>
+
+      <form (ngSubmit)="sendOtp(false)" class="login-form" novalidate>
+        <div class="form-group">
+          <label for="resetEmail">Registered Email Address</label>
+          <div class="input-with-icon">
+            <i class="pi pi-envelope left-icon"></i>
+            <input
+              id="resetEmail"
+              name="resetEmail"
+              type="email"
+              [(ngModel)]="resetEmail"
+              placeholder="name@tantrata.com"
+              autocomplete="email"
+              required
+            />
+          </div>
+        </div>
+
+        <button type="submit" class="login-submit-btn" [disabled]="isSendingOtp">
+          <i *ngIf="isSendingOtp" class="pi pi-spin pi-spinner"></i>
+          <span>{{ isSendingOtp ? 'Sending OTP...' : 'Send OTP' }}</span>
+          <i *ngIf="!isSendingOtp" class="pi pi-send"></i>
+        </button>
+
+        <button type="button" class="back-login-btn" (click)="backToLogin()">
+          <i class="pi pi-arrow-left"></i> Back to Sign In
+        </button>
+      </form>
     </div>
 
-    <form (ngSubmit)="onSubmit()" class="login-form" novalidate>
-      <div class="form-group">
-        <label for="loginEmail">Email Address</label>
-        <div class="input-with-icon">
-          <i class="pi pi-envelope left-icon"></i>
+    <!-- STEP 2: VERIFY 6-DIGIT OTP -->
+    <div *ngIf="view === 'forgot-otp'" class="view-panel">
+      <div class="form-head">
+        <div class="step-pill">Step 2 of 3</div>
+        <h1>Verify OTP</h1>
+        <p>OTP sent to <strong>{{ resetEmail }}</strong></p>
+      </div>
+
+      <div *ngIf="successMessage" class="login-success" role="status">
+        <i class="pi pi-check-circle"></i>
+        <span>{{ successMessage }}</span>
+      </div>
+      <div *ngIf="errorMessage" class="login-error" role="alert">
+        <i class="pi pi-exclamation-circle"></i>
+        <span>{{ errorMessage }}</span>
+      </div>
+
+      <form (ngSubmit)="verifyOtp()" class="login-form" novalidate>
+        <div class="form-group">
+          <label for="otpInput">6-Digit OTP Code</label>
           <input
-            id="loginEmail"
-            name="email"
-            type="email"
-            [(ngModel)]="email"
-            placeholder="name@tantrata.com"
-            autocomplete="email"
+            id="otpInput"
+            name="otpCode"
+            type="text"
+            inputmode="numeric"
+            maxlength="6"
+            class="otp-input"
+            [(ngModel)]="otpCode"
+            (ngModelChange)="onOtpInput()"
+            placeholder="000000"
+            autocomplete="one-time-code"
             required
           />
         </div>
-      </div>
 
-      <div class="form-group">
-        <label for="loginPassword">Password</label>
-        <div class="input-with-icon">
-          <i class="pi pi-lock left-icon"></i>
-          <input
-            id="loginPassword"
-            name="password"
-            [type]="showPassword ? 'text' : 'password'"
-            [(ngModel)]="password"
-            placeholder="Enter your password"
-            autocomplete="current-password"
-            required
-          />
+        <button type="submit" class="login-submit-btn" [disabled]="isVerifyingOtp || otpCode.length !== 6">
+          <i *ngIf="isVerifyingOtp" class="pi pi-spin pi-spinner"></i>
+          <span>{{ isVerifyingOtp ? 'Verifying...' : 'Verify OTP' }}</span>
+          <i *ngIf="!isVerifyingOtp" class="pi pi-shield"></i>
+        </button>
+
+        <div class="otp-resend-row">
           <button
             type="button"
-            class="toggle-pw-btn"
-            (click)="showPassword = !showPassword"
-            [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'"
+            class="forgot-link-btn"
+            [disabled]="isSendingOtp || resendCooldown > 0"
+            (click)="sendOtp(true)"
           >
-            <i class="pi" [ngClass]="showPassword ? 'pi-eye-slash' : 'pi-eye'"></i>
+            {{ resendCooldown > 0 ? 'Resend OTP in ' + resendCooldown + 's' : (isSendingOtp ? 'Sending...' : 'Resend OTP') }}
           </button>
         </div>
+
+        <button type="button" class="back-login-btn" (click)="backToLogin()">
+          <i class="pi pi-arrow-left"></i> Back to Sign In
+        </button>
+      </form>
+    </div>
+
+    <!-- STEP 3: SET NEW PASSWORD -->
+    <div *ngIf="view === 'forgot-reset'" class="view-panel">
+      <div class="form-head">
+        <div class="step-pill">Step 3 of 3</div>
+        <h1>Set New Password</h1>
+        <p>Create a strong new password for <strong>{{ resetEmail }}</strong>.</p>
       </div>
 
-      <button type="submit" class="login-submit-btn" [disabled]="isSubmitting">
-        <i *ngIf="isSubmitting" class="pi pi-spin pi-spinner"></i>
-        <span>{{ isSubmitting ? 'Signing in...' : 'Sign In' }}</span>
-        <i *ngIf="!isSubmitting" class="pi pi-arrow-right"></i>
-      </button>
-    </form>
+      <div *ngIf="successMessage" class="login-success" role="status">
+        <i class="pi pi-check-circle"></i>
+        <span>{{ successMessage }}</span>
+      </div>
+      <div *ngIf="errorMessage" class="login-error" role="alert">
+        <i class="pi pi-exclamation-circle"></i>
+        <span>{{ errorMessage }}</span>
+      </div>
+
+      <form (ngSubmit)="resetPassword()" class="login-form" novalidate>
+        <div class="form-group">
+          <label for="newPassword">New Password</label>
+          <div class="input-with-icon">
+            <i class="pi pi-lock left-icon"></i>
+            <input
+              id="newPassword"
+              name="newPassword"
+              [type]="showNewPassword ? 'text' : 'password'"
+              [(ngModel)]="newPassword"
+              placeholder="Minimum 6 characters"
+              autocomplete="new-password"
+              required
+            />
+            <button type="button" class="toggle-pw-btn" (click)="showNewPassword = !showNewPassword" aria-label="Toggle new password">
+              <i class="pi" [ngClass]="showNewPassword ? 'pi-eye-slash' : 'pi-eye'"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="confirmPassword">Confirm New Password</label>
+          <div class="input-with-icon">
+            <i class="pi pi-lock left-icon"></i>
+            <input
+              id="confirmPassword"
+              name="confirmPassword"
+              [type]="showConfirmPassword ? 'text' : 'password'"
+              [(ngModel)]="confirmPassword"
+              placeholder="Re-enter new password"
+              autocomplete="new-password"
+              required
+            />
+            <button type="button" class="toggle-pw-btn" (click)="showConfirmPassword = !showConfirmPassword" aria-label="Toggle confirm password">
+              <i class="pi" [ngClass]="showConfirmPassword ? 'pi-eye-slash' : 'pi-eye'"></i>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="login-submit-btn" [disabled]="isResettingPassword">
+          <i *ngIf="isResettingPassword" class="pi pi-spin pi-spinner"></i>
+          <span>{{ isResettingPassword ? 'Resetting...' : 'Reset Password' }}</span>
+          <i *ngIf="!isResettingPassword" class="pi pi-check"></i>
+        </button>
+
+        <button type="button" class="back-login-btn" (click)="backToLogin()">
+          <i class="pi pi-arrow-left"></i> Back to Sign In
+        </button>
+      </form>
+    </div>
   </div>
 </div>

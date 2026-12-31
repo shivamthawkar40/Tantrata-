@@ -62,69 +62,108 @@
     </div>
 
     <div *ngIf="filteredLogs.length" class="activity-desktop-table">
-      <p-table
-        [value]="filteredLogs"
-        dataKey="id"
-        [paginator]="filteredLogs.length > 15"
-        [rows]="15"
-        sortField="created_at"
-        [sortOrder]="-1"
-        styleClass="p-datatable-sm p-datatable-striped"
-      >
-        <ng-template #header>
-          <tr>
-            <th pSortableColumn="created_at" class="whitespace-nowrap">Timestamp <p-sortIcon field="created_at"></p-sortIcon></th>
-            <th pSortableColumn="module" class="whitespace-nowrap">Module <p-sortIcon field="module"></p-sortIcon></th>
-            <th pSortableColumn="action_type" class="whitespace-nowrap">Action <p-sortIcon field="action_type"></p-sortIcon></th>
-            <th pSortableColumn="actor" class="whitespace-nowrap">User / Role <p-sortIcon field="actor"></p-sortIcon></th>
-            <th class="whitespace-nowrap">Change Details</th>
-            <th>Description</th>
-          </tr>
-        </ng-template>
-        <ng-template #body let-log>
-          <tr>
-            <td class="time-cell tabular-nums">{{ log.created_at | ddmmyyyyTime }}</td>
-            <td><span class="service-pill">{{ log.module | titlecase }}</span></td>
-            <td>
-              <p-tag [value]="getDisplayActionType(log)" [severity]="getActionSeverity(getDisplayActionType(log))"></p-tag>
-            </td>
-            <td class="actor-cell">{{ log.actor || 'Admin' }}</td>
-            <td class="changes-cell">
-              <div *ngIf="log._changes?.length; else noChanges" class="change-chips">
-                <div *ngFor="let c of log._changes" class="change-chip tabular-nums">
-                  <span class="chg-field">{{ c.field }}:</span>
-                  <ng-container *ngIf="c.from && c.to">
-                    <span class="chg-from">{{ c.from }}</span>
-                    <span class="chg-arrow">&rarr;</span>
-                    <strong class="chg-to">{{ c.to }}</strong>
-                  </ng-container>
-                  <strong *ngIf="!c.from && c.to" class="chg-to">{{ c.to }}</strong>
-                  <span *ngIf="c.from && !c.to" class="chg-del">{{ c.from }}</span>
+      <div class="activity-table-shell">
+        <p-table
+          [value]="filteredLogs"
+          dataKey="id"
+          [paginator]="filteredLogs.length > 15"
+          [rows]="15"
+          sortField="created_at"
+          [sortOrder]="-1"
+          styleClass="audit-table"
+        >
+          <ng-template #colgroup>
+            <colgroup>
+              <col style="width: 150px" />
+              <col style="width: 105px" />
+              <col style="width: 175px" />
+              <col style="width: 185px" />
+              <col style="width: 260px" />
+              <col />
+            </colgroup>
+          </ng-template>
+          <ng-template #header>
+            <tr>
+              <th pSortableColumn="created_at" class="col-ts">Timestamp <p-sortIcon field="created_at"></p-sortIcon></th>
+              <th pSortableColumn="module" class="col-module text-center">Module <p-sortIcon field="module"></p-sortIcon></th>
+              <th pSortableColumn="action_type" class="col-action text-center">Action <p-sortIcon field="action_type"></p-sortIcon></th>
+              <th pSortableColumn="actor" class="col-actor">User / Role <p-sortIcon field="actor"></p-sortIcon></th>
+              <th class="col-changes">Change Details</th>
+              <th class="col-desc">Description</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-log>
+            <tr>
+              <td class="col-ts time-cell tabular-nums">
+                <div class="ts-stack">
+                  <span class="ts-date">{{ log._date || formatLogDate(log.created_at) }}</span>
+                  <span *ngIf="log._time" class="ts-time">{{ log._time }}</span>
                 </div>
-              </div>
-              <ng-template #noChanges>
-                <span class="chg-empty">&mdash;</span>
-              </ng-template>
-            </td>
-            <td class="desc-cell">{{ log.description }}</td>
-          </tr>
-        </ng-template>
-      </p-table>
+              </td>
+              <td class="col-module text-center">
+                <span class="module-pill">{{ log.module | titlecase }}</span>
+              </td>
+              <td class="col-action text-center">
+                <p-tag
+                  [value]="log._displayAction || getDisplayActionType(log)"
+                  [severity]="log._severity || getActionSeverity(getDisplayActionType(log))"
+                  styleClass="audit-action-tag"
+                ></p-tag>
+              </td>
+              <td class="col-actor actor-cell">
+                <div class="actor-stack">
+                  <span class="actor-name">{{ log._actorName || getActorName(log) }}</span>
+                  <span class="role-pill" [ngClass]="'is-' + (log._actorRole?.kind || 'admin')">
+                    {{ log._actorRole?.label || 'Admin' }}
+                  </span>
+                </div>
+              </td>
+              <td class="col-changes changes-cell">
+                <div *ngIf="log._changes?.length; else noChanges" class="change-chips">
+                  <div *ngFor="let c of log._changes" class="change-chip tabular-nums">
+                    <span class="chg-field">{{ c.field }}:</span>
+                    <ng-container *ngIf="c.from && c.to">
+                      <span class="chg-from">{{ c.from }}</span>
+                      <span class="chg-arrow">&rarr;</span>
+                      <strong class="chg-to">{{ c.to }}</strong>
+                    </ng-container>
+                    <strong *ngIf="!c.from && c.to" class="chg-to">{{ c.to }}</strong>
+                    <span *ngIf="c.from && !c.to" class="chg-del">{{ c.from }}</span>
+                  </div>
+                </div>
+                <ng-template #noChanges>
+                  <span
+                    class="chg-fallback-pill"
+                    [ngClass]="'is-' + (log._emptyBadge?.kind || 'none')"
+                  >
+                    <i *ngIf="log._emptyBadge?.icon" [class]="log._emptyBadge.icon"></i>
+                    <span>{{ log._emptyBadge?.label || '— No changes' }}</span>
+                  </span>
+                </ng-template>
+              </td>
+              <td class="col-desc desc-cell">{{ log.description }}</td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </div>
     </div>
 
     <!-- Mobile-Only Vertical Timeline Feed -->
     <div *ngIf="filteredLogs.length" class="activity-mobile-timeline">
-      <div *ngFor="let log of filteredLogs; let i = index" class="act-tl-item" [style.animationDelay]="(i < 12 ? i * 35 : 0) + 'ms'">
-        <span class="act-tl-dot" [ngClass]="'sev-' + getActionSeverity(getDisplayActionType(log))"></span>
+      <div *ngFor="let log of filteredLogs; let i = index; trackBy: trackByLogId" class="act-tl-item" [style.animationDelay]="(i < 12 ? i * 35 : 0) + 'ms'">
+        <span class="act-tl-dot" [ngClass]="'sev-' + (log._severity || getActionSeverity(getDisplayActionType(log)))"></span>
         <div class="act-tl-card">
           <div class="act-tl-top">
             <div class="act-tl-pills">
-              <span class="service-pill">{{ log.module | titlecase }}</span>
-              <p-tag [value]="getDisplayActionType(log)" [severity]="getActionSeverity(getDisplayActionType(log))"></p-tag>
+              <span class="module-pill">{{ log.module | titlecase }}</span>
+              <p-tag
+                [value]="log._displayAction || getDisplayActionType(log)"
+                [severity]="log._severity || getActionSeverity(getDisplayActionType(log))"
+              ></p-tag>
             </div>
             <span class="act-tl-time tabular-nums">{{ log.created_at | ddmmyyyyTime }}</span>
           </div>
-          <div *ngIf="log._changes?.length" class="change-chips m-chips">
+          <div *ngIf="log._changes?.length; else mobileNoChanges" class="change-chips m-chips">
             <div *ngFor="let c of log._changes" class="change-chip tabular-nums">
               <span class="chg-field">{{ c.field }}:</span>
               <ng-container *ngIf="c.from && c.to">
@@ -136,10 +175,24 @@
               <span *ngIf="c.from && !c.to" class="chg-del">{{ c.from }}</span>
             </div>
           </div>
+          <ng-template #mobileNoChanges>
+            <div class="m-chips">
+              <span
+                class="chg-fallback-pill"
+                [ngClass]="'is-' + (log._emptyBadge?.kind || 'none')"
+              >
+                <i *ngIf="log._emptyBadge?.icon" [class]="log._emptyBadge.icon"></i>
+                <span>{{ log._emptyBadge?.label || '— No changes' }}</span>
+              </span>
+            </div>
+          </ng-template>
           <p class="act-tl-desc">{{ log.description }}</p>
           <div class="act-tl-actor">
             <i class="pi pi-user"></i>
-            <span>{{ log.actor || 'Admin' }}</span>
+            <span>{{ log._actorName || getActorName(log) }}</span>
+            <span class="role-pill" [ngClass]="'is-' + (log._actorRole?.kind || 'admin')">
+              {{ log._actorRole?.label || 'Admin' }}
+            </span>
           </div>
         </div>
       </div>

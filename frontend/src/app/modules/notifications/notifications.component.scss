@@ -44,7 +44,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 .pulse-dot {
@@ -63,12 +63,12 @@
 .vel-active-count {
   font-size: 24px;
   font-weight: 800;
-  color: #0F172A;
+  color: var(--text-primary);
   line-height: 1.15;
   margin-top: 2px;
 }
 
-.vel-unit { font-size: 12px; font-weight: 600; color: #64748B; }
+.vel-unit { font-size: 12px; font-weight: 600; color: var(--text-muted); }
 
 .vel-pill-badge {
   padding: 3px 10px;
@@ -259,11 +259,11 @@
   justify-content: center;
 }
 
-.gt-client-name { font-size: 10px; font-weight: 700; color: #475569; text-align: center; max-width: 68px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gt-client-name { font-size: 10.5px; font-weight: 700; color: var(--text-secondary); text-align: center; max-width: 68px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .gt-content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .gt-title-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.gt-title { font-size: 13.5px; font-weight: 700; color: #0F172A; }
+.gt-title { font-size: 13.5px; font-weight: 700; color: var(--text-primary); }
 
 .gt-cat-pill, .gt-priority-pill {
   padding: 2px 7px;
@@ -277,11 +277,11 @@
 .gt-priority-pill.pr-medium { background: #FEF3C7; color: #B45309; }
 .gt-priority-pill.pr-low { background: #E0F2FE; color: #0369A1; }
 
-.gt-meta-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: #64748B; }
-.gt-due-badge { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: #475569; }
-.gt-due-badge.overdue { color: #DC2626; }
-.gt-due-badge.today { color: #D97706; }
-.gt-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; }
+.gt-meta-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-secondary); }
+.gt-due-badge { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--text-secondary); }
+.gt-due-badge.overdue { color: var(--color-danger-text); }
+.gt-due-badge.today { color: var(--color-warning-text); }
+.gt-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; color: var(--text-muted); }
 
 .gt-actions { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .gt-btn {
@@ -311,6 +311,10 @@
 @media (max-width: 640px) {
   .gt-card { flex-wrap: wrap; }
   .gt-actions { width: 100%; justify-content: flex-end; }
+}
+
+.notif-mobile-select-wrap {
+  display: none;
 }
 
 .notif-wrap {
@@ -875,35 +879,107 @@
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
-    overflow: hidden;
+    overflow: visible !important;
+    position: relative;
+    z-index: 25;
     padding: 8px 10px;
     display: flex;
     flex-direction: row;
     flex-wrap: nowrap;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
   }
 
   .sub-tabs {
-    flex: 1;
-    width: auto;
-    max-width: 100%;
+    display: none !important;
+  }
+
+  .notif-mobile-select-wrap {
+    display: block !important;
+    position: relative;
+    flex: 1 1 auto;
     min-width: 0;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    gap: 5px;
-    padding-bottom: 1px;
   }
 
-  .sub-tabs::-webkit-scrollbar {
-    display: none;
+  .notif-mobile-tab-trigger {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    outline: none;
   }
 
-  .sub-tabs ::ng-deep .p-button {
-    flex: 0 0 auto;
-    white-space: nowrap;
+  .notif-mobile-tab-trigger.open {
+    border-color: var(--teal);
+    box-shadow: 0 0 0 2px var(--teal-soft);
+  }
+
+  .select-caret {
+    font-size: 12px;
+    color: var(--text-muted);
+    transition: transform 180ms ease;
+    flex-shrink: 0;
+  }
+
+  .select-caret.rotated {
+    transform: rotate(180deg);
+    color: var(--teal);
+  }
+
+  .notif-mobile-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    width: 220px;
+    max-width: 82vw;
+    padding: 6px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-surface);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .notif-dd-item {
+    width: 100%;
+    padding: 10px 14px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .notif-dd-item:hover {
+    background: var(--teal-soft);
+  }
+
+  .notif-dd-item.active {
+    background: var(--teal-soft);
+    color: var(--teal-deep);
+    font-weight: 700;
   }
 
   .notif-actions {

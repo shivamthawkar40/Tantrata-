@@ -3,21 +3,193 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\PasswordOtpMail;
 use App\Mail\ReminderNotificationMail;
 use App\Models\ActivityLog;
 use App\Models\ApiToken;
 use App\Models\NotificationLog;
+use App\Models\PasswordOtp;
 use App\Models\Reminder;
 use App\Models\User;
 use App\Support\TextFormat;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class AuthController extends Controller
 {
+    public function sendForgotOtp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $user = User::where('email', $email)->first();
+
+        if (!$user) {
+            return response()->json([
+                'message' => 'This email address is not registered with Tantrata CRM.',
+            ], 422);
+        }
+
+        if (isset($user->is_active) && !$user->is_active) {
+            return response()->json([
+                'message' => 'This account is inactive. Please contact the administrator.',
+            ], 403);
+        }
+
+        // Invalidate older unused OTPs for this email
+        PasswordOtp::where('email', $email)
+            ->whereNull('used_at')
+            ->update(['used_at' => now()]);
+
+        $otp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $expiryMinutes = 10;
+
+        $record = PasswordOtp::create([
+            'email' => $email,
+            'otp_hash' => Hash::make($otp),
+            'expires_at' => now()->addMinutes($expiryMinutes),
+        ]);
+
+        try {
+            Mail::to($user->email)->send(new PasswordOtpMail($user, $otp, $expiryMinutes));
+        } catch (\Throwable $e) {
+            $record->delete();
+            Log::warning('Forgot password OTP email failed', [
+                'email' => $email,
+                'error' => $e->getMessage(),
+            ]);
+            return response()->json([
+                'message' => 'Could not send OTP email right now. Please verify SMTP mail configuration and try again.',
+            ], 500);
+        }
+
+        ActivityLog::create([
+            'module' => 'auth',
+            'action_type' => 'Password OTP Requested',
+            'actor' => $this->formatActor($user),
+            'description' => "Sent password reset OTP to {$user->email}",
+            'meta' => ['user_id' => $user->id, 'user_role' => $user->role],
+        ]);
+
+        return response()->json([
+            'message' => "OTP sent to {$user->email}. Valid for {$expiryMinutes} minutes.",
+            'expires_in_seconds' => $expiryMinutes * 60,
+        ]);
+    }
+
+    public function verifyForgotOtp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'otp' => ['required', 'string', 'regex:/^\d{6}$/'],
+        ], [
+            'otp.regex' => 'Please enter a valid 6-digit OTP code.',
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $record = PasswordOtp::where('email', $email)
+            ->whereNull('used_at')
+            ->latest('id')
+            ->first();
+
+        if (!$record) {
+            return response()->json([
+                'verified' => false,
+                'message' => 'No active OTP found. Please request a new OTP.',
+            ], 422);
+        }
+
+        if ($record->expires_at->isPast()) {
+            return response()->json([
+                'verified' => false,
+                'message' => 'OTP has expired. Please request a new one.',
+            ], 422);
+        }
+
+        if (!Hash::check($validated['otp'], $record->otp_hash)) {
+            return response()->json([
+                'verified' => false,
+                'message' => 'Invalid OTP code. Please check and try again.',
+            ], 422);
+        }
+
+        $resetToken = Str::random(48);
+        $record->update([
+            'verified_at' => now(),
+            'reset_token_hash' => hash('sha256', $resetToken),
+            'expires_at' => now()->addMinutes(10),
+        ]);
+
+        return response()->json([
+            'verified' => true,
+            'reset_token' => $resetToken,
+            'message' => 'OTP verified! Please set your new password.',
+        ]);
+    }
+
+    public function resetForgotPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'reset_token' => ['required', 'string', 'min:20'],
+            'password' => ['required', 'string', 'min:6', 'confirmed'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $user = User::where('email', $email)->first();
+
+        if (!$user) {
+            return response()->json([
+                'message' => 'Account not found.',
+            ], 404);
+        }
+
+        $record = PasswordOtp::where('email', $email)
+            ->whereNotNull('verified_at')
+            ->whereNull('used_at')
+            ->latest('id')
+            ->first();
+
+        if (!$record || $record->expires_at->isPast() || !$record->reset_token_hash) {
+            return response()->json([
+                'message' => 'Your reset session has expired. Please verify a new OTP.',
+            ], 422);
+        }
+
+        $incomingHash = hash('sha256', $validated['reset_token']);
+        if (!hash_equals($record->reset_token_hash, $incomingHash)) {
+            return response()->json([
+                'message' => 'Invalid password reset token. Please request a new OTP.',
+            ], 422);
+        }
+
+        $user->update([
+            'password' => Hash::make($validated['password']),
+        ]);
+
+        $record->update(['used_at' => now()]);
+        ApiToken::where('user_id', $user->id)->delete();
+
+        ActivityLog::create([
+            'module' => 'auth',
+            'action_type' => 'Password Reset',
+            'actor' => $this->formatActor($user),
+            'description' => "Reset password via Email OTP ({$user->email})",
+            'meta' => ['user_id' => $user->id, 'user_role' => $user->role],
+        ]);
+
+        return response()->json([
+            'message' => 'Password reset successfully! You can now sign in with your new password.',
+        ]);
+    }
+
     public function login(Request $request): JsonResponse
     {
         $validated = $request->validate([

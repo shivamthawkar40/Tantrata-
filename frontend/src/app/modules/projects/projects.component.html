@@ -488,11 +488,11 @@
                   <th style="width: 36px;"></th>
                   <th>Service</th>
                   <th>Frequency</th>
-                  <th>Total</th>
-                  <th>Paid</th>
-                  <th>Due</th>
+                  <th class="text-right whitespace-nowrap">Total</th>
+                  <th class="text-right whitespace-nowrap">Paid</th>
+                  <th class="text-right whitespace-nowrap">Due</th>
                   <th>Status</th>
-                  <th style="width: 110px;">Actions</th>
+                  <th class="text-right whitespace-nowrap" style="width: 110px;">Actions</th>
                 </tr>
               </ng-template>
               <ng-template #body let-item let-i="rowIndex">
@@ -500,14 +500,14 @@
                   <td><i [class]="expandedServiceIndex === i ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" style="font-size: 0.75rem;"></i></td>
                   <td style="font-weight: 600;">{{ item.service_name }}</td>
                   <td><p-tag [value]="item.billing_frequency" severity="secondary" [rounded]="true"></p-tag></td>
-                  <td class="text-primary-ink tabular-nums" style="font-weight: 700;">{{ item.total_cost | inr:0 }}</td>
-                  <td class="text-success-ink tabular-nums" style="font-weight: 700;">{{ (item.payment_summary?.total_amount_received || 0) | inr:0 }}</td>
-                  <td class="text-danger-ink tabular-nums" style="font-weight: 700;">{{ (item.payment_summary?.outstanding_amount || 0) | inr:0 }}</td>
+                  <td class="text-right whitespace-nowrap text-primary-ink tabular-nums" style="font-weight: 700;">{{ item.total_cost | inr:0 }}</td>
+                  <td class="text-right whitespace-nowrap text-success-ink tabular-nums" style="font-weight: 700;">{{ (item.payment_summary?.total_amount_received || 0) | inr:0 }}</td>
+                  <td class="text-right whitespace-nowrap text-danger-ink tabular-nums" style="font-weight: 700;">{{ (item.payment_summary?.outstanding_amount || 0) | inr:0 }}</td>
                   <td [style.color]="item.payment_summary?.payment_status === 'Fully Paid' ? 'var(--color-success-text)' : item.payment_summary?.payment_status === 'Partially Paid' ? 'var(--color-warning-text)' : 'var(--color-danger)'" style="font-weight: 700;">
                     {{ item.payment_summary?.payment_status || 'Unpaid' }}
                   </td>
-                  <td (click)="$event.stopPropagation()">
-                    <div style="display: flex; gap: 0.2rem;">
+                  <td class="text-right whitespace-nowrap" (click)="$event.stopPropagation()">
+                    <div style="display: inline-flex; gap: 0.2rem;">
                       <p-button *ngIf="!item.is_unsaved" icon="pi pi-pencil" severity="secondary" [text]="true" [rounded]="true" (onClick)="openEditProjectService(item)"></p-button>
                     </div>
                   </td>
@@ -745,7 +745,7 @@
                 <tr>
                   <th>Date &amp; Time</th>
                   <th>Payment Details</th>
-                  <th>Amount</th>
+                  <th class="text-right whitespace-nowrap">Amount</th>
                   <th>Status</th>
                 </tr>
               </ng-template>
@@ -753,7 +753,7 @@
                 <tr>
                   <td style="font-size: 0.8rem;" class="whitespace-nowrap tabular-nums">{{ (b.paid_at || b.created_at) | ddmmyyyyTime }}</td>
                   <td style="font-size: 0.8rem;">{{ b.notes || b.domain_or_project || '-' }}</td>
-                  <td style="font-weight: 700;" class="text-success-ink tabular-nums">{{ b.amount | inr }}</td>
+                  <td style="font-weight: 700;" class="text-right whitespace-nowrap text-success-ink tabular-nums">{{ b.amount | inr }}</td>
                   <td><p-tag value="PAID" severity="success"></p-tag></td>
                 </tr>
               </ng-template>
@@ -913,13 +913,13 @@
             <th>Dates</th>
             <th>Duration</th>
             <th>Frequency</th>
-            <th>Total Cost</th>
+            <th class="text-right whitespace-nowrap">Total Cost</th>
             <th>Payment Type</th>
-            <th>Received</th>
-            <th>Outstanding</th>
+            <th class="text-right whitespace-nowrap">Received</th>
+            <th class="text-right whitespace-nowrap">Outstanding</th>
             <th>Payment Status</th>
             <th>Status</th>
-            <th pFrozenColumn alignFrozen="right" style="width: 130px;">Actions</th>
+            <th pFrozenColumn alignFrozen="right" class="text-right whitespace-nowrap" style="width: 130px;">Actions</th>
           </tr>
         </ng-template>
         <ng-template #body let-item>
@@ -931,10 +931,10 @@
             </td>
             <td>{{ item.duration_label || '-' }}</td>
             <td><p-tag [value]="item.billing_frequency" severity="secondary" [rounded]="true"></p-tag></td>
-            <td style="font-weight: 700;" class="text-primary-ink tabular-nums">{{ item.total_cost | inr }}</td>
+            <td style="font-weight: 700;" class="text-right whitespace-nowrap text-primary-ink tabular-nums">{{ item.total_cost | inr }}</td>
             <td>{{ item.payment_type === 'pre_payment' ? 'Pre-Payment' : item.payment_type === 'hybrid' ? 'Hybrid (50/50)' : 'Post-Payment' }}</td>
-            <td style="font-weight: 700;" class="text-success-ink tabular-nums">{{ (item.payment_summary?.total_amount_received || 0) | inr }}</td>
-            <td style="font-weight: 700;" class="text-danger-ink tabular-nums">{{ (item.payment_summary?.outstanding_amount || 0) | inr }}</td>
+            <td style="font-weight: 700;" class="text-right whitespace-nowrap text-success-ink tabular-nums">{{ (item.payment_summary?.total_amount_received || 0) | inr }}</td>
+            <td style="font-weight: 700;" class="text-right whitespace-nowrap text-danger-ink tabular-nums">{{ (item.payment_summary?.outstanding_amount || 0) | inr }}</td>
             <td>
               <p-tag
                 [value]="item.payment_summary?.payment_status || 'Unpaid'"
@@ -943,8 +943,8 @@
               ></p-tag>
             </td>
             <td><p-tag [value]="item.service_status | uppercase" [severity]="item.service_status === 'active' ? 'success' : 'secondary'"></p-tag></td>
-            <td pFrozenColumn alignFrozen="right">
-              <div style="display: flex; gap: 0.25rem;">
+            <td pFrozenColumn alignFrozen="right" class="text-right whitespace-nowrap">
+              <div style="display: inline-flex; gap: 0.25rem;">
                 <p-button icon="pi pi-wallet" severity="success" [text]="true" [rounded]="true" (onClick)="openRecordPayment(item)"></p-button>
                 <p-button icon="pi pi-refresh" severity="info" [text]="true" [rounded]="true" (onClick)="renewServiceItem(item)"></p-button>
                 <p-button icon="pi pi-pencil" severity="secondary" [text]="true" [rounded]="true" (onClick)="openEditProjectService(item)"></p-button>
@@ -1152,7 +1152,7 @@
             <th>Stage</th>
             <th>Method</th>
             <th>Reference</th>
-            <th>Amount</th>
+            <th class="text-right whitespace-nowrap">Amount</th>
           </tr>
         </ng-template>
         <ng-template #body let-pay>
@@ -1161,7 +1161,7 @@
             <td><p-tag [value]="pay.payment_stage" severity="info"></p-tag></td>
             <td>{{ pay.payment_method }}</td>
             <td>{{ pay.transaction_reference || '-' }}</td>
-            <td style="font-weight: 700;" class="text-success-ink tabular-nums">{{ pay.amount | inr }}</td>
+            <td style="font-weight: 700;" class="text-right whitespace-nowrap text-success-ink tabular-nums">{{ pay.amount | inr }}</td>
           </tr>
         </ng-template>
       </p-table>

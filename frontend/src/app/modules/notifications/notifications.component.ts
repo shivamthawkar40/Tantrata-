@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, HostListener, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -46,8 +46,18 @@ export class NotificationsComponent implements OnInit {
   private messageService = inject(MessageService);
   private confirmationService = inject(ConfirmationService);
   private cdr = inject(ChangeDetectorRef);
+  private elRef = inject(ElementRef);
 
+  mobileTabMenuOpen = false;
   subTab: 'dashboard' | 'all' | 'upcoming' | 'overdue' | 'history' | 'settings' = 'dashboard';
+  subTabOptions: Array<{ label: string; value: 'dashboard' | 'all' | 'upcoming' | 'overdue' | 'history' | 'settings' }> = [
+    { label: 'Dashboard', value: 'dashboard' },
+    { label: 'All Reminders', value: 'all' },
+    { label: 'Upcoming', value: 'upcoming' },
+    { label: 'Due', value: 'overdue' },
+    { label: 'History', value: 'history' },
+    { label: 'Settings', value: 'settings' },
+  ];
   feedFilter: 'all' | 'due_today' | 'overdue' | 'completed' | 'upcoming' = 'all';
   dashboardData: any = null;
   reminders: any[] = [];
@@ -204,6 +214,25 @@ export class NotificationsComponent implements OnInit {
 
   trackById(_index: number, item: any): any {
     return item?.id ?? _index;
+  }
+
+  get activeSubTabLabel(): string {
+    return this.subTabOptions.find((o) => o.value === this.subTab)?.label || 'Dashboard';
+  }
+
+  selectMobileSubTab(val: 'dashboard' | 'all' | 'upcoming' | 'overdue' | 'history' | 'settings'): void {
+    this.mobileTabMenuOpen = false;
+    this.setSubTab(val);
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (!this.mobileTabMenuOpen) return;
+    const wrap = this.elRef.nativeElement.querySelector('.notif-mobile-select-wrap');
+    if (wrap && !wrap.contains(event.target as Node)) {
+      this.mobileTabMenuOpen = false;
+      this.cdr.markForCheck();
+    }
   }
 
   ngOnInit(): void {

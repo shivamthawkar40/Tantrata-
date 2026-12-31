@@ -9,11 +9,39 @@
       <p-button label="History" [outlined]="subTab !== 'history'" size="small" (onClick)="setSubTab('history')"></p-button>
       <p-button label="Settings" [outlined]="subTab !== 'settings'" size="small" (onClick)="setSubTab('settings')"></p-button>
     </div>
-    <div class="notif-actions">
-      <p-button label="Create Reminder" icon="pi pi-plus" size="small" styleClass="notif-desktop-create" (onClick)="openCreateModal()"></p-button>
-      <button type="button" class="notif-mobile-create-pill" (click)="openCreateModal()">
-        <i class="pi pi-plus"></i> Create
+
+    <!-- Mobile Compact Custom Floating Dropdown (replaces full-screen native popup) -->
+    <div class="notif-mobile-select-wrap">
+      <button
+        type="button"
+        class="notif-mobile-tab-trigger"
+        [class.open]="mobileTabMenuOpen"
+        (click)="mobileTabMenuOpen = !mobileTabMenuOpen"
+        aria-haspopup="listbox"
+        [attr.aria-expanded]="mobileTabMenuOpen"
+      >
+        <span>{{ activeSubTabLabel }}</span>
+        <i class="pi pi-chevron-down select-caret" [class.rotated]="mobileTabMenuOpen" aria-hidden="true"></i>
       </button>
+
+      <div *ngIf="mobileTabMenuOpen" class="notif-mobile-dropdown-menu" role="listbox">
+        <button
+          *ngFor="let opt of subTabOptions"
+          type="button"
+          class="notif-dd-item"
+          [class.active]="subTab === opt.value"
+          role="option"
+          [attr.aria-selected]="subTab === opt.value"
+          (click)="selectMobileSubTab(opt.value)"
+        >
+          <span>{{ opt.label }}</span>
+          <i *ngIf="subTab === opt.value" class="pi pi-check"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="notif-actions">
+      <p-button label="Create Reminder" icon="pi pi-plus" size="small" styleClass="notif-create-btn" (onClick)="openCreateModal()"></p-button>
     </div>
   </div>
 

@@ -419,6 +419,10 @@ export class ApiService {
     return this.http.get<any[]>(url);
   }
 
+  getLead(id: number): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/leads/${id}`);
+  }
+
   createLead(data: any): Observable<any> {
     return this.http.post(`${this.baseUrl}/leads`, data);
   }
@@ -429,6 +433,57 @@ export class ApiService {
 
   deleteLead(id: number): Observable<any> {
     return this.http.delete(`${this.baseUrl}/leads/${id}`);
+  }
+
+  getLeadCommunications(leadId: number): Observable<any[]> {
+    return this.http.get<any[]>(`${this.baseUrl}/leads/${leadId}/communications`);
+  }
+
+  addLeadCommunication(leadId: number, data: { call_status: string; communicated_at: string; notes?: string | null }): Observable<any> {
+    return this.http.post(`${this.baseUrl}/leads/${leadId}/communications`, data);
+  }
+
+  deleteLeadCommunication(leadId: number, commId: number): Observable<any> {
+    return this.http.delete(`${this.baseUrl}/leads/${leadId}/communications/${commId}`);
+  }
+
+  getUpcomingLeadMeetings(limit = 12): Observable<any[]> {
+    return this.http.get<any[]>(`${this.baseUrl}/leads/meetings/upcoming?limit=${limit}`);
+  }
+
+  getLeadMeetings(leadId: number): Observable<any[]> {
+    return this.http.get<any[]>(`${this.baseUrl}/leads/${leadId}/meetings`);
+  }
+
+  createLeadMeeting(leadId: number, data: any): Observable<any> {
+    return this.http.post(`${this.baseUrl}/leads/${leadId}/meetings`, data).pipe(
+      tap(() => {
+        this.invalidateCache('reminders:');
+        this.notificationsChanged$.next();
+      })
+    );
+  }
+
+  updateLeadMeeting(leadId: number, meetingId: number, data: any): Observable<any> {
+    return this.http.put(`${this.baseUrl}/leads/${leadId}/meetings/${meetingId}`, data).pipe(
+      tap(() => {
+        this.invalidateCache('reminders:');
+        this.notificationsChanged$.next();
+      })
+    );
+  }
+
+  remindLeadMeeting(leadId: number, meetingId: number): Observable<any> {
+    return this.http.post(`${this.baseUrl}/leads/${leadId}/meetings/${meetingId}/remind`, {}).pipe(
+      tap(() => {
+        this.invalidateCache('reminders:');
+        this.notificationsChanged$.next();
+      })
+    );
+  }
+
+  deleteLeadMeeting(leadId: number, meetingId: number): Observable<any> {
+    return this.http.delete(`${this.baseUrl}/leads/${leadId}/meetings/${meetingId}`);
   }
 
   convertLeadToClient(id: number): Observable<any> {

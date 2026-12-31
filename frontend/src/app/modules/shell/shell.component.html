@@ -1,6 +1,6 @@
 <div class="app-shell">
   <!-- Mobile Expanded Overlay Backdrop -->
-  <div class="drawer-backdrop" *ngIf="mobileExpanded" (click)="mobileExpanded = false"></div>
+  <div class="drawer-backdrop" *ngIf="mobileExpanded" (click)="setMobileDrawer(false)"></div>
 
   <!-- Collapsible Clean White Sidebar (Slim Icon Rail when Collapsed) -->
   <aside
@@ -13,23 +13,13 @@
         routerLink="/dashboard"
         class="brand-logo-link"
         title="Go to Dashboard"
-        (click)="mobileExpanded = false"
+        (click)="setMobileDrawer(false)"
       >
         <div class="brand-logo-box" *ngIf="!sidebarCollapsed || mobileExpanded">
           <img src="/logo.png" alt="Tantrata Solution Pvt. Ltd." class="brand-logo" />
         </div>
         <div class="brand-monogram" *ngIf="sidebarCollapsed && !mobileExpanded">T</div>
       </a>
-
-      <button
-        type="button"
-        class="sidebar-toggle-btn mobile-close-inline"
-        *ngIf="mobileExpanded"
-        (click)="mobileExpanded = false"
-        aria-label="Collapse sidebar"
-      >
-        <i class="pi pi-times"></i>
-      </button>
     </div>
 
     <div class="sidebar-workspace-row" [class.collapsed]="sidebarCollapsed && !mobileExpanded">
@@ -64,7 +54,7 @@
       </button>
     </nav>
 
-    <!-- Bottom-left Admin Profile Card (ONLY profile card in app) -->
+    <!-- Bottom-left Admin Profile Card (Desktop) -->
     <div
       class="sidebar-admin-card"
       [class.compact]="sidebarCollapsed && !mobileExpanded"
@@ -79,30 +69,32 @@
       </div>
       <i class="pi pi-cog sidebar-admin-gear" *ngIf="!sidebarCollapsed || mobileExpanded"></i>
     </div>
-    <button type="button" class="drawer-logout-btn" (click)="mobileExpanded = false; logout()">
-      <i class="pi pi-sign-out"></i>
-      <span>Logout</span>
-    </button>
+    <!-- Mobile Drawer Footer: Always-Pinned Full-Width Red Logout Button -->
+    <div class="drawer-logout-footer">
+      <button type="button" class="drawer-logout-btn" (click)="setMobileDrawer(false); logout()">
+        <i class="pi pi-sign-out"></i>
+        <span>Logout</span>
+      </button>
+    </div>
   </aside>
 
   <!-- Main Content -->
   <div class="main-area">
     <header class="top-header">
       <div class="top-bar-row" [class.mobile-search-active]="mobileSearchOpen">
-        <!-- Mobile Brand Left (Hamburger + Tantrata Logo / Page Title) -->
+        <!-- Mobile Brand Left (Hamburger + Tantrata Logo only — clean header) -->
         <div class="mobile-brand-left">
           <button
             type="button"
             class="mobile-menu-btn"
-            (click)="mobileExpanded = true; mobileMoreOpen = false; mobileSearchOpen = false"
+            (click)="setMobileDrawer(true); mobileMoreOpen = false; mobileSearchOpen = false"
             aria-label="Open menu"
           >
             <i class="pi pi-bars"></i>
           </button>
-          <a routerLink="/dashboard" class="mobile-logo-link" (click)="mobileExpanded = false; mobileMoreOpen = false; mobileSearchOpen = false">
+          <a routerLink="/dashboard" class="mobile-logo-link" (click)="setMobileDrawer(false); mobileMoreOpen = false; mobileSearchOpen = false">
             <img src="/logo.png" alt="Tantrata" class="mobile-header-logo" />
           </a>
-          <span class="mobile-page-chip">{{ activeEntry.label }}</span>
         </div>
 
         <div class="top-left" [class.mobile-open]="mobileSearchOpen">
@@ -186,6 +178,22 @@
             <i class="pi pi-search"></i>
           </button>
 
+          <!-- Single Animated Day / Night Theme Toggle Icon -->
+          <button
+            type="button"
+            class="icon-utility-btn theme-toggle-btn"
+            [class.is-dark]="isDarkTheme"
+            (click)="toggleTheme()"
+            [attr.aria-label]="isDarkTheme ? 'Switch to Day Mode' : 'Switch to Night Mode'"
+            [pTooltip]="isDarkTheme ? 'Day Mode' : 'Night Mode'"
+            tooltipPosition="bottom"
+          >
+            <span class="theme-icon-wrap" aria-hidden="true">
+              <i class="pi pi-sun theme-icon sun-icon"></i>
+              <i class="pi pi-moon theme-icon moon-icon"></i>
+            </span>
+          </button>
+
           <!-- Notification Bell with Red Circular Count Badge (only when permitted) -->
           <button
             *ngIf="canViewNotifications"
@@ -201,7 +209,7 @@
             <span *ngIf="badgeCount > 0" class="notif-badge-red badge-pulse">{{ badgeCount > 99 ? '99+' : badgeCount }}</span>
           </button>
 
-          <p-popover #notifPopover styleClass="mobile-fixed-popover" [style]="{ width: '350px', maxWidth: 'calc(100vw - 24px)' }">
+          <p-popover #notifPopover styleClass="mobile-fixed-popover" [style]="{ width: '350px', maxWidth: 'calc(100vw - 24px)' }" (onHide)="cancelDeleteNotification()">
             <div class="notif-pop">
               <div class="notif-pop-head">
                 <span>Notifications &amp; Sent Alerts</span>
@@ -212,7 +220,17 @@
                 *ngFor="let n of recentNotifications; trackBy: trackById"
                 class="notif-pop-item"
                 [class.unread]="!n.read_at"
-                (click)="openNotificationTarget(n, notifPopover)"
+                [class.pressing]="pressingNotifId === n.id"
+                [class.confirming]="confirmDeleteNotifId === n.id"
+                (mousedown)="onNotifPressStart(n, $event)"
+                (mouseup)="onNotifPressEnd()"
+                (mouseleave)="onNotifPressEnd()"
+                (touchstart)="onNotifPressStart(n, $event)"
+                (touchend)="onNotifPressEnd()"
+                (touchmove)="onNotifTouchMove($event)"
+                (touchcancel)="onNotifPressEnd()"
+                (contextmenu)="$event.preventDefault()"
+                (click)="onNotifClick(n, notifPopover, $event)"
               >
                 <div class="notif-pop-top">
                   <span class="notif-pop-title">{{ n.reminder?.title || (n.notification_stage === 'test_alert' ? 'Notification Test Alert' : 'System Reminder') }}</span>
@@ -223,6 +241,22 @@
                 <div class="notif-pop-meta">
                   <span class="notif-pop-recipient">{{ n.client?.name || n.recipient || 'System' }}</span>
                   <span class="notif-pop-time">{{ n.sent_at ? (n.sent_at | ddmmyyyyTime) : 'Today' }}</span>
+                </div>
+                <!-- Compact inline long-press delete confirmation popup -->
+                <div
+                  *ngIf="confirmDeleteNotifId === n.id"
+                  class="notif-del-confirm"
+                  (click)="$event.stopPropagation()"
+                  (mousedown)="$event.stopPropagation()"
+                  (touchstart)="$event.stopPropagation()"
+                >
+                  <span class="ndc-msg"><i class="pi pi-trash"></i> Delete this notification?</span>
+                  <div class="ndc-actions">
+                    <button type="button" class="ndc-btn cancel" [disabled]="isDeletingNotif" (click)="cancelDeleteNotification()">Cancel</button>
+                    <button type="button" class="ndc-btn delete" [disabled]="isDeletingNotif" (click)="confirmDeleteNotification(n)">
+                      {{ isDeletingNotif ? 'Deleting...' : 'Delete' }}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

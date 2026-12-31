@@ -269,6 +269,32 @@ export class AuthService {
     return this.http.post<{ message: string }>(`${this.baseUrl}/auth/change-password`, payload);
   }
 
+  sendForgotPasswordOtp(email: string): Observable<{ message: string; expires_in_seconds?: number }> {
+    return this.http.post<{ message: string; expires_in_seconds?: number }>(
+      `${this.baseUrl}/forgot-password/send-otp`,
+      { email }
+    );
+  }
+
+  verifyForgotPasswordOtp(email: string, otp: string): Observable<{ verified: boolean; reset_token: string; message: string }> {
+    return this.http.post<{ verified: boolean; reset_token: string; message: string }>(
+      `${this.baseUrl}/forgot-password/verify-otp`,
+      { email, otp }
+    );
+  }
+
+  resetForgotPassword(payload: {
+    email: string;
+    reset_token: string;
+    password: string;
+    password_confirmation: string;
+  }): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(
+      `${this.baseUrl}/forgot-password/reset-password`,
+      payload
+    );
+  }
+
   testNotifications(): Observable<any> {
     return this.http.post(`${this.baseUrl}/auth/test-notifications`, {});
   }

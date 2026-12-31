@@ -15,6 +15,7 @@ import { ApiService } from '../../services/api.service';
 import { AuthService, AuthUser } from '../../services/auth.service';
 import { SearchService } from '../../services/search.service';
 import { PageActionService } from '../../services/page-action.service';
+import { ThemeService } from '../../services/theme.service';
 import { DdmmyyyyTimePipe } from '../../shared/date-format';
 import {
   capitalizeFirst,
@@ -58,6 +59,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   private auth = inject(AuthService);
   private searchService = inject(SearchService);
   private pageActionService = inject(PageActionService);
+  themeService = inject(ThemeService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private messageService = inject(MessageService);
@@ -86,6 +88,14 @@ export class ShellComponent implements OnInit, OnDestroy {
   unreadCount = 0;
   recentNotifications: any[] = [];
   canViewNotifications = false;
+  confirmDeleteNotifId: number | null = null;
+  pressingNotifId: number | null = null;
+  isDeletingNotif = false;
+  private longPressTimer: ReturnType<typeof setTimeout> | null = null;
+  private longPressTriggered = false;
+  private pressStartX = 0;
+  private pressStartY = 0;
+  private readonly longPressDurationMs = 600;
   private knownUnreadIds = new Set<number>();
   private previousUnreadCount = 0;
   private hasLoadedNotificationsOnce = false;
@@ -197,7 +207,7 @@ export class ShellComponent implements OnInit, OnDestroy {
             this.ngZone.run(() => {
               this.isMobile = nextMobile;
               if (!nextMobile) {
-                this.mobileExpanded = false;
+                this.setMobileDrawer(false);
                 this.mobileMoreOpen = false;
                 this.mobileSearchOpen = false;
               }
@@ -342,7 +352,7 @@ export class ShellComponent implements OnInit, OnDestroy {
         .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
         .subscribe((e) => {
           this.activeRoute = e.urlAfterRedirects || e.url;
-          this.mobileExpanded = false;
+          this.setMobileDrawer(false);
           this.mobileMoreOpen = false;
           this.updateActiveEntry();
           this.updateRailTooltips();
@@ -388,6 +398,8 @@ export class ShellComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.setMobileDrawer(false);
+    this.cancelNotifPress();
     this.subs.unsubscribe();
     this.stopNotificationPolling();
     if (this.resizeTimer) clearTimeout(this.resizeTimer);
@@ -433,13 +445,22 @@ export class ShellComponent implements OnInit, OnDestroy {
     }
   }
 
-  toggleSidebar(): void {
-    if (this.isMobile) {
-      this.mobileExpanded = !this.mobileExpanded;
-    } else {
-      this.sidebarCollapsed = !this.sidebarCollapsed;
+  setMobileDrawer(open: boolean): void {
+    this.mobileExpanded = open;
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('drawer-open', open);
+      document.body.classList.toggle('drawer-open', open);
     }
     this.updateRailTooltips();
+  }
+
+  toggleSidebar(): void {
+    if (this.isMobile) {
+      this.setMobileDrawer(!this.mobileExpanded);
+    } else {
+      this.sidebarCollapsed = !this.sidebarCollapsed;
+      this.updateRailTooltips();
+    }
   }
 
   private cleanRoutePath(url: string): string {
@@ -458,7 +479,7 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   onBottomNavTap(route: string): void {
     this.activeRoute = route;
-    this.mobileExpanded = false;
+    this.setMobileDrawer(false);
     this.mobileMoreOpen = false;
     this.mobileSearchOpen = false;
     this.updateActiveEntry();
@@ -491,7 +512,7 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   navigate(route: string): void {
     this.activeRoute = route;
-    this.mobileExpanded = false;
+    this.setMobileDrawer(false);
     this.mobileMoreOpen = false;
     this.mobileSearchOpen = false;
     this.updateActiveEntry();
@@ -587,6 +608,123 @@ export class ShellComponent implements OnInit, OnDestroy {
           this.recentNotifications = [];
           this.cdr.markForCheck();
         }
+      },
+    });
+  }
+
+  onNotifPressStart(n: any, event: MouseEvent | TouchEvent): void {
+    if (!n?.id) return;
+    if ('button' in event && event.button !== 0) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest?.('.notif-del-confirm')) return;
+
+    this.cancelNotifPress();
+    this.longPressTriggered = false;
+    this.pressingNotifId = Number(n.id);
+
+    if ('touches' in event && event.touches.length > 0) {
+      this.pressStartX = event.touches[0].clientX;
+      this.pressStartY = event.touches[0].clientY;
+    } else if ('clientX' in event) {
+      this.pressStartX = event.clientX;
+      this.pressStartY = event.clientY;
+    }
+
+    const targetId = Number(n.id);
+    this.longPressTimer = setTimeout(() => {
+      this.longPressTimer = null;
+      this.longPressTriggered = true;
+      this.pressingNotifId = null;
+      this.confirmDeleteNotifId = targetId;
+      try {
+        (navigator as any)?.vibrate?.(25);
+      } catch {
+        // Ignore unsupported vibration
+      }
+      this.cdr.markForCheck();
+    }, this.longPressDurationMs);
+  }
+
+  onNotifTouchMove(event: TouchEvent): void {
+    if (!this.longPressTimer || !event.touches.length) return;
+    const dx = Math.abs(event.touches[0].clientX - this.pressStartX);
+    const dy = Math.abs(event.touches[0].clientY - this.pressStartY);
+    if (dx > 10 || dy > 10) {
+      this.cancelNotifPress();
+    }
+  }
+
+  onNotifPressEnd(): void {
+    this.cancelNotifPress();
+  }
+
+  private cancelNotifPress(): void {
+    if (this.longPressTimer) {
+      clearTimeout(this.longPressTimer);
+      this.longPressTimer = null;
+    }
+    if (this.pressingNotifId !== null) {
+      this.pressingNotifId = null;
+      this.cdr.markForCheck();
+    }
+  }
+
+  onNotifClick(n: any, popover: any, event?: Event): void {
+    if (this.longPressTriggered) {
+      this.longPressTriggered = false;
+      event?.preventDefault();
+      event?.stopPropagation();
+      return;
+    }
+    if (this.confirmDeleteNotifId === Number(n?.id)) {
+      event?.stopPropagation();
+      return;
+    }
+    this.confirmDeleteNotifId = null;
+    this.openNotificationTarget(n, popover);
+  }
+
+  cancelDeleteNotification(): void {
+    this.cancelNotifPress();
+    this.longPressTriggered = false;
+    this.confirmDeleteNotifId = null;
+    this.cdr.markForCheck();
+  }
+
+  confirmDeleteNotification(n: any): void {
+    if (!n?.id || this.isDeletingNotif) return;
+    this.isDeletingNotif = true;
+    const targetId = Number(n.id);
+    const wasUnread = !n.read_at;
+    this.api.deleteNotification(targetId).subscribe({
+      next: (res: any) => {
+        this.recentNotifications = this.recentNotifications.filter((item) => Number(item.id) !== targetId);
+        if (typeof res?.unread_count === 'number') {
+          this.unreadCount = res.unread_count;
+          this.previousUnreadCount = res.unread_count;
+        } else if (wasUnread) {
+          this.unreadCount = Math.max(0, this.unreadCount - 1);
+          this.previousUnreadCount = this.unreadCount;
+        }
+        this.knownUnreadIds.delete(targetId);
+        this.confirmDeleteNotifId = null;
+        this.isDeletingNotif = false;
+        this.messageService.add({
+          severity: 'info',
+          summary: 'Deleted',
+          detail: 'Notification removed.',
+          life: 2500,
+        });
+        this.cdr.markForCheck();
+      },
+      error: (err: any) => {
+        this.isDeletingNotif = false;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Delete Failed',
+          detail: err?.error?.message || 'Could not delete notification.',
+        });
+        this.cdr.markForCheck();
       },
     });
   }
@@ -696,10 +834,19 @@ export class ShellComponent implements OnInit, OnDestroy {
       });
   }
 
+  get isDarkTheme(): boolean {
+    return this.themeService.isDark;
+  }
+
+  toggleTheme(): void {
+    this.themeService.toggle();
+    this.cdr.markForCheck();
+  }
+
   logout(): void {
     this.confirmationService.confirm({
       header: 'Confirm Logout',
-      message: 'Are you sure you want to log out of Tantrata CRM?',
+      message: 'Are you sure you want to log out?',
       icon: 'pi pi-sign-out',
       acceptLabel: 'Yes, Logout',
       rejectLabel: 'Cancel',

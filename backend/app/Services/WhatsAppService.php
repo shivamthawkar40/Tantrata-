@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -46,6 +47,131 @@ class WhatsAppService
             return '91' . $digits;
         }
         return strlen($digits) >= 11 ? $digits : null;
+    }
+
+    /**
+     * Sends a plain UTF-8 text message via the configured WhatsApp provider.
+     * Returns ['configured' => bool, 'sent' => bool, 'message' => string, 'provider' => string].
+     */
+    public function sendText(?string $phoneRaw, string $message): array
+    {
+        $provider = $this->provider() ?: 'none';
+        if (!$this->isConfigured()) {
+            return [
+                'configured' => false,
+                'sent' => false,
+                'provider' => $provider,
+                'message' => 'WhatsApp API not configured.',
+            ];
+        }
+
+        $phone = $this->sanitizePhone($phoneRaw);
+        if (!$phone) {
+            return [
+                'configured' => true,
+                'sent' => false,
+                'provider' => $provider,
+                'message' => 'Recipient does not have a valid WhatsApp phone number.',
+            ];
+        }
+
+        try {
+            if ($provider === 'bot' || $provider === 'local') {
+                $botUrl = rtrim((string) config('services.whatsapp.bot_url', 'http://127.0.0.1:3001'), '/');
+                $send = Http::timeout(8)->post("{$botUrl}/send-invoice", [
+                    'phone' => $phone,
+                    'message' => $message,
+                ]);
+                if (!$send->successful() || !$send->json('sent')) {
+                    return [
+                        'configured' => true,
+                        'sent' => false,
+                        'provider' => 'bot',
+                        'message' => $send->json('message') ?: "WhatsApp bot returned status {$send->status()}.",
+                    ];
+                }
+                return [
+                    'configured' => true,
+                    'sent' => true,
+                    'provider' => 'bot',
+                    'message' => 'WhatsApp reminder sent automatically via local bot.',
+                ];
+            }
+
+            if ($provider === 'meta') {
+                $token = (string) config('services.whatsapp.token');
+                $phoneId = (string) config('services.whatsapp.phone_id');
+                $apiVersion = (string) config('services.whatsapp.api_version', 'v21.0');
+                $send = Http::timeout(5)->withToken($token)
+                    ->post("https://graph.facebook.com/{$apiVersion}/{$phoneId}/messages", [
+                        'messaging_product' => 'whatsapp',
+                        'to' => $phone,
+                        'type' => 'text',
+                        'text' => ['body' => $message],
+                    ]);
+                if (!$send->successful()) {
+                    return [
+                        'configured' => true,
+                        'sent' => false,
+                        'provider' => 'meta',
+                        'message' => 'Meta text failed: ' . ($send->json('error.message') ?? $send->status()),
+                    ];
+                }
+                return [
+                    'configured' => true,
+                    'sent' => true,
+                    'provider' => 'meta',
+                    'message' => 'WhatsApp reminder sent via Meta API.',
+                ];
+            }
+
+            if ($provider === 'ultramsg') {
+                $instance = (string) config('services.whatsapp.ultramsg_instance');
+                $token = (string) config('services.whatsapp.ultramsg_token');
+                $send = Http::timeout(5)->asForm()->post("https://api.ultramsg.com/{$instance}/messages/chat", [
+                    'token' => $token,
+                    'to' => '+' . $phone,
+                    'body' => $message,
+                ]);
+                if (!$send->successful()) {
+                    return [
+                        'configured' => true,
+                        'sent' => false,
+                        'provider' => 'ultramsg',
+                        'message' => 'UltraMsg text failed: ' . $send->body(),
+                    ];
+                }
+                return [
+                    'configured' => true,
+                    'sent' => true,
+                    'provider' => 'ultramsg',
+                    'message' => 'WhatsApp reminder sent via UltraMsg.',
+                ];
+            }
+
+            if ($provider === 'twilio') {
+                return $this->sendViaTwilioTextFallback($phone, $message);
+            }
+        } catch (\Throwable $e) {
+            $friendly = $this->friendlyErrorMessage($e, $provider);
+            Log::warning('WhatsApp text send failed', [
+                'provider' => $provider,
+                'error' => $e->getMessage(),
+            ]);
+            return [
+                'configured' => true,
+                'sent' => false,
+                'provider' => $provider,
+                'message' => $friendly,
+            ];
+        }
+
+        return [
+            'configured' => false,
+            'sent' => false,
+            'provider' => $provider,
+            'message' => 'Unsupported WhatsApp provider configured.',
+        ];
     }
 
     /**
@@ -101,6 +227,7 @@ class WhatsAppService
                 return $this->sendViaTwilioTextFallback($phone, $caption);
             }
         } catch (\Throwable $e) {
+            $friendly = $this->friendlyErrorMessage($e, $provider);
             Log::warning('WhatsApp send failed', [
                 'provider' => $provider,
                 'error' => $e->getMessage(),
@@ -109,7 +236,7 @@ class WhatsAppService
                 'configured' => true,
                 'sent' => false,
                 'provider' => $provider,
-                'message' => 'WhatsApp delivery failed: ' . $e->getMessage(),
+                'message' => $friendly,
             ];
         }
 
@@ -119,6 +246,27 @@ class WhatsAppService
             'provider' => $provider,
             'message' => 'Unsupported WhatsApp provider configured.',
         ];
+    }
+
+    private function friendlyErrorMessage(\Throwable $e, string $provider): string
+    {
+        $raw = strtolower($e->getMessage());
+        $isConnectionRefused = $e instanceof ConnectionException
+            || str_contains($raw, 'curl error 7')
+            || str_contains($raw, 'failed to connect')
+            || str_contains($raw, 'connection refused')
+            || str_contains($raw, 'timed out')
+            || str_contains($raw, 'could not resolve host');
+
+        if ($isConnectionRefused && ($provider === 'bot' || $provider === 'local')) {
+            return 'WhatsApp bot server is offline. Please start whatsapp-bot on port 3001 and try again.';
+        }
+
+        if ($isConnectionRefused) {
+            return 'Unable to reach the WhatsApp server. Please check your connection and try again.';
+        }
+
+        return 'WhatsApp delivery failed. Please check the WhatsApp configuration and try again.';
     }
 
     private function sendViaLocalBot(string $phone, string $caption, string $pdfBinary, string $filename): array

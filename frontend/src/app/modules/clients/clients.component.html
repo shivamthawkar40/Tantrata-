@@ -84,7 +84,7 @@
           [class.active]="dueFilter === 'due'"
           (click)="setMobileDueFilter('due')"
         >
-          Due Amount
+          Due Amount ({{ dueClientsCount }})
         </button>
         <button
           type="button"
@@ -166,12 +166,22 @@
             <td class="phone-cell tabular-nums">{{ c._formattedPhone }}</td>
             <td class="text-right">
               <span
-                class="due-amount tabular-nums"
-                [class.due-positive]="c._dueAmount > 0"
-                [class.due-zero]="c._dueAmount === 0"
+                *ngIf="c.is_locked && !isClientUnlockedInSession(c); else desktopDueVal"
+                class="due-masked"
+                title="Unlock client with PIN to view due amount"
               >
-                {{ c._dueAmount | inr }}
+                <i class="pi pi-lock"></i>
+                <span>&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;</span>
               </span>
+              <ng-template #desktopDueVal>
+                <span
+                  class="due-amount tabular-nums"
+                  [class.due-positive]="c._dueAmount > 0"
+                  [class.due-zero]="c._dueAmount === 0"
+                >
+                  {{ c._dueAmount | inr }}
+                </span>
+              </ng-template>
             </td>
             <td class="text-right" (click)="$event.stopPropagation()">
               <div class="row-actions">
@@ -226,18 +236,34 @@
                     </div>
 
                     <div class="record-summary-pills">
-                      <div class="summary-pill">
-                        <span class="pill-label">Total Quoted</span>
-                        <span class="pill-val tabular-nums">{{ clientTotalQuoted | inr }}</span>
-                      </div>
-                      <div class="summary-pill success">
-                        <span class="pill-label">Paid</span>
-                        <span class="pill-val tabular-nums">{{ clientTotalPaid | inr }}</span>
-                      </div>
-                      <div class="summary-pill" [class.danger]="clientTotalDue > 0" [class.success]="clientTotalDue === 0">
-                        <span class="pill-label">Remaining</span>
-                        <span class="pill-val tabular-nums">{{ clientTotalDue | inr }}</span>
-                      </div>
+                      <ng-container *ngIf="selectedClientHistory.is_locked && !isClientUnlockedInSession(selectedClientHistory); else desktopSummaryVals">
+                        <div class="summary-pill">
+                          <span class="pill-label">Total Quoted</span>
+                          <span class="pill-val due-masked-inline"><i class="pi pi-lock"></i> &#8226;&#8226;&#8226;&#8226;&#8226;&#8226;</span>
+                        </div>
+                        <div class="summary-pill">
+                          <span class="pill-label">Paid</span>
+                          <span class="pill-val due-masked-inline"><i class="pi pi-lock"></i> &#8226;&#8226;&#8226;&#8226;&#8226;&#8226;</span>
+                        </div>
+                        <div class="summary-pill">
+                          <span class="pill-label">Remaining</span>
+                          <span class="pill-val due-masked-inline"><i class="pi pi-lock"></i> &#8226;&#8226;&#8226;&#8226;&#8226;&#8226;</span>
+                        </div>
+                      </ng-container>
+                      <ng-template #desktopSummaryVals>
+                        <div class="summary-pill">
+                          <span class="pill-label">Total Quoted</span>
+                          <span class="pill-val tabular-nums">{{ clientTotalQuoted | inr }}</span>
+                        </div>
+                        <div class="summary-pill success">
+                          <span class="pill-label">Paid</span>
+                          <span class="pill-val tabular-nums">{{ clientTotalPaid | inr }}</span>
+                        </div>
+                        <div class="summary-pill" [class.danger]="clientTotalDue > 0" [class.success]="clientTotalDue === 0">
+                          <span class="pill-label">Remaining</span>
+                          <span class="pill-val tabular-nums">{{ clientTotalDue | inr }}</span>
+                        </div>
+                      </ng-template>
                       <button
                         *ngIf="selectedClientHistory.is_locked"
                         type="button"
@@ -572,12 +598,18 @@
                             <th class="text-right whitespace-nowrap">Actions</th>
                           </tr>
                         </ng-template>
-                        <ng-template #body let-p>
-                          <tr class="billing-row" [class.expanded]="expandedBillingProjectId === p.id" (click)="toggleBillingHistory(p)">
+                        <ng-template #body let-p let-ri="rowIndex">
+                          <tr
+                            class="billing-row"
+                            [ngClass]="'st-row-' + (getCachedProjectMeta(p).billingStatus === 'Full Paid' ? 'paid' : (getCachedProjectMeta(p).billingStatus === 'Partial Paid' ? 'partial' : 'unpaid'))"
+                            [class.expanded]="expandedBillingProjectId === p.id"
+                            (click)="toggleBillingHistory(p)"
+                          >
                             <td class="project-link-cell">
                               <div class="project-link-inner">
                                 <i class="pi" [ngClass]="expandedBillingProjectId === p.id ? 'pi-chevron-down' : 'pi-chevron-right'"></i>
-                                <span>{{ p.project_name || 'Untitled Project' }}</span>
+                                <span class="desk-proj-idx">#{{ ri + 1 }}</span>
+                                <span class="desk-proj-title">{{ p.project_name || 'Untitled Project' }}</span>
                               </div>
                             </td>
                             <td class="whitespace-nowrap tabular-nums">
@@ -807,12 +839,22 @@
           </div>
           <div class="m-client-due-col">
             <span
-              class="m-client-due tabular-nums"
-              [class.due-positive]="c._dueAmount > 0"
-              [class.due-zero]="c._dueAmount === 0"
+              *ngIf="c.is_locked && !isClientUnlockedInSession(c); else mobileDueVal"
+              class="due-masked mobile"
+              title="Unlock client with PIN to view due amount"
             >
-              {{ c._dueAmount | inr }}
+              <i class="pi pi-lock"></i>
+              <span>&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;</span>
             </span>
+            <ng-template #mobileDueVal>
+              <span
+                class="m-client-due tabular-nums"
+                [class.due-positive]="c._dueAmount > 0"
+                [class.due-zero]="c._dueAmount === 0"
+              >
+                {{ c._dueAmount | inr }}
+              </span>
+            </ng-template>
             <i
               class="pi pi-chevron-down m-client-chevron"
               [class.rotated]="selectedClientId === c.id"
@@ -851,18 +893,34 @@
 
                 <!-- 3-Column Financial Summary Strip (full unclipped ₹ formatting) -->
                 <div class="m-fin-strip">
-                  <div class="m-fin-box neutral">
-                    <span class="m-fin-label">Total Quoted</span>
-                    <span class="m-fin-val tabular-nums">{{ clientTotalQuoted | inr }}</span>
-                  </div>
-                  <div class="m-fin-box paid">
-                    <span class="m-fin-label">Paid</span>
-                    <span class="m-fin-val tabular-nums">{{ clientTotalPaid | inr }}</span>
-                  </div>
-                  <div class="m-fin-box" [class.remaining]="clientTotalDue > 0" [class.paid]="clientTotalDue === 0">
-                    <span class="m-fin-label">Remaining</span>
-                    <span class="m-fin-val tabular-nums">{{ clientTotalDue | inr }}</span>
-                  </div>
+                  <ng-container *ngIf="selectedClientHistory.is_locked && !isClientUnlockedInSession(selectedClientHistory); else mobileSummaryVals">
+                    <div class="m-fin-box neutral">
+                      <span class="m-fin-label">Total Quoted</span>
+                      <span class="m-fin-val due-masked-inline"><i class="pi pi-lock"></i> &#8226;&#8226;&#8226;&#8226;&#8226;&#8226;</span>
+                    </div>
+                    <div class="m-fin-box neutral">
+                      <span class="m-fin-label">Paid</span>
+                      <span class="m-fin-val due-masked-inline"><i class="pi pi-lock"></i> &#8226;&#8226;&#8226;&#8226;&#8226;&#8226;</span>
+                    </div>
+                    <div class="m-fin-box neutral">
+                      <span class="m-fin-label">Remaining</span>
+                      <span class="m-fin-val due-masked-inline"><i class="pi pi-lock"></i> &#8226;&#8226;&#8226;&#8226;&#8226;&#8226;</span>
+                    </div>
+                  </ng-container>
+                  <ng-template #mobileSummaryVals>
+                    <div class="m-fin-box neutral">
+                      <span class="m-fin-label">Total Quoted</span>
+                      <span class="m-fin-val tabular-nums">{{ clientTotalQuoted | inr }}</span>
+                    </div>
+                    <div class="m-fin-box paid">
+                      <span class="m-fin-label">Paid</span>
+                      <span class="m-fin-val tabular-nums">{{ clientTotalPaid | inr }}</span>
+                    </div>
+                    <div class="m-fin-box" [class.remaining]="clientTotalDue > 0" [class.paid]="clientTotalDue === 0">
+                      <span class="m-fin-label">Remaining</span>
+                      <span class="m-fin-val tabular-nums">{{ clientTotalDue | inr }}</span>
+                    </div>
+                  </ng-template>
                 </div>
 
                 <!-- Segmented Tabs with Sliding Pill Indicator -->
@@ -1127,108 +1185,122 @@
                     No billing records match the current filter.
                   </div>
 
-                  <div *ngIf="filteredBillingProjects.length" class="m-sub-list">
-                    <div *ngFor="let p of filteredBillingProjects; trackBy: trackById" class="m-sub-card" [class.expanded]="expandedBillingProjectId === p.id">
+                  <div *ngIf="filteredBillingProjects.length" class="m-sub-list billing-cards-list">
+                    <div
+                      *ngFor="let p of filteredBillingProjects; let idx = index; trackBy: trackById"
+                      class="m-sub-card billing-sub-card"
+                      [class.expanded]="expandedBillingProjectId === p.id"
+                      [class.st-paid]="getCachedProjectMeta(p).billingStatus === 'Full Paid'"
+                      [class.st-partial]="getCachedProjectMeta(p).billingStatus === 'Partial Paid'"
+                      [class.st-unpaid]="getCachedProjectMeta(p).billingStatus !== 'Full Paid' && getCachedProjectMeta(p).billingStatus !== 'Partial Paid'"
+                    >
                       <ng-container *ngIf="getCachedProjectMeta(p) as bMeta">
-                        <div class="m-sub-head" (click)="toggleBillingHistory(p)">
+                        <div class="m-sub-head billing-card-head" (click)="toggleBillingHistory(p)">
                           <div class="m-sub-left">
-                            <span class="m-sub-title">{{ p.project_name || 'Untitled Project' }}</span>
+                            <div class="m-bill-title-row">
+                              <span class="m-proj-index">#{{ idx + 1 }}</span>
+                              <span class="m-sub-title">{{ p.project_name || 'Untitled Project' }}</span>
+                            </div>
                             <div class="m-sub-tags">
                               <span class="freq-pill">{{ bMeta.frequencyLabel }}</span>
                               <span class="status-badge" [ngClass]="bMeta.statusClass">{{ bMeta.billingStatus }}</span>
                             </div>
                           </div>
-                          <i class="pi pi-chevron-down m-client-chevron" [class.rotated]="expandedBillingProjectId === p.id"></i>
+                          <i class="pi pi-chevron-down m-client-chevron billing-chevron" [class.rotated]="expandedBillingProjectId === p.id"></i>
                         </div>
 
-                        <div class="m-bill-dates tabular-nums">
-                          <span>{{ bMeta.startDateLabel }}</span>
-                          <span>&bull;</span>
-                          <span>Due {{ bMeta.dueDateLabel }}</span>
-                        </div>
-
-                        <div class="m-bill-amounts tabular-nums">
-                          <div><small>Quoted</small><strong>{{ bMeta.quoted | inr }}</strong></div>
-                          <div><small>Paid</small><strong class="text-success-ink">{{ bMeta.paid | inr }}</strong></div>
-                          <div>
-                            <small>Due</small>
-                            <strong [style.color]="bMeta.totalDueAmount > 0 ? 'var(--color-danger)' : 'var(--color-success-text)'">
-                              {{ bMeta.totalDueAmount | inr }}
-                            </strong>
+                        <div class="billing-card-body">
+                          <div class="m-bill-dates tabular-nums">
+                            <span>{{ bMeta.startDateLabel }}</span>
+                            <span>&bull;</span>
+                            <span>Due {{ bMeta.dueDateLabel }}</span>
                           </div>
-                        </div>
 
-                        <div class="m-bill-actions" (click)="$event.stopPropagation()">
-                          <button type="button" class="icon-btn invoice" title="View Invoice" (click)="openInvoicePreview(p, undefined, $event)">
-                            <i class="pi pi-file-pdf"></i>
-                          </button>
-                          <button type="button" class="icon-btn email" title="Send Email Summary" [disabled]="sendingEmailKey === 'proj-' + p.id" (click)="sendEmailForProject(p, undefined, $event)">
-                            <i [class]="sendingEmailKey === 'proj-' + p.id ? 'pi pi-spin pi-spinner' : 'pi pi-envelope'"></i>
-                          </button>
-                          <button type="button" class="icon-btn whatsapp" title="Send WhatsApp Message" (click)="openWhatsAppForProject(p, undefined, $event)">
-                            <i class="pi pi-whatsapp"></i>
-                          </button>
-                          <button *ngIf="auth.canEdit('billings') || auth.canEdit('clients')" type="button" class="icon-btn" title="Edit Billing" (click)="openEditBillingModal(p, $event)">
-                            <i class="pi pi-pencil"></i>
-                          </button>
-                          <button *ngIf="bMeta.canAddPayment && (auth.canAdd('billings') || auth.canAdd('clients'))" type="button" class="m-pay-pill" (click)="openAddPaymentModal(p, $event)">
-                            <i class="pi pi-plus"></i> Pay
-                          </button>
-                        </div>
+                          <div class="m-bill-amounts tabular-nums">
+                            <div><small>Quoted</small><strong>{{ bMeta.quoted | inr }}</strong></div>
+                            <div><small>Paid</small><strong class="text-success-ink">{{ bMeta.paid | inr }}</strong></div>
+                            <div>
+                              <small>Due</small>
+                              <strong [style.color]="bMeta.totalDueAmount > 0 ? 'var(--color-danger)' : 'var(--color-success-text)'">
+                                {{ bMeta.totalDueAmount | inr }}
+                              </strong>
+                            </div>
+                          </div>
 
-                        <!-- Expandable Stacked Payment History Cards -->
-                        <div class="accordion-grid-collapse" [class.open]="expandedBillingProjectId === p.id">
-                          <div class="accordion-grid-inner">
-                            <div *ngIf="expandedBillingProjectId === p.id" class="m-history-wrap">
-                              <ng-container *ngIf="getCachedHistory(p) as historyRows">
-                                <div class="m-history-head">
-                                  <span>Payment History</span>
-                                  <span *ngIf="getCachedMissedLabels(p).length" class="missed-summary-badge">
-                                    Due: {{ getCachedMissedLabels(p).join(', ') }}
-                                  </span>
-                                </div>
+                          <div class="m-bill-actions" (click)="$event.stopPropagation()">
+                            <button type="button" class="icon-btn invoice" title="View Invoice" (click)="openInvoicePreview(p, undefined, $event)">
+                              <i class="pi pi-file-pdf"></i>
+                            </button>
+                            <button type="button" class="icon-btn email" title="Send Email Summary" [disabled]="sendingEmailKey === 'proj-' + p.id" (click)="sendEmailForProject(p, undefined, $event)">
+                              <i [class]="sendingEmailKey === 'proj-' + p.id ? 'pi pi-spin pi-spinner' : 'pi pi-envelope'"></i>
+                            </button>
+                            <button type="button" class="icon-btn whatsapp" title="Send WhatsApp Message" (click)="openWhatsAppForProject(p, undefined, $event)">
+                              <i class="pi pi-whatsapp"></i>
+                            </button>
+                            <button *ngIf="auth.canEdit('billings') || auth.canEdit('clients')" type="button" class="icon-btn" title="Edit Billing" (click)="openEditBillingModal(p, $event)">
+                              <i class="pi pi-pencil"></i>
+                            </button>
+                            <button *ngIf="bMeta.canAddPayment && (auth.canAdd('billings') || auth.canAdd('clients'))" type="button" class="m-pay-pill" (click)="openAddPaymentModal(p, $event)">
+                              <i class="pi pi-plus"></i> Pay
+                            </button>
+                          </div>
 
-                                <div *ngIf="!historyRows.length" class="history-empty">
-                                  No payments recorded yet.
-                                </div>
-
-                                <div *ngIf="historyRows.length" class="m-history-list">
-                                  <div *ngFor="let b of historyRows; trackBy: trackByHistoryRow" class="m-hist-card" [class.missed]="b.isMissedPlaceholder">
-                                    <ng-container *ngIf="b.isMissedPlaceholder">
-                                      <div class="m-hist-top">
-                                        <span class="missed-pill">Due: {{ b.monthLabel }}</span>
-                                        <strong class="missed-text tabular-nums">{{ (b.amount || bMeta.quoted || 0) | inr }}</strong>
-                                      </div>
-                                      <div class="m-hist-sub missed-text tabular-nums">Due: {{ b._formattedDueDate }} &bull; Monthly</div>
-                                      <div class="m-hist-actions">
-                                        <button type="button" class="icon-btn invoice" title="View Due Invoice" (click)="openInvoicePreview(p, b, $event)"><i class="pi pi-file-pdf"></i></button>
-                                        <button type="button" class="icon-btn email" (click)="sendEmailForProject(p, b, $event)"><i class="pi pi-envelope"></i></button>
-                                        <button type="button" class="icon-btn whatsapp" (click)="openWhatsAppForProject(p, b, $event)"><i class="pi pi-whatsapp"></i></button>
-                                        <button *ngIf="bMeta.canAddPayment && (auth.canAdd('billings') || auth.canAdd('clients'))" type="button" class="icon-btn success" (click)="openAddPaymentModal(p, $event, b)"><i class="pi pi-plus"></i></button>
-                                      </div>
-                                    </ng-container>
-
-                                    <ng-container *ngIf="!b.isMissedPlaceholder">
-                                      <div class="m-hist-top">
-                                        <span class="m-hist-date tabular-nums">{{ b._displayDate }}</span>
-                                        <strong class="tabular-nums">{{ (b.amount || 0) | inr }}</strong>
-                                      </div>
-                                      <div class="m-hist-sub">
-                                        <span>{{ b._freqLabel }}</span>
-                                        <span *ngIf="b._monthInfo" class="month-tag" [class.late]="b._monthInfo.isLate">{{ b._monthInfo.label }}</span>
-                                        <span *ngIf="b.notes"> &bull; {{ b.notes }}</span>
-                                      </div>
-                                      <div class="m-hist-actions">
-                                        <button type="button" class="icon-btn invoice" title="View Due Invoice" (click)="openInvoicePreview(p, b, $event)"><i class="pi pi-file-pdf"></i></button>
-                                        <button type="button" class="icon-btn email" (click)="sendEmailForProject(p, b, $event)"><i class="pi pi-envelope"></i></button>
-                                        <button type="button" class="icon-btn whatsapp" (click)="openWhatsAppForProject(p, b, $event)"><i class="pi pi-whatsapp"></i></button>
-                                        <button *ngIf="auth.canEdit('billings') || auth.canEdit('clients')" type="button" class="icon-btn" (click)="openEditPaymentEntry(b._rawRef || b, p, $event)"><i class="pi pi-pencil"></i></button>
-                                        <button *ngIf="auth.canDelete('billings') || auth.canDelete('clients')" type="button" class="icon-btn danger" (click)="deletePaymentEntry(b._rawRef || b, p, $event)"><i class="pi pi-trash"></i></button>
-                                      </div>
-                                    </ng-container>
+                          <!-- Expandable Recessed Payment History Section -->
+                          <div class="accordion-grid-collapse" [class.open]="expandedBillingProjectId === p.id">
+                            <div class="accordion-grid-inner">
+                              <div *ngIf="expandedBillingProjectId === p.id" class="m-history-wrap billing-nested-history">
+                                <ng-container *ngIf="getCachedHistory(p) as historyRows">
+                                  <div class="m-history-head">
+                                    <span class="nested-hist-label">
+                                      <i class="pi pi-history"></i> Payment History ({{ historyRows.length }})
+                                    </span>
+                                    <span *ngIf="getCachedMissedLabels(p).length" class="missed-summary-badge">
+                                      Due: {{ getCachedMissedLabels(p).join(', ') }}
+                                    </span>
                                   </div>
-                                </div>
-                              </ng-container>
+
+                                  <div *ngIf="!historyRows.length" class="history-empty">
+                                    No payments recorded yet.
+                                  </div>
+
+                                  <div *ngIf="historyRows.length" class="m-history-list nested-hist-rows">
+                                    <div *ngFor="let b of historyRows; trackBy: trackByHistoryRow" class="m-hist-card nested-hist-row" [class.missed]="b.isMissedPlaceholder">
+                                      <ng-container *ngIf="b.isMissedPlaceholder">
+                                        <div class="m-hist-top">
+                                          <span class="missed-pill">Due: {{ b.monthLabel }}</span>
+                                          <strong class="missed-text tabular-nums">{{ (b.amount || bMeta.quoted || 0) | inr }}</strong>
+                                        </div>
+                                        <div class="m-hist-sub missed-text tabular-nums">Due: {{ b._formattedDueDate }} &bull; Monthly</div>
+                                        <div class="m-hist-actions">
+                                          <button type="button" class="icon-btn invoice" title="View Due Invoice" (click)="openInvoicePreview(p, b, $event)"><i class="pi pi-file-pdf"></i></button>
+                                          <button type="button" class="icon-btn email" (click)="sendEmailForProject(p, b, $event)"><i class="pi pi-envelope"></i></button>
+                                          <button type="button" class="icon-btn whatsapp" (click)="openWhatsAppForProject(p, b, $event)"><i class="pi pi-whatsapp"></i></button>
+                                          <button *ngIf="bMeta.canAddPayment && (auth.canAdd('billings') || auth.canAdd('clients'))" type="button" class="icon-btn success" (click)="openAddPaymentModal(p, $event, b)"><i class="pi pi-plus"></i></button>
+                                        </div>
+                                      </ng-container>
+
+                                      <ng-container *ngIf="!b.isMissedPlaceholder">
+                                        <div class="m-hist-top">
+                                          <span class="m-hist-date tabular-nums">{{ b._displayDate }}</span>
+                                          <strong class="tabular-nums">{{ (b.amount || 0) | inr }}</strong>
+                                        </div>
+                                        <div class="m-hist-sub">
+                                          <span>{{ b._freqLabel }}</span>
+                                          <span *ngIf="b._monthInfo" class="month-tag" [class.late]="b._monthInfo.isLate">{{ b._monthInfo.label }}</span>
+                                          <span *ngIf="b.notes"> &bull; {{ b.notes }}</span>
+                                        </div>
+                                        <div class="m-hist-actions">
+                                          <button type="button" class="icon-btn invoice" title="View Due Invoice" (click)="openInvoicePreview(p, b, $event)"><i class="pi pi-file-pdf"></i></button>
+                                          <button type="button" class="icon-btn email" (click)="sendEmailForProject(p, b, $event)"><i class="pi pi-envelope"></i></button>
+                                          <button type="button" class="icon-btn whatsapp" (click)="openWhatsAppForProject(p, b, $event)"><i class="pi pi-whatsapp"></i></button>
+                                          <button *ngIf="auth.canEdit('billings') || auth.canEdit('clients')" type="button" class="icon-btn" (click)="openEditPaymentEntry(b._rawRef || b, p, $event)"><i class="pi pi-pencil"></i></button>
+                                          <button *ngIf="auth.canDelete('billings') || auth.canDelete('clients')" type="button" class="icon-btn danger" (click)="deletePaymentEntry(b._rawRef || b, p, $event)"><i class="pi pi-trash"></i></button>
+                                        </div>
+                                      </ng-container>
+                                    </div>
+                                  </div>
+                                </ng-container>
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -1565,19 +1637,24 @@
           <app-date-input [(ngModel)]="paymentEntryForm.payment_date" [required]="true"></app-date-input>
           <span class="field-hint-msg">Actual date received (tracks early vs. late payment).</span>
         </div>
-        <div class="kv-field" [class.kv-full]="paymentEntryForm.frequency === 'one_time'">
-          <label class="label-with-auto">
-            <span>{{ paymentEntryForm.frequency === 'one_time' ? 'Billing Date' : 'Payment Start Date' }}</span>
-            <app-auto-set-badge *ngIf="paymentAutoStart && paymentEntryForm.frequency !== 'one_time'"></app-auto-set-badge>
-          </label>
-          <app-date-input [(ngModel)]="paymentEntryForm.billing_date" (ngModelChange)="onPaymentStartDateChange(true)"></app-date-input>
-        </div>
-        <div class="kv-field kv-full" *ngIf="paymentEntryForm.frequency !== 'one_time'">
-          <label class="label-with-auto">
-            <span>Due Date</span>
-            <app-auto-set-badge *ngIf="paymentAutoDue"></app-auto-set-badge>
-          </label>
-          <app-date-input [(ngModel)]="paymentEntryForm.renewal_date" (ngModelChange)="paymentAutoDue = false"></app-date-input>
+        <div
+          class="payment-date-row kv-full"
+          [class.single-col]="paymentEntryForm.frequency === 'one_time'"
+        >
+          <div class="kv-field">
+            <label class="label-with-auto">
+              <span>{{ paymentEntryForm.frequency === 'one_time' ? 'Billing Date' : 'Payment Start Date' }}</span>
+              <app-auto-set-badge *ngIf="paymentAutoStart && paymentEntryForm.frequency !== 'one_time'"></app-auto-set-badge>
+            </label>
+            <app-date-input [(ngModel)]="paymentEntryForm.billing_date" (ngModelChange)="onPaymentStartDateChange(true)"></app-date-input>
+          </div>
+          <div class="kv-field" *ngIf="paymentEntryForm.frequency !== 'one_time'">
+            <label class="label-with-auto">
+              <span>Due Date</span>
+              <app-auto-set-badge *ngIf="paymentAutoDue"></app-auto-set-badge>
+            </label>
+            <app-date-input [(ngModel)]="paymentEntryForm.renewal_date" (ngModelChange)="paymentAutoDue = false"></app-date-input>
+          </div>
         </div>
         <div class="kv-field kv-full">
           <label>Notes / Transaction ID</label>

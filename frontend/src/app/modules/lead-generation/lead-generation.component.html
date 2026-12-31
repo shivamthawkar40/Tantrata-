@@ -1,4 +1,23 @@
 <section class="leads-wrap">
+  <!-- Converted Lead Quick-Link Banner -->
+  <div *ngIf="lastConvertedClient" class="converted-banner">
+    <div class="cb-text">
+      <i class="pi pi-check-circle"></i>
+      <span>
+        Lead <strong>{{ lastConvertedClient.leadName }}</strong> converted to client
+        <strong>{{ lastConvertedClient.name }}</strong>.
+      </span>
+    </div>
+    <div class="cb-actions">
+      <button type="button" class="cb-view-btn" (click)="viewClient(lastConvertedClient.id)">
+        View Client <i class="pi pi-arrow-right"></i>
+      </button>
+      <button type="button" class="cb-close-btn" title="Dismiss" (click)="lastConvertedClient = null">
+        <i class="pi pi-times"></i>
+      </button>
+    </div>
+  </div>
+
   <!-- KPI Summary Strip -->
   <div class="leads-kpi-grid">
     <div class="leads-kpi neutral">
@@ -10,7 +29,7 @@
       <strong class="lk-val tabular-nums">{{ newCount }}</strong>
     </div>
     <div class="leads-kpi warn">
-      <span class="lk-label">Qualified / Proposal</span>
+      <span class="lk-label">Qualified / Interested</span>
       <strong class="lk-val tabular-nums">{{ qualifiedCount }}</strong>
     </div>
     <div class="leads-kpi success">
@@ -23,6 +42,38 @@
     </div>
   </div>
 
+  <!-- Upcoming / Scheduled Meetings Overview Strip -->
+  <div *ngIf="upcomingMeetings.length" class="meetings-strip-card">
+    <div class="msc-header">
+      <div class="msc-title">
+        <i class="pi pi-calendar"></i>
+        <span>Scheduled Meetings</span>
+        <span class="msc-count">{{ upcomingMeetings.length }}</span>
+      </div>
+      <button type="button" class="msc-toggle" (click)="showUpcomingMeetings = !showUpcomingMeetings">
+        {{ showUpcomingMeetings ? 'Hide' : 'Show' }}
+      </button>
+    </div>
+    <div *ngIf="showUpcomingMeetings" class="msc-grid">
+      <button
+        type="button"
+        *ngFor="let m of upcomingMeetings; trackBy: trackById"
+        class="msc-item"
+        (click)="openUpcomingMeeting(m)"
+      >
+        <div class="msc-item-top">
+          <strong class="msc-lead-name">{{ m.lead?.name || 'Lead' }}</strong>
+          <p-tag [value]="m.status" [severity]="getMeetingStatusSeverity(m.status)" styleClass="compact-tag"></p-tag>
+        </div>
+        <div class="msc-agenda">{{ m.title }}</div>
+        <div class="msc-meta tabular-nums">
+          <span><i class="pi pi-clock"></i> {{ m.meeting_date | ddmmyyyy }} &bull; {{ formatTime12h(m.meeting_time) }}</span>
+          <span class="msc-staff"><i class="pi pi-user"></i> {{ m.assigned_staff?.name || 'Unassigned' }}</span>
+        </div>
+      </button>
+    </div>
+  </div>
+
   <div class="card">
     <div class="leads-toolbar">
       <div class="leads-filters">
@@ -32,7 +83,7 @@
             pInputText
             [(ngModel)]="localSearch"
             (ngModelChange)="applyFilters()"
-            placeholder="Search leads..."
+            placeholder="Search leads, services..."
             class="search-compact"
           />
         </div>
@@ -108,10 +159,9 @@
           <tr>
             <th>Lead Name</th>
             <th class="whitespace-nowrap">Phone</th>
-            <th>Service Interest</th>
-            <th class="whitespace-nowrap">Source</th>
-            <th class="text-right whitespace-nowrap">Est. Value</th>
-            <th class="whitespace-nowrap">Follow-Up</th>
+            <th>Service &amp; Source</th>
+            <th class="col-costing text-right whitespace-nowrap">Costing / Quote</th>
+            <th class="whitespace-nowrap">Call &amp; Meeting</th>
             <th class="whitespace-nowrap">Assigned</th>
             <th class="whitespace-nowrap">Status</th>
             <th class="text-right whitespace-nowrap">Actions</th>
@@ -120,30 +170,62 @@
         <ng-template #body let-l>
           <tr>
             <td>
-              <div class="lead-name-cell">
+              <button type="button" class="lead-name-btn" (click)="openLeadDetails(l, 'details')">
                 <strong>{{ l.name }}</strong>
                 <span *ngIf="l.company_name" class="lead-sub">{{ l.company_name }}</span>
+              </button>
+            </td>
+            <td class="whitespace-nowrap tabular-nums">{{ formatLeadPhone(l.phone) }}</td>
+            <td>
+              <div class="lead-badges-row">
+                <span class="source-pill">{{ l.source || 'Website' }}</span>
+                <span *ngFor="let svc of l._serviceBadges" class="lead-service-pill">{{ svc }}</span>
+                <span *ngIf="!l._serviceBadges?.length" class="lead-sub">—</span>
               </div>
             </td>
-            <td class="whitespace-nowrap tabular-nums">{{ l.phone }}</td>
-            <td>{{ l.service_interest || '—' }}</td>
-            <td><span class="service-pill">{{ l.source || 'Website' }}</span></td>
-            <td class="text-right whitespace-nowrap tabular-nums"><strong>{{ formatEst(l.estimated_value) }}</strong></td>
-            <td class="whitespace-nowrap tabular-nums">{{ l.follow_up_date ? (l.follow_up_date | ddmmyyyy) : '—' }}</td>
+            <td class="col-costing text-right whitespace-nowrap tabular-nums">
+              <strong class="cost-val">{{ formatEst(l._displayCosting) }}</strong>
+            </td>
+            <td class="whitespace-nowrap">
+              <div class="activity-mini-stack">
+                <span class="mini-chip" [ngClass]="'tone-' + l._callTone">
+                  <i class="pi pi-phone"></i> {{ l._callSummary }}
+                </span>
+                <span *ngIf="l._nextMeeting" class="mini-chip tone-info tabular-nums">
+                  <i class="pi pi-calendar"></i>
+                  {{ l._nextMeeting.meeting_date | ddmmyyyy }} ({{ l._nextMeeting.status }})
+                </span>
+              </div>
+            </td>
             <td class="whitespace-nowrap">{{ l.assigned_user?.name || 'Unassigned' }}</td>
             <td class="whitespace-nowrap">
               <p-tag [value]="l.status" [severity]="getStatusSeverity(l.status)"></p-tag>
             </td>
             <td class="text-right whitespace-nowrap">
               <div class="lead-actions">
+                <button
+                  *ngIf="auth.canEdit('leads') && l._canHighlightConvert"
+                  type="button"
+                  class="convert-cta-btn"
+                  title="Convert Lead to Client"
+                  (click)="convertLead(l)"
+                >
+                  <i class="pi pi-user-plus"></i> Convert
+                </button>
                 <button type="button" class="icon-btn" title="Call" (click)="callLead(l)">
                   <i class="pi pi-phone"></i>
                 </button>
                 <button type="button" class="icon-btn whatsapp" title="WhatsApp" (click)="openWhatsAppLead(l)">
                   <i class="pi pi-whatsapp"></i>
                 </button>
+                <button type="button" class="icon-btn comm-btn" title="Call Log &amp; Meetings" (click)="openLeadDetails(l, 'comms')">
+                  <i class="pi pi-comments"></i>
+                  <span *ngIf="(l.communications_count || 0) + (l.meetings_count || 0) > 0" class="mini-badge">
+                    {{ (l.communications_count || 0) + (l.meetings_count || 0) }}
+                  </span>
+                </button>
                 <button
-                  *ngIf="auth.canEdit('leads')"
+                  *ngIf="auth.canEdit('leads') && !l._canHighlightConvert"
                   type="button"
                   class="icon-btn convert-btn"
                   [title]="l.status === 'Converted' ? 'Open Client' : 'Convert to Client'"
@@ -167,18 +249,41 @@
     <!-- Mobile Cards -->
     <div *ngIf="filteredLeads.length" class="leads-mobile-cards">
       <article *ngFor="let l of filteredLeads; trackBy: trackById" class="lead-m-card">
-        <div class="lmc-top">
-          <div>
+        <div class="lmc-top" (click)="openLeadDetails(l, 'details')">
+          <div class="lmc-title-col">
             <strong>{{ l.name }}</strong>
-            <div class="lead-sub">{{ l.phone }}<span *ngIf="l.company_name"> &bull; {{ l.company_name }}</span></div>
+            <div class="lead-sub tabular-nums">{{ formatLeadPhone(l.phone) }}<span *ngIf="l.company_name"> &bull; {{ l.company_name }}</span></div>
           </div>
           <p-tag [value]="l.status" [severity]="getStatusSeverity(l.status)"></p-tag>
         </div>
+
         <div class="lmc-meta">
-          <span class="service-pill">{{ l.source || 'Website' }}</span>
-          <span *ngIf="l.service_interest">{{ l.service_interest }}</span>
-          <strong *ngIf="l.estimated_value" class="tabular-nums">{{ l.estimated_value | inr }}</strong>
+          <span class="source-pill">{{ l.source || 'Website' }}</span>
+          <span *ngFor="let svc of l._serviceBadges" class="lead-service-pill">{{ svc }}</span>
+          <strong *ngIf="l._displayCosting !== null" class="lmc-cost tabular-nums">{{ l._displayCosting | inr }}</strong>
         </div>
+
+        <div class="lmc-status-row">
+          <button type="button" class="mini-chip clickable" [ngClass]="'tone-' + l._callTone" (click)="openLeadDetails(l, 'comms')">
+            <i class="pi pi-phone"></i> {{ l._callSummary }}
+          </button>
+          <button type="button" *ngIf="l._nextMeeting" class="mini-chip tone-info clickable tabular-nums" (click)="openLeadDetails(l, 'meetings')">
+            <i class="pi pi-calendar"></i> {{ l._nextMeeting.meeting_date | ddmmyyyy }} &bull; {{ l._nextMeeting.status }}
+          </button>
+          <button type="button" *ngIf="!l._nextMeeting" class="mini-chip tone-muted clickable" (click)="openLeadDetails(l, 'meetings')">
+            <i class="pi pi-calendar-plus"></i> Schedule Meeting
+          </button>
+        </div>
+
+        <button
+          *ngIf="auth.canEdit('leads') && l._canHighlightConvert"
+          type="button"
+          class="lmc-convert-bar"
+          (click)="convertLead(l)"
+        >
+          <i class="pi pi-user-plus"></i> Convert to Client
+        </button>
+
         <div class="lmc-foot">
           <span class="lead-sub">
             {{ l.assigned_user?.name || 'Unassigned' }}
@@ -187,7 +292,13 @@
           <div class="lead-actions">
             <button type="button" class="icon-btn" title="Call" (click)="callLead(l)"><i class="pi pi-phone"></i></button>
             <button type="button" class="icon-btn whatsapp" title="WhatsApp" (click)="openWhatsAppLead(l)"><i class="pi pi-whatsapp"></i></button>
-            <button *ngIf="auth.canEdit('leads')" type="button" class="icon-btn convert-btn" [title]="l.status === 'Converted' ? 'Open Client' : 'Convert to Client'" (click)="convertLead(l)">
+            <button type="button" class="icon-btn comm-btn" title="Comm Log &amp; Meetings" (click)="openLeadDetails(l, 'comms')">
+              <i class="pi pi-comments"></i>
+              <span *ngIf="(l.communications_count || 0) + (l.meetings_count || 0) > 0" class="mini-badge">
+                {{ (l.communications_count || 0) + (l.meetings_count || 0) }}
+              </span>
+            </button>
+            <button *ngIf="auth.canEdit('leads') && !l._canHighlightConvert" type="button" class="icon-btn convert-btn" [title]="l.status === 'Converted' ? 'Open Client' : 'Convert to Client'" (click)="convertLead(l)">
               <i [class]="l.status === 'Converted' ? 'pi pi-external-link' : 'pi pi-user-plus'"></i>
             </button>
             <button *ngIf="auth.canEdit('leads')" type="button" class="icon-btn" title="Edit" (click)="openEditLead(l)"><i class="pi pi-pencil"></i></button>
@@ -203,8 +314,9 @@
     [header]="editingLeadId ? 'Edit Lead' : 'Add Lead'"
     [(visible)]="showLeadModal"
     [modal]="true"
+    [focusOnShow]="false"
     appendTo="body"
-    [style]="{ width: '34rem', maxWidth: '95vw' }"
+    [style]="{ width: '38rem', maxWidth: '95vw' }"
     [draggable]="false"
     [resizable]="false"
   >
@@ -221,30 +333,96 @@
           <input pInputText [(ngModel)]="leadForm.company_name" name="lCompany" placeholder="Optional" />
         </div>
         <div class="lead-field">
-          <label>Phone <span class="req-star">*</span></label>
-          <input pInputText [(ngModel)]="leadForm.phone" name="lPhone" placeholder="10-digit mobile" />
+          <label for="lPhone">Phone <span class="req-star">*</span></label>
+          <p-inputgroup class="lead-phone-group" [class.group-invalid]="!!leadPhoneError">
+            <p-inputgroup-addon>+91</p-inputgroup-addon>
+            <p-inputmask
+              inputId="lPhone"
+              [(ngModel)]="leadForm.phone"
+              (ngModelChange)="onLeadPhoneInput($event)"
+              name="lPhone"
+              mask="99999 99999"
+              [autoClear]="false"
+              placeholder="98765 43210"
+              inputmode="numeric"
+              autocomplete="tel-national"
+              [style]="{ width: '100%' }"
+              [styleClass]="leadPhoneError ? 'input-invalid' : ''"
+            ></p-inputmask>
+          </p-inputgroup>
+          <span *ngIf="leadPhoneError" class="field-error-msg">
+            <i class="pi pi-exclamation-circle"></i> {{ leadPhoneError }}
+          </span>
         </div>
         <div class="lead-field">
-          <label>Email</label>
-          <input pInputText type="email" [(ngModel)]="leadForm.email" name="lEmail" placeholder="name@company.com" />
+          <label for="lEmail">Email</label>
+          <input
+            pInputText
+            id="lEmail"
+            type="email"
+            [(ngModel)]="leadForm.email"
+            (ngModelChange)="onLeadEmailInput($event)"
+            (blur)="onLeadEmailInput()"
+            name="lEmail"
+            placeholder="name@company.com"
+            autocomplete="email"
+            [class.input-invalid]="!!leadEmailError"
+          />
+          <span *ngIf="leadEmailError" class="field-error-msg">
+            <i class="pi pi-exclamation-circle"></i> {{ leadEmailError }}
+          </span>
         </div>
-        <div class="lead-field">
-          <label>Service Interest</label>
-          <input pInputText [(ngModel)]="leadForm.service_interest" name="lService" placeholder="e.g. Website Development" />
+
+        <div class="lead-field span-2">
+          <label>Services (from Catalog)</label>
+          <p-multiselect
+            [options]="serviceSelectOptions"
+            [(ngModel)]="leadForm.service_ids"
+            name="lServiceIds"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="Select one or more services..."
+            display="chip"
+            appendTo="body"
+            (onChange)="onServicesSelectionChange()"
+            [style]="{ width: '100%' }"
+          ></p-multiselect>
         </div>
-        <div class="lead-field">
-          <label>Estimated Value (&#8377;)</label>
+
+        <div class="lead-field span-2">
+          <label>Service Query / Custom Interest</label>
+          <input pInputText [(ngModel)]="leadForm.service_interest" name="lService" placeholder="e.g. Website + SEO Package (or custom requirement)" />
+        </div>
+
+        <div class="lead-field span-2">
+          <label for="lCosting">Quoted Costing (&#8377;)</label>
           <p-inputnumber
-            [(ngModel)]="leadForm.estimated_value"
-            name="lValue"
+            inputId="lCosting"
+            [(ngModel)]="leadForm.costing_amount"
+            (ngModelChange)="onLeadAmountChange($event)"
+            name="lCosting"
             mode="currency"
             currency="INR"
+            currencyDisplay="symbol"
             locale="en-IN"
             [min]="0"
+            [max]="maxLeadAmount"
+            [maxFractionDigits]="2"
+            [maxlength]="15"
             placeholder="0.00"
             [style]="{ width: '100%' }"
+            [inputStyleClass]="leadCostingError ? 'input-invalid' : ''"
           ></p-inputnumber>
+          <span *ngIf="leadCostingError" class="field-error-msg">
+            <i class="pi pi-exclamation-circle"></i> {{ leadCostingError }}
+          </span>
         </div>
+
+        <div class="lead-field span-2">
+          <label>Costing Notes / Breakdown</label>
+          <textarea class="crm-textarea" rows="2" [(ngModel)]="leadForm.costing_notes" name="lCostingNotes" placeholder="Optional scope or pricing breakdown (e.g. Design ₹15k, Dev ₹15k)..."></textarea>
+        </div>
+
         <div class="lead-field">
           <label>Source</label>
           <p-select [options]="sourceOptions" [(ngModel)]="leadForm.source" name="lSource" optionLabel="label" optionValue="value" appendTo="body" [style]="{ width: '100%' }"></p-select>
@@ -264,14 +442,316 @@
       </div>
 
       <div class="lead-field">
-        <label>Notes</label>
+        <label>General Notes</label>
         <textarea class="crm-textarea" rows="2" [(ngModel)]="leadForm.notes" name="lNotes" placeholder="Discussion summary or next steps..."></textarea>
       </div>
 
       <div class="lead-modal-actions">
         <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="showLeadModal = false" [disabled]="isSavingLead"></p-button>
-        <p-button type="submit" [label]="editingLeadId ? 'Update Lead' : 'Save Lead'" icon="pi pi-check" styleClass="lock-primary-btn" [loading]="isSavingLead" [disabled]="isSavingLead"></p-button>
+        <p-button type="submit" [label]="editingLeadId ? 'Update Lead' : 'Save Lead'" icon="pi pi-check" styleClass="lock-primary-btn" [loading]="isSavingLead" [disabled]="isSavingLead || hasLeadFormBlockingError"></p-button>
       </div>
     </form>
+  </p-dialog>
+
+  <!-- LEAD DETAILS, COMMUNICATION LOG & MEETINGS MODAL -->
+  <p-dialog
+    [header]="activeLead ? activeLead.name + (activeLead.company_name ? ' • ' + activeLead.company_name : '') : 'Lead Workspace'"
+    [(visible)]="showDetailModal"
+    [modal]="true"
+    [focusOnShow]="false"
+    appendTo="body"
+    [style]="{ width: '50rem', maxWidth: '96vw' }"
+    [draggable]="false"
+    [resizable]="false"
+  >
+    <div *ngIf="activeLead" class="detail-shell">
+      <!-- Top Summary Header -->
+      <div class="detail-summary-bar">
+        <div class="dsb-left">
+          <div class="lead-badges-row">
+            <p-tag [value]="activeLead.status" [severity]="getStatusSeverity(activeLead.status)"></p-tag>
+            <span class="source-pill">{{ activeLead.source || 'Website' }}</span>
+            <span *ngFor="let svc of activeLead._serviceBadges" class="lead-service-pill">{{ svc }}</span>
+          </div>
+          <div class="dsb-meta tabular-nums">
+            <span><i class="pi pi-phone"></i> {{ formatLeadPhone(activeLead.phone) }}</span>
+            <span *ngIf="activeLead.email"><i class="pi pi-envelope"></i> {{ activeLead.email }}</span>
+            <strong *ngIf="activeLead._displayCosting !== null" class="dsb-cost">
+              Quote: {{ activeLead._displayCosting | inr }}
+            </strong>
+          </div>
+        </div>
+        <div class="dsb-right">
+          <button
+            *ngIf="auth.canEdit('leads') && activeLead.status !== 'Converted'"
+            type="button"
+            class="convert-cta-btn lg"
+            (click)="convertLead(activeLead)"
+          >
+            <i class="pi pi-user-plus"></i> Convert to Client
+          </button>
+          <button
+            *ngIf="activeLead.status === 'Converted' && activeLead.converted_client_id"
+            type="button"
+            class="cb-view-btn"
+            (click)="viewClient(activeLead.converted_client_id)"
+          >
+            <i class="pi pi-external-link"></i> View Client
+          </button>
+        </div>
+      </div>
+
+      <!-- Segmented Tabs -->
+      <div class="detail-tabs">
+        <button type="button" class="dtab-btn" [class.active]="detailTab === 'details'" (click)="detailTab = 'details'">
+          <i class="pi pi-id-card"></i> Details
+        </button>
+        <button type="button" class="dtab-btn" [class.active]="detailTab === 'comms'" (click)="detailTab = 'comms'">
+          <i class="pi pi-comments"></i> Comm Log ({{ communications.length }})
+        </button>
+        <button type="button" class="dtab-btn" [class.active]="detailTab === 'meetings'" (click)="detailTab = 'meetings'">
+          <i class="pi pi-calendar"></i> Meetings ({{ meetings.length }})
+        </button>
+      </div>
+
+      <!-- Tab: Details -->
+      <div *ngIf="detailTab === 'details'" class="dtab-panel">
+        <div class="detail-info-grid">
+          <div class="di-item"><span>Lead Name</span><strong>{{ activeLead.name }}</strong></div>
+          <div class="di-item"><span>Company</span><strong>{{ activeLead.company_name || '—' }}</strong></div>
+          <div class="di-item"><span>Phone</span><strong class="tabular-nums">{{ formatLeadPhone(activeLead.phone) }}</strong></div>
+          <div class="di-item"><span>Email</span><strong>{{ activeLead.email || '—' }}</strong></div>
+          <div class="di-item"><span>Services / Query</span><strong>{{ activeLead.service_interest || (activeLead._serviceBadges?.join(', ') || '—') }}</strong></div>
+          <div class="di-item"><span>Assigned Staff</span><strong>{{ activeLead.assigned_user?.name || 'Unassigned' }}</strong></div>
+          <div class="di-item span-2"><span>Quoted Costing</span><strong class="tabular-nums cost-highlight">{{ formatEst(activeLead.costing_amount) }}</strong></div>
+          <div class="di-item"><span>Follow-Up Date</span><strong class="tabular-nums">{{ activeLead.follow_up_date ? (activeLead.follow_up_date | ddmmyyyy) : '—' }}</strong></div>
+          <div class="di-item"><span>Last Call</span><strong>{{ activeLead._callSummary }}</strong></div>
+          <div class="di-item span-2" *ngIf="activeLead.costing_notes">
+            <span>Costing Breakdown / Notes</span>
+            <p>{{ activeLead.costing_notes }}</p>
+          </div>
+          <div class="di-item span-2">
+            <span>General Notes</span>
+            <p>{{ activeLead.notes || 'No general notes recorded.' }}</p>
+          </div>
+        </div>
+        <div class="lead-modal-actions" *ngIf="auth.canEdit('leads')">
+          <p-button type="button" label="Edit Lead" icon="pi pi-pencil" size="small" (onClick)="openEditLead(activeLead)"></p-button>
+        </div>
+      </div>
+
+      <!-- Tab: Communication & Call History -->
+      <div *ngIf="detailTab === 'comms'" class="dtab-panel">
+        <form *ngIf="auth.canEdit('leads') || auth.canAdd('leads')" (ngSubmit)="saveCommunication()" class="sub-form-card">
+          <div class="sfc-title"><i class="pi pi-phone"></i> Log Call / Discussion</div>
+          <div *ngIf="commFormError" class="form-error-banner">{{ commFormError }}</div>
+          <div class="lead-grid-2">
+            <div class="lead-field">
+              <label>Call Status <span class="req-star">*</span></label>
+              <p-select
+                [options]="callStatusOptions"
+                [(ngModel)]="commForm.call_status"
+                name="cStatus"
+                optionLabel="label"
+                optionValue="value"
+                appendTo="body"
+                [style]="{ width: '100%' }"
+              ></p-select>
+            </div>
+            <div class="lead-field">
+              <label>Call / Discussion Date &amp; Time <span class="req-star">*</span></label>
+              <input
+                pInputText
+                type="datetime-local"
+                [(ngModel)]="commForm.communicated_at"
+                name="cDateTime"
+                class="native-dt-input"
+              />
+            </div>
+          </div>
+          <div class="lead-field">
+            <label>Discussion Notes</label>
+            <textarea class="crm-textarea" rows="2" [(ngModel)]="commForm.notes" name="cNotes" placeholder="What was discussed with the lead?"></textarea>
+          </div>
+          <div class="lead-modal-actions">
+            <p-button type="submit" label="Save Call Log" icon="pi pi-check" size="small" styleClass="lock-primary-btn" [loading]="isSavingComm" [disabled]="isSavingComm"></p-button>
+          </div>
+        </form>
+
+        <div *ngIf="isLoadingDetails && !communications.length" class="empty-state">
+          <i class="pi pi-spin pi-spinner"></i> Loading call history...
+        </div>
+        <div *ngIf="!isLoadingDetails && !communications.length" class="empty-state compact">
+          No call or discussion logs recorded yet.
+        </div>
+
+        <div *ngIf="communications.length" class="comm-timeline">
+          <div *ngFor="let c of communications; trackBy: trackById" class="comm-item">
+            <div class="comm-head">
+              <div class="comm-head-left">
+                <p-tag [value]="c.call_status" [severity]="getCallStatusSeverity(c.call_status)" styleClass="compact-tag"></p-tag>
+                <span class="comm-date tabular-nums">{{ c.communicated_at | ddmmyyyyTime }}</span>
+              </div>
+              <button *ngIf="auth.canDelete('leads')" type="button" class="icon-btn danger sm" title="Delete log" (click)="deleteCommunication(c)">
+                <i class="pi pi-trash"></i>
+              </button>
+            </div>
+            <p *ngIf="c.notes" class="comm-notes">{{ c.notes }}</p>
+            <div class="comm-by">
+              <i class="pi pi-user"></i> Logged by {{ c.logged_by_user?.name || 'Admin' }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Meetings -->
+      <div *ngIf="detailTab === 'meetings'" class="dtab-panel">
+        <form *ngIf="auth.canEdit('leads') || auth.canAdd('leads')" (ngSubmit)="saveMeeting()" class="sub-form-card">
+          <div class="sfc-title">
+            <i class="pi pi-calendar-plus"></i> {{ editingMeetingId ? 'Edit Meeting' : 'Schedule Meeting' }}
+          </div>
+          <div *ngIf="meetingFormError" class="form-error-banner">{{ meetingFormError }}</div>
+          <div class="lead-grid-2">
+            <div class="lead-field span-2">
+              <label>Meeting Title / Agenda <span class="req-star">*</span></label>
+              <input pInputText [(ngModel)]="meetingForm.title" name="mTitle" placeholder="e.g. Project Scope & Costing Discussion" />
+            </div>
+            <div class="lead-field">
+              <label>Meeting Date <span class="req-star">*</span></label>
+              <app-date-input [(ngModel)]="meetingForm.meeting_date" name="mDate"></app-date-input>
+            </div>
+            <div class="lead-field">
+              <label>Meeting Time <span class="req-star">*</span></label>
+              <input pInputText type="time" [(ngModel)]="meetingForm.meeting_time" name="mTime" class="native-dt-input" />
+            </div>
+            <div class="lead-field">
+              <label>Assigned Staff</label>
+              <p-select
+                [options]="staffSelectOptions"
+                [(ngModel)]="meetingForm.assigned_staff_id"
+                name="mStaff"
+                optionLabel="label"
+                optionValue="value"
+                appendTo="body"
+                [style]="{ width: '100%' }"
+              ></p-select>
+            </div>
+            <div class="lead-field">
+              <label>Meeting Status</label>
+              <p-select
+                [options]="meetingStatusOptions"
+                [(ngModel)]="meetingForm.status"
+                name="mStatus"
+                optionLabel="label"
+                optionValue="value"
+                appendTo="body"
+                [style]="{ width: '100%' }"
+              ></p-select>
+            </div>
+            <div class="lead-field">
+              <label>Mode</label>
+              <p-select
+                [options]="meetingModeOptions"
+                [(ngModel)]="meetingForm.mode"
+                name="mMode"
+                optionLabel="label"
+                optionValue="value"
+                appendTo="body"
+                [style]="{ width: '100%' }"
+              ></p-select>
+            </div>
+            <div class="lead-field">
+              <label>Location / Link</label>
+              <input pInputText [(ngModel)]="meetingForm.location_or_link" name="mLoc" placeholder="Office address or Meet link" />
+            </div>
+          </div>
+          <div class="lead-field">
+            <label>Agenda / Notes</label>
+            <textarea class="crm-textarea" rows="2" [(ngModel)]="meetingForm.notes" name="mNotes" placeholder="Key discussion points..."></textarea>
+          </div>
+          <label class="remind-check">
+            <input type="checkbox" [(ngModel)]="meetingForm.send_reminders" name="mRemind" />
+            <span>Automatically notify assigned staff via Email, WhatsApp &amp; In-App Bell</span>
+          </label>
+          <div class="lead-modal-actions">
+            <p-button *ngIf="editingMeetingId" type="button" label="Cancel Edit" severity="secondary" [text]="true" size="small" (onClick)="resetMeetingForm()"></p-button>
+            <p-button type="submit" [label]="editingMeetingId ? 'Update Meeting' : 'Schedule Meeting'" icon="pi pi-check" size="small" styleClass="lock-primary-btn" [loading]="isSavingMeeting" [disabled]="isSavingMeeting"></p-button>
+          </div>
+        </form>
+
+        <div *ngIf="!meetings.length" class="empty-state compact">
+          No meetings scheduled for this lead yet.
+        </div>
+
+        <div *ngIf="meetings.length" class="meeting-list">
+          <div *ngFor="let m of meetings; trackBy: trackById" class="meeting-card">
+            <div class="mc-top">
+              <div>
+                <strong>{{ m.title }}</strong>
+                <div class="lead-sub tabular-nums">
+                  <i class="pi pi-calendar"></i> {{ m.meeting_date | ddmmyyyy }} &bull; {{ formatTime12h(m.meeting_time) }}
+                  <span *ngIf="m.mode"> &bull; {{ m.mode }}</span>
+                  <span *ngIf="m.location_or_link"> ({{ m.location_or_link }})</span>
+                </div>
+              </div>
+              <p-tag [value]="m.status" [severity]="getMeetingStatusSeverity(m.status)" styleClass="compact-tag"></p-tag>
+            </div>
+
+            <div class="mc-mid">
+              <span class="mc-staff"><i class="pi pi-user"></i> {{ m.assigned_staff?.name || 'Unassigned' }}</span>
+              <div class="mc-dispatch">
+                <span class="dispatch-chip" [class.ok]="m.email_sent" [title]="m.email_status || 'Email status'">
+                  <i class="pi pi-envelope"></i> {{ m.email_sent ? 'Email Sent' : 'Email Pending/Off' }}
+                </span>
+                <span class="dispatch-chip" [class.ok]="m.whatsapp_sent" [title]="m.whatsapp_status || 'WhatsApp status'">
+                  <i class="pi pi-whatsapp"></i> {{ m.whatsapp_sent ? 'WA Sent' : 'WA Pending/Off' }}
+                </span>
+              </div>
+            </div>
+
+            <p *ngIf="m.notes" class="comm-notes">{{ m.notes }}</p>
+
+            <div class="mc-foot">
+              <div class="mc-status-actions" *ngIf="auth.canEdit('leads')">
+                <p-select
+                  [options]="meetingStatusOptions"
+                  [ngModel]="m.status"
+                  (ngModelChange)="quickUpdateMeetingStatus(m, $event)"
+                  optionLabel="label"
+                  optionValue="value"
+                  appendTo="body"
+                  [style]="{ minWidth: '132px', fontSize: '0.74rem' }"
+                ></p-select>
+              </div>
+              <div class="lead-actions">
+                <button
+                  *ngIf="m.status === 'Completed' && activeLead.status !== 'Converted' && auth.canEdit('leads')"
+                  type="button"
+                  class="convert-cta-btn"
+                  (click)="convertLead(activeLead)"
+                >
+                  <i class="pi pi-user-plus"></i> Convert
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn remind-btn"
+                  title="Send Reminder (Email + WhatsApp + Bell)"
+                  [disabled]="remindingMeetingId === m.id"
+                  (click)="resendMeetingReminder(m)"
+                >
+                  <i [class]="remindingMeetingId === m.id ? 'pi pi-spin pi-spinner' : 'pi pi-bell'"></i>
+                </button>
+                <button *ngIf="auth.canEdit('leads')" type="button" class="icon-btn" title="Edit Meeting" (click)="editMeeting(m)">
+                  <i class="pi pi-pencil"></i>
+                </button>
+                <button *ngIf="auth.canDelete('leads')" type="button" class="icon-btn danger" title="Delete Meeting" (click)="deleteMeeting(m)">
+                  <i class="pi pi-trash"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </p-dialog>
 </section>

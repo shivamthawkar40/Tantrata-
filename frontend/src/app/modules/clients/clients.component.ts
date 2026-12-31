@@ -367,7 +367,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
   }
 
   get dueClientsCount(): number {
-    return this.clients.filter((c) => Number(c._dueAmount ?? 0) > 0).length;
+    return this.clients.filter((c) => Number(c._computedDue ?? c.due_amount ?? 0) > 0.001).length;
   }
 
   setMobileDueFilter(value: 'all' | 'due' | 'clear'): void {
@@ -464,57 +464,74 @@ export class ClientsComponent implements OnInit, OnDestroy {
     const globalQ = (this.searchQuery || '').trim().toLowerCase();
     const localQ = (this.localSearch || '').trim().toLowerCase();
 
-    // O(N) lookup maps instead of O(N*M) nested filtering per client
-    const quotedByClient = new Map<number, number>();
+    // O(N) per-project lookup maps so orphaned billings from deleted projects NEVER wipe out active project dues
+    const projectsByClient = new Map<number, any[]>();
     for (const p of this.allProjects) {
       const cid = Number(p.client_id || p.client?.id);
       if (!cid) continue;
-      const amt = Number(p.total_price_quoted ?? p.total_cost ?? p.price ?? 0) || 0;
-      quotedByClient.set(cid, (quotedByClient.get(cid) || 0) + amt);
+      const arr = projectsByClient.get(cid) || [];
+      arr.push(p);
+      projectsByClient.set(cid, arr);
     }
 
-    const paidByClient = new Map<number, number>();
+    const paidByProject = new Map<number, number>();
     const unpaidByClient = new Map<number, number>();
     for (const b of this.allBillings) {
       const cid = Number(b.client_id || b.client?.id);
       if (!cid) continue;
       if (this.isPaidBillingStatus(b.status)) {
-        paidByClient.set(cid, (paidByClient.get(cid) || 0) + (Number(b.amount) || 0));
+        const pid = Number(b.project_id || b.project?.id || 0);
+        if (pid > 0) {
+          paidByProject.set(pid, (paidByProject.get(pid) || 0) + (Number(b.amount) || 0));
+        }
       } else {
         unpaidByClient.set(cid, (unpaidByClient.get(cid) || 0) + (Number(b.balance_due ?? b.amount ?? 0) || 0));
       }
     }
 
     const isAdmin = this.auth.isAdmin;
+    const hasLoadedProjects = this.allProjects.length > 0 || this.allBillings.length > 0;
     let list = this.clients
       .filter((c) => isAdmin || !c?.is_locked || c?.can_view === true)
       .map((c) => {
-      const cid = Number(c.id);
-      let due: number;
-      if (this.selectedClientHistory && Number(this.selectedClientHistory.id) === cid) {
-        due = this.clientTotalDue;
-      } else {
-        const totalQuoted = quotedByClient.get(cid) || 0;
-        const totalPaid = paidByClient.get(cid) || 0;
-        due = totalQuoted > 0 ? Math.max(0, totalQuoted - totalPaid) : Math.max(0, unpaidByClient.get(cid) || 0);
-      }
-      return {
-        ...c,
-        _dueAmount: due,
-        _isPinnedMatch: !!globalQ && this.matchesQuery(c, globalQ),
-        _initials: this.getClientInitials(c.name),
-        _formattedPhone: this.formatPhone(c.phone),
-      };
-    });
+        const cid = Number(c.id);
+        let due: number;
+        if (this.selectedClientHistory && Number(this.selectedClientHistory.id) === cid) {
+          due = this.clientTotalDue;
+        } else if (hasLoadedProjects) {
+          const clientProjects = projectsByClient.get(cid) || [];
+          if (clientProjects.length > 0) {
+            due = clientProjects.reduce((sum, p) => {
+              const quoted = Number(p.total_price_quoted ?? p.total_cost ?? p.price ?? 0) || 0;
+              const paid = paidByProject.get(Number(p.id)) || 0;
+              return sum + Math.max(0, quoted - paid);
+            }, 0);
+          } else {
+            due = Math.max(0, unpaidByClient.get(cid) || Number(c.due_amount ?? c.pending_amount ?? 0));
+          }
+        } else {
+          due = Math.max(0, Number(c.due_amount ?? c.pending_amount ?? 0));
+        }
+        due = Math.round(due * 100) / 100;
+        // Keep a cached copy on the source client object so dueClientsCount stays accurate across filter switches
+        c._computedDue = due;
+        return {
+          ...c,
+          _dueAmount: due,
+          _isPinnedMatch: !!globalQ && this.matchesQuery(c, globalQ),
+          _initials: this.getClientInitials(c.name),
+          _formattedPhone: this.formatPhone(c.phone),
+        };
+      });
 
     if (localQ) {
       list = list.filter((c) => this.matchesQuery(c, localQ));
     }
 
     if (this.dueFilter === 'due') {
-      list = list.filter((c) => c._dueAmount > 0);
+      list = list.filter((c) => c._dueAmount > 0.001);
     } else if (this.dueFilter === 'clear') {
-      list = list.filter((c) => c._dueAmount === 0);
+      list = list.filter((c) => c._dueAmount <= 0.001);
     }
 
     list.sort((a, b) => {
@@ -557,6 +574,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
 
     let totalQuoted = 0;
     let totalPaid = 0;
+    let totalDue = 0;
     this.projectHistoryMap.clear();
     this.projectMissedLabelsMap.clear();
     this.projectMetaMap.clear();
@@ -616,11 +634,12 @@ export class ClientsComponent implements OnInit, OnDestroy {
 
       totalQuoted += quoted;
       totalPaid += paid;
+      totalDue += remaining;
     }
 
-    this.clientTotalQuoted = totalQuoted;
-    this.clientTotalPaid = totalPaid;
-    this.clientTotalDue = Math.max(0, totalQuoted - totalPaid);
+    this.clientTotalQuoted = Math.round(totalQuoted * 100) / 100;
+    this.clientTotalPaid = Math.round(totalPaid * 100) / 100;
+    this.clientTotalDue = Math.round(totalDue * 100) / 100;
     this.sortedClientProjects = sorted;
     this.rebuildFilteredBillingProjects();
     this.rebuildDisplayedClients();

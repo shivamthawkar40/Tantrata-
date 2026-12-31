@@ -23,11 +23,21 @@ class ClientController extends Controller
 
         $clients = Client::query()
             ->visibleTo($user)
+            ->with([
+                'projects:id,client_id,total_price_quoted,frequency,status,start_date,end_date',
+                'billings:id,client_id,project_id,amount,status,billing_date,renewal_date',
+            ])
             ->withCount(['projects', 'billings'])
             ->latest('id')
             ->get()
             ->map(function (Client $c) use ($isAdmin) {
+                $totals = $this->computeClientTotals($c);
                 $arr = $c->toArray();
+                unset($arr['projects'], $arr['billings']);
+                $arr['total_quoted'] = $totals['total_quoted'];
+                $arr['total_paid'] = $totals['total_paid'];
+                $arr['due_amount'] = $totals['due_amount'];
+                $arr['pending_amount'] = $totals['due_amount'];
                 $arr['can_view'] = true;
                 $arr['is_locked'] = (bool) $c->is_locked;
                 if (!$isAdmin && $c->is_locked) {
@@ -103,6 +113,11 @@ class ClientController extends Controller
                 $q->with(['service'])->latest('id');
             },
         ]);
+        $totals = $this->computeClientTotals($client);
+        $client->setAttribute('total_quoted', $totals['total_quoted']);
+        $client->setAttribute('total_paid', $totals['total_paid']);
+        $client->setAttribute('due_amount', $totals['due_amount']);
+        $client->setAttribute('pending_amount', $totals['due_amount']);
         $client->setAttribute('can_view', true);
 
         return response()->json($client);
@@ -166,6 +181,11 @@ class ClientController extends Controller
                 $q->with(['service'])->latest('id');
             },
         ]);
+        $totals = $this->computeClientTotals($client);
+        $client->setAttribute('total_quoted', $totals['total_quoted']);
+        $client->setAttribute('total_paid', $totals['total_paid']);
+        $client->setAttribute('due_amount', $totals['due_amount']);
+        $client->setAttribute('pending_amount', $totals['due_amount']);
         $client->setAttribute('can_view', true);
 
         return response()->json($client);
@@ -381,6 +401,58 @@ class ClientController extends Controller
             'granted' => $granted,
             'revoked' => $revoked,
         ]);
+    }
+
+    private function computeClientTotals(Client $client): array
+    {
+        $projects = $client->relationLoaded('projects') ? $client->projects : $client->projects()->get();
+        $billings = $client->relationLoaded('billings') ? $client->billings : $client->billings()->get();
+
+        $isPaidStatus = static function (?string $status): bool {
+            $s = strtolower(trim((string) $status));
+            return in_array($s, ['paid', 'full paid', 'completed', 'settled'], true);
+        };
+
+        $paidByProject = [];
+        $unpaidFallback = 0.0;
+        foreach ($billings as $b) {
+            $amt = (float) ($b->amount ?? 0);
+            if ($isPaidStatus($b->status)) {
+                $pid = $b->project_id ? (int) $b->project_id : 0;
+                if ($pid > 0) {
+                    $paidByProject[$pid] = ($paidByProject[$pid] ?? 0.0) + $amt;
+                }
+            } else {
+                $unpaidFallback += max(0.0, (float) ($b->balance_due ?? $amt));
+            }
+        }
+
+        if ($projects->isEmpty()) {
+            $due = round(max(0.0, $unpaidFallback), 2);
+            return [
+                'total_quoted' => 0.0,
+                'total_paid' => 0.0,
+                'due_amount' => $due,
+            ];
+        }
+
+        $totalQuoted = 0.0;
+        $totalPaid = 0.0;
+        $totalDue = 0.0;
+        foreach ($projects as $p) {
+            $quoted = (float) ($p->total_price_quoted ?? $p->total_cost ?? $p->price ?? 0);
+            $paid = (float) ($paidByProject[(int) $p->id] ?? 0.0);
+            $remaining = max(0.0, $quoted - $paid);
+            $totalQuoted += $quoted;
+            $totalPaid += $paid;
+            $totalDue += $remaining;
+        }
+
+        return [
+            'total_quoted' => round($totalQuoted, 2),
+            'total_paid' => round($totalPaid, 2),
+            'due_amount' => round($totalDue, 2),
+        ];
     }
 
     private function logClientSecurityEvent(User $actor, string $actionType, string $description, array $meta = []): void

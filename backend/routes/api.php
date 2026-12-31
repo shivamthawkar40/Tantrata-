@@ -16,6 +16,9 @@ use Illuminate\Support\Facades\Route;
 
 // Public Authentication Routes
 Route::post('/auth/login', [AuthController::class, 'login']);
+Route::post('/forgot-password/send-otp', [AuthController::class, 'sendForgotOtp']);
+Route::post('/forgot-password/verify-otp', [AuthController::class, 'verifyForgotOtp']);
+Route::post('/forgot-password/reset-password', [AuthController::class, 'resetForgotPassword']);
 
 // Protected CRM & Billing Routes (require valid Bearer token)
 Route::middleware('auth.token')->group(function () {
@@ -37,7 +40,7 @@ Route::middleware('auth.token')->group(function () {
     Route::get('/clients/{client}/permissions', [ClientController::class, 'permissions'])->middleware('module.perm:clients');
     Route::post('/clients/{client}/permissions', [ClientController::class, 'updatePermissions'])->middleware('module.perm:clients');
     Route::apiResource('clients', ClientController::class)->middleware('module.perm:clients,projects,billings,notifications,dashboard');
-    Route::apiResource('services', ServiceController::class)->middleware('module.perm:services,projects,clients,notifications');
+    Route::apiResource('services', ServiceController::class)->middleware('module.perm:services,projects,clients,notifications,leads');
     Route::apiResource('projects', ProjectController::class)->middleware('module.perm:projects,clients,billings,notifications');
     Route::get('/projects/{project}/services', [ProjectServiceController::class, 'index'])->middleware('module.perm:projects,clients');
     Route::post('/projects/{project}/services', [ProjectServiceController::class, 'store'])->middleware('module.perm:projects,clients');
@@ -46,7 +49,7 @@ Route::middleware('auth.token')->group(function () {
     Route::delete('/project-services/{projectService}', [ProjectServiceController::class, 'destroy'])->middleware('module.perm:projects,clients');
     Route::post('/project-services/{projectService}/payments', [ProjectServiceController::class, 'recordPayment'])->middleware('module.perm:projects,clients,billings');
     Route::post('/project-services/{projectService}/renew', [ProjectServiceController::class, 'renew'])->middleware('module.perm:projects,clients,billings');
-    Route::apiResource('staff', StaffController::class)->middleware('module.perm:staff,projects,clients');
+    Route::apiResource('staff', StaffController::class)->middleware('module.perm:staff,projects,clients,leads');
 
     // Notifications & Reminders
     Route::middleware('module.perm:notifications')->group(function () {
@@ -70,7 +73,16 @@ Route::middleware('auth.token')->group(function () {
     Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markRead']);
 
     // Lead Generation
+    Route::get('/leads/meetings/upcoming', [LeadController::class, 'upcomingMeetings'])->middleware('module.perm:leads');
     Route::post('/leads/{lead}/convert-to-client', [LeadController::class, 'convertToClient'])->middleware('module.perm:leads');
+    Route::get('/leads/{lead}/communications', [LeadController::class, 'communications'])->middleware('module.perm:leads');
+    Route::post('/leads/{lead}/communications', [LeadController::class, 'storeCommunication'])->middleware('module.perm:leads');
+    Route::delete('/leads/{lead}/communications/{communication}', [LeadController::class, 'destroyCommunication'])->middleware('module.perm:leads');
+    Route::get('/leads/{lead}/meetings', [LeadController::class, 'meetings'])->middleware('module.perm:leads');
+    Route::post('/leads/{lead}/meetings', [LeadController::class, 'storeMeeting'])->middleware('module.perm:leads');
+    Route::put('/leads/{lead}/meetings/{meeting}', [LeadController::class, 'updateMeeting'])->middleware('module.perm:leads');
+    Route::delete('/leads/{lead}/meetings/{meeting}', [LeadController::class, 'destroyMeeting'])->middleware('module.perm:leads');
+    Route::post('/leads/{lead}/meetings/{meeting}/remind', [LeadController::class, 'remindMeeting'])->middleware('module.perm:leads');
     Route::apiResource('leads', LeadController::class)->middleware('module.perm:leads');
 
     // Activity Log (read-only audit trail — delete/clear disabled)

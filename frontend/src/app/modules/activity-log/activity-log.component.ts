@@ -9,13 +9,24 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ApiService } from '../../services/api.service';
 import { SearchService } from '../../services/search.service';
-import { DdmmyyyyTimePipe } from '../../shared/date-format';
+import { DdmmyyyyTimePipe, formatDateDDMMYYYY } from '../../shared/date-format';
 import { DateInputComponent } from '../../shared/date-input.component';
 
 export interface ActivityChangeItem {
   field: string;
   from?: string;
   to?: string;
+}
+
+export interface ActivityEmptyBadge {
+  label: string;
+  kind: 'session' | 'perm-grant' | 'perm-revoke' | 'modified' | 'none';
+  icon?: string;
+}
+
+export interface ActivityRoleMeta {
+  label: string;
+  kind: 'admin' | 'staff' | 'system';
 }
 
 @Component({
@@ -131,10 +142,21 @@ export class ActivityLogComponent implements OnInit, OnDestroy {
     this.api.getActivityLogs(params).subscribe({
       next: (res) => {
         const list = Array.isArray(res) ? res : [];
-        this.logs = list.map((l) => ({
-          ...l,
-          _changes: this.extractChangeItems(l),
-        }));
+        this.logs = list.map((l) => {
+          const displayAction = this.getDisplayActionType(l);
+          const changes = this.extractChangeItems(l);
+          return {
+            ...l,
+            _displayAction: displayAction,
+            _severity: this.getActionSeverity(displayAction),
+            _date: this.formatLogDate(l.created_at),
+            _time: this.formatLogTime(l.created_at),
+            _actorName: this.getActorName(l),
+            _actorRole: this.getActorRole(l),
+            _changes: changes,
+            _emptyBadge: changes.length ? null : this.getEmptyChangeBadge(l, displayAction),
+          };
+        });
         this.rebuildStaffOptions();
         this.updateFilteredLogs();
         this.isLoading = false;
@@ -218,6 +240,112 @@ export class ActivityLogComponent implements OnInit, OnDestroy {
       items.push({ field: 'Payment Deleted', from: deletedMatch[1] });
     }
     return items;
+  }
+
+  trackByLogId(_index: number, item: any): any {
+    return item?.id ?? _index;
+  }
+
+  formatLogDate(value: unknown): string {
+    if (value === null || value === undefined || value === '') return '—';
+    const raw = String(value).trim();
+    const parsed = new Date(raw);
+    if (!isNaN(parsed.getTime())) {
+      const day = String(parsed.getDate()).padStart(2, '0');
+      const month = String(parsed.getMonth() + 1).padStart(2, '0');
+      const year = parsed.getFullYear();
+      return `${day}/${month}/${year}`;
+    }
+    return formatDateDDMMYYYY(raw);
+  }
+
+  formatLogTime(value: unknown): string {
+    if (value === null || value === undefined || value === '') return '';
+    const parsed = new Date(String(value).trim());
+    if (isNaN(parsed.getTime())) return '';
+    let hours = parsed.getHours();
+    const minutes = String(parsed.getMinutes()).padStart(2, '0');
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12 || 12;
+    return `${String(hours).padStart(2, '0')}:${minutes} ${ampm}`;
+  }
+
+  getActorName(log: any): string {
+    const raw = String(log?.actor || '').trim();
+    if (!raw) return 'Admin';
+    const base = raw.replace(/\s*\([^)]*\)\s*$/, '').trim();
+    return base || raw;
+  }
+
+  getActorRole(log: any): ActivityRoleMeta {
+    const raw = String(log?.actor || '').trim();
+    const rawLower = raw.toLowerCase();
+    const metaRole = String(log?.meta?.user_role || '').trim().toLowerCase();
+
+    if (metaRole === 'super_admin' || rawLower.includes('(super admin)')) {
+      return { label: 'Super Admin', kind: 'admin' };
+    }
+    if (metaRole === 'admin' || rawLower.includes('(admin)') || rawLower === 'admin') {
+      return { label: 'Admin', kind: 'admin' };
+    }
+    if (metaRole === 'staff' || rawLower.includes('(staff)')) {
+      return { label: 'Staff', kind: 'staff' };
+    }
+    if (rawLower === 'system' || rawLower.includes('(system)')) {
+      return { label: 'System', kind: 'system' };
+    }
+    return raw ? { label: 'Staff', kind: 'staff' } : { label: 'Admin', kind: 'admin' };
+  }
+
+  getEmptyChangeBadge(log: any, displayAction?: string): ActivityEmptyBadge {
+    const action = (displayAction ?? this.getDisplayActionType(log)).toLowerCase();
+    const mod = String(log?.module || '').toLowerCase();
+
+    if (mod === 'auth' || action.includes('login') || action.includes('logout')) {
+      return {
+        label: 'Session Event',
+        kind: 'session',
+        icon: action.includes('login') ? 'pi pi-user' : 'pi pi-lock',
+      };
+    }
+
+    if (
+      action.includes('access granted') ||
+      (action.includes('permission') && action.includes('grant'))
+    ) {
+      return {
+        label: 'Permission Updated',
+        kind: 'perm-grant',
+        icon: 'pi pi-shield',
+      };
+    }
+
+    if (
+      action.includes('access revoked') ||
+      (action.includes('permission') && action.includes('revok'))
+    ) {
+      return {
+        label: 'Permission Updated',
+        kind: 'perm-revoke',
+        icon: 'pi pi-shield',
+      };
+    }
+
+    if (
+      action === 'client updated' ||
+      action === 'lead updated' ||
+      ((mod === 'clients' || mod === 'leads') && (action.includes('update') || action.includes('edit')))
+    ) {
+      return {
+        label: 'Details Modified',
+        kind: 'modified',
+      };
+    }
+
+    return {
+      label: '— No changes',
+      kind: 'none',
+    };
   }
 
   getDisplayActionType(log: any): string {
