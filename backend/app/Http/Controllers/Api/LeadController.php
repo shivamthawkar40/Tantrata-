@@ -14,6 +14,7 @@ use App\Models\Reminder;
 use App\Models\Service;
 use App\Models\User;
 use App\Services\WhatsAppService;
+use App\Support\EmailValidator;
 use App\Support\TextFormat;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -112,7 +113,7 @@ class LeadController extends Controller
             'name' => ['required', 'string', 'max:140'],
             'company_name' => ['nullable', 'string', 'max:160'],
             'phone' => ['required', 'string', 'max:20', 'regex:/^(\+91[\-\s]?)?[6-9][0-9]{9}$/'],
-            'email' => ['nullable', 'string', 'max:160', 'regex:/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/'],
+            'email' => ['nullable', 'string', 'max:160', EmailValidator::rule(false)],
             'service_id' => ['nullable', 'integer', 'exists:services,id'],
             'service_ids' => ['nullable', 'array'],
             'service_ids.*' => ['integer', 'exists:services,id'],
@@ -135,14 +136,8 @@ class LeadController extends Controller
         ]);
 
         $validated['phone'] = $this->normalizeIndianPhone($validated['phone']);
-        if (!empty($validated['email'])) {
-            $validated['email'] = strtolower(trim($validated['email']));
-            if ($emailErr = $this->validateEmailDomain($validated['email'])) {
-                return response()->json([
-                    'message' => $emailErr,
-                    'errors' => ['email' => [$emailErr]],
-                ], 422);
-            }
+        if (array_key_exists('email', $validated) && !empty($validated['email'])) {
+            $validated['email'] = EmailValidator::normalize($validated['email']);
         }
 
         $validated['name'] = TextFormat::capitalizeFirst($validated['name']);
@@ -193,7 +188,7 @@ class LeadController extends Controller
             'name' => ['sometimes', 'required', 'string', 'max:140'],
             'company_name' => ['nullable', 'string', 'max:160'],
             'phone' => ['sometimes', 'required', 'string', 'max:20', 'regex:/^(\+91[\-\s]?)?[6-9][0-9]{9}$/'],
-            'email' => ['nullable', 'string', 'max:160', 'regex:/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/'],
+            'email' => ['nullable', 'string', 'max:160', EmailValidator::rule(false)],
             'service_id' => ['nullable', 'integer', 'exists:services,id'],
             'service_ids' => ['nullable', 'array'],
             'service_ids.*' => ['integer', 'exists:services,id'],
@@ -219,13 +214,7 @@ class LeadController extends Controller
             $validated['phone'] = $this->normalizeIndianPhone($validated['phone']);
         }
         if (array_key_exists('email', $validated) && !empty($validated['email'])) {
-            $validated['email'] = strtolower(trim($validated['email']));
-            if ($emailErr = $this->validateEmailDomain($validated['email'])) {
-                return response()->json([
-                    'message' => $emailErr,
-                    'errors' => ['email' => [$emailErr]],
-                ], 422);
-            }
+            $validated['email'] = EmailValidator::normalize($validated['email']);
         }
 
         if (isset($validated['name'])) {
@@ -685,78 +674,7 @@ class LeadController extends Controller
 
     private function validateEmailDomain(string $email): ?string
     {
-        $normalized = strtolower(trim($email));
-        $parts = explode('@', $normalized);
-        if (count($parts) !== 2 || $parts[0] === '' || $parts[1] === '') {
-            return 'Enter a valid email address (e.g. name@company.com).';
-        }
-        $domain = $parts[1];
-
-        $coreProviders = [
-            'gmail.com',
-            'googlemail.com',
-            'yahoo.com',
-            'outlook.com',
-            'hotmail.com',
-            'icloud.com',
-            'proton.me',
-        ];
-
-        $trustedDomains = [
-            'gmail.com',
-            'googlemail.com',
-            'yahoo.com',
-            'yahoo.in',
-            'yahoo.co.in',
-            'ymail.com',
-            'outlook.com',
-            'hotmail.com',
-            'live.com',
-            'msn.com',
-            'icloud.com',
-            'me.com',
-            'proton.me',
-            'protonmail.com',
-            'rediffmail.com',
-            'zoho.com',
-            'mail.com',
-            'email.com',
-            'aol.com',
-        ];
-
-        if (!in_array($domain, $trustedDomains, true)) {
-            $bestMatch = null;
-            $bestDist = PHP_INT_MAX;
-            foreach ($coreProviders as $provider) {
-                $dist = levenshtein($domain, $provider);
-                if ($dist > 0 && $dist <= 2 && $dist < $bestDist) {
-                    $bestDist = $dist;
-                    $bestMatch = $provider;
-                }
-            }
-            if ($bestMatch !== null) {
-                return "Invalid email domain (@{$domain}). Please enter a valid email address (e.g. name@{$bestMatch}).";
-            }
-        }
-
-        // Enforce Laravel email:rfc,dns validation when DNS is reachable (graceful skip when offline)
-        if (function_exists('checkdnsrr')) {
-            try {
-                if (@checkdnsrr('gmail.com', 'MX')) {
-                    $dnsValidator = Validator::make(
-                        ['email' => $normalized],
-                        ['email' => ['email:rfc,dns']]
-                    );
-                    if ($dnsValidator->fails()) {
-                        return "Invalid email domain (@{$domain}). Please enter a valid email address (e.g. name@gmail.com).";
-                    }
-                }
-            } catch (\Throwable) {
-                // Skip DNS rejection if DNS lookup fails in offline environments
-            }
-        }
-
-        return null;
+        return EmailValidator::validate($email, false);
     }
 
     private function normalizeIndianPhone(string $raw): string

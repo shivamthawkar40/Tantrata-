@@ -4687,3 +4687,258 @@ body.dark-theme .due-masked {
 body.dark-theme .due-masked-inline {
   color: #94A3B8 !important;
 }
+
+/* =========================================================
+   Dark Mode Audit Fixes: Eliminate White-on-White Strips & Pills
+   ========================================================= */
+
+/* Projects mobile card financial strip (Quoted / Paid / Due) */
+:root[data-theme="dark"] .mpc-amounts,
+body.dark-theme .mpc-amounts {
+  background: rgba(15, 23, 42, 0.78) !important;
+  border: 1px solid rgba(148, 163, 184, 0.16) !important;
+  color: #94A3B8 !important;
+}
+
+:root[data-theme="dark"] .mpc-amounts .mpc-amt-item,
+body.dark-theme .mpc-amounts .mpc-amt-item {
+  color: #94A3B8 !important;
+}
+
+:root[data-theme="dark"] .mpc-amounts .mpc-amt-quoted strong,
+body.dark-theme .mpc-amounts .mpc-amt-quoted strong {
+  color: #F8FAFC !important;
+}
+
+:root[data-theme="dark"] .mpc-amounts .mpc-amt-paid strong,
+:root[data-theme="dark"] .mpc-amounts .text-success-ink strong,
+body.dark-theme .mpc-amounts .mpc-amt-paid strong,
+body.dark-theme .mpc-amounts .text-success-ink strong {
+  color: #34D399 !important;
+}
+
+:root[data-theme="dark"] .mpc-amounts .mpc-amt-due.is-due strong,
+body.dark-theme .mpc-amounts .mpc-amt-due.is-due strong {
+  color: #FB7185 !important;
+}
+
+:root[data-theme="dark"] .mpc-amounts .mpc-amt-due.is-clear strong,
+body.dark-theme .mpc-amounts .mpc-amt-due.is-clear strong {
+  color: #34D399 !important;
+}
+
+:root[data-theme="dark"] .pending-count-pill,
+body.dark-theme .pending-count-pill {
+  background: rgba(245, 158, 11, 0.16) !important;
+  border: 1px solid rgba(251, 191, 36, 0.34) !important;
+  color: #FCD34D !important;
+}
+
+/* Clients table row hover / match / selected tints */
+:root[data-theme="dark"] .client-row:hover,
+:root[data-theme="dark"] .client-row:hover > td,
+body.dark-theme .client-row:hover,
+body.dark-theme .client-row:hover > td {
+  background: rgba(20, 184, 166, 0.08) !important;
+}
+
+:root[data-theme="dark"] .client-row.pinned-match,
+:root[data-theme="dark"] .client-row.pinned-match > td,
+body.dark-theme .client-row.pinned-match,
+body.dark-theme .client-row.pinned-match > td {
+  background: rgba(20, 184, 166, 0.12) !important;
+}
+
+:root[data-theme="dark"] .client-row.selected,
+:root[data-theme="dark"] .client-row.selected > td,
+body.dark-theme .client-row.selected,
+body.dark-theme .client-row.selected > td {
+  background: rgba(20, 184, 166, 0.18) !important;
+}
+
+/* Dashboard light pills / circles / buttons */
+:root[data-theme="dark"] .pill-teal,
+:root[data-theme="dark"] .status-pill.urg-teal,
+body.dark-theme .pill-teal,
+body.dark-theme .status-pill.urg-teal {
+  background: rgba(20, 184, 166, 0.16) !important;
+  border-color: rgba(45, 212, 191, 0.32) !important;
+  color: #5EEAD4 !important;
+}
+
+:root[data-theme="dark"] .day-circle,
+:root[data-theme="dark"] .status-pill.urg-sky,
+body.dark-theme .day-circle,
+body.dark-theme .status-pill.urg-sky {
+  background: rgba(14, 165, 233, 0.16) !important;
+  border-color: rgba(56, 189, 248, 0.32) !important;
+  color: #7DD3FC !important;
+}
+
+:root[data-theme="dark"] .day-circle.urgent,
+body.dark-theme .day-circle.urgent {
+  background: rgba(244, 63, 94, 0.18) !important;
+  border-color: rgba(251, 113, 133, 0.36) !important;
+  color: #FB7185 !important;
+}
+
+:root[data-theme="dark"] .btn-sm.remind,
+body.dark-theme .btn-sm.remind {
+  background: rgba(245, 158, 11, 0.14) !important;
+  border-color: rgba(251, 191, 36, 0.32) !important;
+  color: #FCD34D !important;
+}
+
+/* Notifications light pills / bars */
+:root[data-theme="dark"] .gt-priority-pill.pr-low,
+body.dark-theme .gt-priority-pill.pr-low {
+  background: rgba(14, 165, 233, 0.16) !important;
+  border-color: rgba(56, 189, 248, 0.32) !important;
+  color: #7DD3FC !important;
+}
+
+:root[data-theme="dark"] .m-urgency-bar,
+body.dark-theme .m-urgency-bar {
+  background: rgba(148, 163, 184, 0.16) !important;
+}
+
+:root[data-theme="dark"] .nm-completed-bar,
+:root[data-theme="dark"] .gt-done-label,
+body.dark-theme .nm-completed-bar,
+body.dark-theme .gt-done-label {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(52, 211, 153, 0.34) !important;
+  color: #34D399 !important;
+}
+
+/* Services icon boxes & badges */
+:root[data-theme="dark"] .kpi-icon-badge.badge-teal,
+:root[data-theme="dark"] .svc-icon-box.theme-teal,
+:root[data-theme="dark"] .add-circle,
+body.dark-theme .kpi-icon-badge.badge-teal,
+body.dark-theme .svc-icon-box.theme-teal,
+body.dark-theme .add-circle {
+  background: rgba(20, 184, 166, 0.18) !important;
+  border-color: rgba(45, 212, 191, 0.32) !important;
+  color: #5EEAD4 !important;
+}
+
+:root[data-theme="dark"] .kpi-icon-badge.badge-indigo,
+:root[data-theme="dark"] .svc-icon-box.theme-indigo,
+body.dark-theme .kpi-icon-badge.badge-indigo,
+body.dark-theme .svc-icon-box.theme-indigo {
+  background: rgba(99, 102, 241, 0.18) !important;
+  border-color: rgba(129, 140, 248, 0.32) !important;
+  color: #A5B4FC !important;
+}
+
+:root[data-theme="dark"] .svc-icon-box.theme-sky,
+body.dark-theme .svc-icon-box.theme-sky {
+  background: rgba(14, 165, 233, 0.18) !important;
+  border-color: rgba(56, 189, 248, 0.32) !important;
+  color: #7DD3FC !important;
+}
+
+:root[data-theme="dark"] .svc-icon-box.theme-emerald,
+body.dark-theme .svc-icon-box.theme-emerald {
+  background: rgba(16, 185, 129, 0.18) !important;
+  border-color: rgba(52, 211, 153, 0.32) !important;
+  color: #34D399 !important;
+}
+
+/* Shell notification email channel pill */
+:root[data-theme="dark"] .notif-channel-pill.ch-email,
+body.dark-theme .notif-channel-pill.ch-email {
+  background: rgba(245, 158, 11, 0.18) !important;
+  color: #FCD34D !important;
+}
+
+/* Staff mobile edit button */
+:root[data-theme="dark"] .smc-btn.edit,
+body.dark-theme .smc-btn.edit {
+  background: rgba(20, 184, 166, 0.16) !important;
+  border-color: rgba(45, 212, 191, 0.32) !important;
+  color: #5EEAD4 !important;
+}
+
+/* =========================================================
+   PrimeNG DatePicker, TimePicker, Tabs & Checkbox Theme Polish
+   ========================================================= */
+.p-datepicker-panel {
+  border-radius: 12px !important;
+  border: 1px solid #CBD5E1 !important;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.18) !important;
+}
+
+.p-datepicker-day-selected,
+.p-datepicker-day-selected:hover {
+  background: #14B8A6 !important;
+  color: #FFFFFF !important;
+}
+
+.p-datepicker-today > .p-datepicker-day:not(.p-datepicker-day-selected) {
+  background: rgba(20, 184, 166, 0.14) !important;
+  color: #0F766E !important;
+  font-weight: 700;
+}
+
+.p-checkbox-checked .p-checkbox-box {
+  background: #14B8A6 !important;
+  border-color: #14B8A6 !important;
+}
+
+:root[data-theme="dark"] .p-datepicker-panel,
+body.dark-theme .p-datepicker-panel {
+  background: #0F172A !important;
+  border-color: rgba(45, 212, 191, 0.25) !important;
+  color: #F1F5F9 !important;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55) !important;
+}
+
+:root[data-theme="dark"] .p-datepicker-header,
+:root[data-theme="dark"] .p-datepicker-time-picker,
+body.dark-theme .p-datepicker-header,
+body.dark-theme .p-datepicker-time-picker {
+  background: #111827 !important;
+  border-color: #1F2937 !important;
+  color: #F1F5F9 !important;
+}
+
+:root[data-theme="dark"] .p-datepicker-day,
+:root[data-theme="dark"] .p-datepicker-weekday,
+:root[data-theme="dark"] .p-datepicker-title button,
+body.dark-theme .p-datepicker-day,
+body.dark-theme .p-datepicker-weekday,
+body.dark-theme .p-datepicker-title button {
+  color: #E2E8F0 !important;
+}
+
+:root[data-theme="dark"] .p-datepicker-day:hover:not(.p-datepicker-day-selected),
+body.dark-theme .p-datepicker-day:hover:not(.p-datepicker-day-selected) {
+  background: rgba(20, 184, 166, 0.18) !important;
+  color: #FFFFFF !important;
+}
+
+:root[data-theme="dark"] .p-datepicker-today > .p-datepicker-day:not(.p-datepicker-day-selected),
+body.dark-theme .p-datepicker-today > .p-datepicker-day:not(.p-datepicker-day-selected) {
+  background: rgba(20, 184, 166, 0.22) !important;
+  color: #5EEAD4 !important;
+}
+
+:root[data-theme="dark"] .lead-p-tabs .p-tablist-tab-list,
+body.dark-theme .lead-p-tabs .p-tablist-tab-list {
+  background: rgba(15, 23, 42, 0.85) !important;
+  border-color: rgba(45, 212, 191, 0.2) !important;
+}
+
+:root[data-theme="dark"] .lead-p-tabs .p-tab:not(.p-tab-active),
+body.dark-theme .lead-p-tabs .p-tab:not(.p-tab-active) {
+  color: #94A3B8 !important;
+}
+
+:root[data-theme="dark"] .lead-dp input,
+body.dark-theme .lead-dp input {
+  background: #0C1C21 !important;
+  border-color: rgba(148, 163, 184, 0.24) !important;
+  color: #F1F5F9 !important;
+}

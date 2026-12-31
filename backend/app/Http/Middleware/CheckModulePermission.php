@@ -20,6 +20,12 @@ class CheckModulePermission
             return $next($request);
         }
 
+        if ($user->isClient()) {
+            return response()->json([
+                'message' => 'Access denied. Clients can only access the Client Portal.',
+            ], 403);
+        }
+
         $method = strtoupper($request->method());
         $requiredAction = match ($method) {
             'POST' => 'add',

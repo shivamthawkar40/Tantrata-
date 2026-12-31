@@ -10,6 +10,10 @@ export const permissionGuard: CanActivateFn = (route) => {
     return router.createUrlTree(['/login']);
   }
 
+  if (auth.isClient) {
+    return router.createUrlTree(['/client-dashboard']);
+  }
+
   const requiredModule = route.data?.['module'] as string | undefined;
   if (!requiredModule || auth.canAccess(requiredModule)) {
     return true;

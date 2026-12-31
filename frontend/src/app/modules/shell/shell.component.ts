@@ -21,6 +21,8 @@ import {
   capitalizeFirst,
   extractIndianPhoneDigits,
   formatPhoneForMask,
+  normalizeEmail,
+  validateStrictEmail,
 } from '../../shared/validation';
 import { CapitalizeFirstDirective } from '../../shared/capitalize-first.directive';
 
@@ -794,7 +796,8 @@ export class ShellComponent implements OnInit, OnDestroy {
     this.profileWarning = '';
     const name = capitalizeFirst(this.profileForm.name.trim());
     this.profileForm.name = name;
-    const email = this.profileForm.email.trim();
+    const email = normalizeEmail(this.profileForm.email);
+    this.profileForm.email = email;
     const digits = extractIndianPhoneDigits(this.profileForm.phone);
 
     if (!name) {
@@ -802,8 +805,9 @@ export class ShellComponent implements OnInit, OnDestroy {
       this.profileError = 'Admin name is required.';
       return;
     }
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      this.profileError = 'Please enter a valid email address.';
+    const profileEmailErr = validateStrictEmail(email, true);
+    if (profileEmailErr) {
+      this.profileError = profileEmailErr;
       return;
     }
     if (digits && !/^[6-9]\d{9}$/.test(digits)) {

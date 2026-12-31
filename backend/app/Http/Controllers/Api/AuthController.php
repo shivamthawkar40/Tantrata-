@@ -7,10 +7,12 @@ use App\Mail\PasswordOtpMail;
 use App\Mail\ReminderNotificationMail;
 use App\Models\ActivityLog;
 use App\Models\ApiToken;
+use App\Models\Client;
 use App\Models\NotificationLog;
 use App\Models\PasswordOtp;
 use App\Models\Reminder;
 use App\Models\User;
+use App\Support\EmailValidator;
 use App\Support\TextFormat;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,7 +27,7 @@ class AuthController extends Controller
     public function sendForgotOtp(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'string', 'max:160', EmailValidator::rule(true)],
         ]);
 
         $email = strtolower(trim($validated['email']));
@@ -87,7 +89,7 @@ class AuthController extends Controller
     public function verifyForgotOtp(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'string', 'max:160', EmailValidator::rule(true)],
             'otp' => ['required', 'string', 'regex:/^\d{6}$/'],
         ], [
             'otp.regex' => 'Please enter a valid 6-digit OTP code.',
@@ -137,7 +139,7 @@ class AuthController extends Controller
     public function resetForgotPassword(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'string', 'max:160', EmailValidator::rule(true)],
             'reset_token' => ['required', 'string', 'min:20'],
             'password' => ['required', 'string', 'min:6', 'confirmed'],
         ]);
@@ -190,19 +192,128 @@ class AuthController extends Controller
         ]);
     }
 
+    public function clientRegister(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'string', 'max:160', EmailValidator::rule(true)],
+            'password' => ['required', 'string', 'min:6', 'confirmed'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $emailHash = Client::hashEmail($email);
+        $client = $emailHash ? Client::where('email_hash', $emailHash)->first() : null;
+
+        if (!$client) {
+            return response()->json([
+                'message' => 'This email is not registered as a Tantrata client. Please contact admin/support.',
+            ], 422);
+        }
+
+        $existingUser = User::where('email', $email)
+            ->orWhere('client_id', $client->id)
+            ->first();
+        if ($existingUser) {
+            if ($existingUser->isClient()) {
+                return response()->json([
+                    'message' => 'Account already exists. Please log in with this email.',
+                ], 422);
+            }
+            return response()->json([
+                'message' => 'Account already exists. Please log in with this email.',
+            ], 422);
+        }
+
+        $user = User::create([
+            'name' => $client->name ?: 'Client',
+            'phone' => $client->phone,
+            'email' => $email,
+            'password' => Hash::make($validated['password']),
+            'role' => 'client',
+            'client_id' => $client->id,
+            'is_active' => true,
+            'email_notifications_enabled' => true,
+        ]);
+
+        [$token] = ApiToken::issue($user, 'client_portal');
+
+        ActivityLog::create([
+            'module' => 'auth',
+            'action_type' => 'Client Portal Registered',
+            'actor' => $this->formatActor($user),
+            'description' => "Activated Client Portal access for {$client->name} ({$email})",
+            'meta' => ['user_id' => $user->id, 'client_id' => $client->id, 'user_role' => 'client'],
+        ]);
+
+        return response()->json([
+            'token' => $token,
+            'user' => $this->formatUser($user),
+            'message' => 'Account created! Please log in with your email and password.',
+        ], 201);
+    }
+
     public function login(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'string', 'max:160', EmailValidator::rule(true)],
             'password' => ['required', 'string'],
+            'portal' => ['nullable', 'string', Rule::in(['crm', 'admin', 'staff', 'client'])],
         ]);
 
-        $user = User::where('email', strtolower(trim($validated['email'])))->first();
+        $email = strtolower(trim($validated['email']));
+        $portal = $validated['portal'] ?? null;
 
-        if (!$user || !Hash::check($validated['password'], $user->password)) {
-            return response()->json([
-                'message' => 'Invalid email address or password.',
-            ], 401);
+        if ($portal === 'client') {
+            $user = User::where('email', $email)->first();
+            if (!$user) {
+                $emailHash = Client::hashEmail($email);
+                $client = $emailHash ? Client::where('email_hash', $emailHash)->first() : null;
+                if (!$client) {
+                    return response()->json([
+                        'message' => 'This email is not registered as a Tantrata client. Please contact admin/support.',
+                    ], 422);
+                }
+                return response()->json([
+                    'message' => 'No password has been set for this client email yet. Please use "New client? Create account" to activate access.',
+                    'needs_registration' => true,
+                ], 422);
+            }
+            if (!Hash::check($validated['password'], $user->password)) {
+                return response()->json([
+                    'message' => 'Invalid email address or password.',
+                ], 401);
+            }
+            if (!$user->isClient()) {
+                return response()->json([
+                    'message' => 'Please use the Client Portal login page.',
+                ], 403);
+            }
+            if (!$user->client_id) {
+                $emailHash = Client::hashEmail($email);
+                $client = $emailHash ? Client::where('email_hash', $emailHash)->first() : null;
+                if ($client) {
+                    $user->forceFill(['client_id' => $client->id])->saveQuietly();
+                }
+            }
+        } else {
+            $user = User::where('email', $email)->first();
+
+            if (!$user || !Hash::check($validated['password'], $user->password)) {
+                return response()->json([
+                    'message' => 'Invalid email address or password.',
+                ], 401);
+            }
+
+            if ($portal === 'admin' && !$user->isAdmin()) {
+                return response()->json([
+                    'message' => 'Please use your own portal login page.',
+                ], 403);
+            }
+
+            if ($portal === 'staff' && strtolower(trim((string) $user->role)) !== 'staff') {
+                return response()->json([
+                    'message' => 'Please use the Staff Portal login page.',
+                ], 403);
+            }
         }
 
         if (isset($user->is_active) && !$user->is_active) {
@@ -211,14 +322,18 @@ class AuthController extends Controller
             ], 403);
         }
 
-        [$token] = ApiToken::issue($user, 'web');
+        [$token] = ApiToken::issue($user, $user->isClient() ? 'client_portal' : 'web');
+
+        $loginAction = $user->isAdmin()
+            ? 'Admin Login'
+            : ($user->isClient() ? 'Client Login' : 'Staff Login');
 
         ActivityLog::create([
             'module' => 'auth',
-            'action_type' => $user->isAdmin() ? 'Admin Login' : 'Staff Login',
+            'action_type' => $loginAction,
             'actor' => $this->formatActor($user),
-            'description' => "Signed in to Tantrata CRM ({$user->email})",
-            'meta' => ['user_id' => $user->id, 'user_role' => $user->role],
+            'description' => "Signed in to " . ($user->isClient() ? 'Client Portal' : 'Tantrata CRM') . " ({$user->email})",
+            'meta' => ['user_id' => $user->id, 'client_id' => $user->client_id, 'user_role' => $user->role],
         ]);
 
         return response()->json([
@@ -263,7 +378,7 @@ class AuthController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => ['required', 'string', 'max:150', EmailValidator::rule(true), Rule::unique('users', 'email')->ignore($user->id)],
             'phone' => ['nullable', 'string', 'max:20', 'regex:/^(\+91[\-\s]?)?[6-9]\d{9}$/'],
             'email_notifications_enabled' => ['sometimes', 'boolean'],
         ], [
@@ -332,6 +447,7 @@ class AuthController extends Controller
             'super_admin' => 'Super Admin',
             'admin' => 'Admin',
             'staff' => 'Staff',
+            'client' => 'Client',
             default => ucfirst(str_replace('_', ' ', (string) ($user->role ?: 'User'))),
         };
         return "{$user->name} ({$role})";
@@ -435,10 +551,11 @@ class AuthController extends Controller
     private function formatUser(User $user): array
     {
         $allModules = StaffController::ALL_MODULES;
-        $modulePermissions = $user->getNormalizedPermissions();
+        $isClient = $user->isClient();
+        $modulePermissions = $isClient ? [] : $user->getNormalizedPermissions();
         $permissions = $user->isAdmin()
             ? $allModules
-            : array_values(array_keys($modulePermissions));
+            : ($isClient ? [] : array_values(array_keys($modulePermissions)));
 
         return [
             'id' => $user->id,
@@ -446,6 +563,8 @@ class AuthController extends Controller
             'email' => $user->email,
             'phone' => $user->phone,
             'role' => $user->role,
+            'client_id' => $user->client_id ? (int) $user->client_id : null,
+            'client_name' => $isClient ? ($user->client?->name ?? $user->name) : null,
             'permissions' => $permissions,
             'module_permissions' => $modulePermissions,
             'company_upi_id' => config('services.tantrata.upi_id', 'tantrata@upi'),

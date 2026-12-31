@@ -23,6 +23,8 @@ import {
   extractIndianPhoneDigits,
   formatIndianPhoneDisplay,
   formatPhoneForMask,
+  normalizeEmail,
+  validateStrictEmail,
 } from '../../shared/validation';
 import { CapitalizeFirstDirective } from '../../shared/capitalize-first.directive';
 import { DateInputComponent } from '../../shared/date-input.component';
@@ -1072,7 +1074,8 @@ export class ClientsComponent implements OnInit, OnDestroy {
 
     const name = capitalizeFirst((this.clientDetailsForm.name || '').trim());
     this.clientDetailsForm.name = name;
-    const email = (this.clientDetailsForm.email || '').trim();
+    const email = normalizeEmail(this.clientDetailsForm.email);
+    this.clientDetailsForm.email = email;
     const phoneDigits = extractIndianPhoneDigits(this.clientDetailsForm.phone);
 
     if (!name || !this.nameRegex.test(name)) {
@@ -1084,8 +1087,9 @@ export class ClientsComponent implements OnInit, OnDestroy {
       this.clientDetailsError = 'Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.';
       return;
     }
-    if (email && !this.emailRegex.test(email)) {
-      this.clientDetailsError = 'Please enter a valid email address (e.g. name@gmail.com).';
+    const emailErr = validateStrictEmail(email, false);
+    if (emailErr) {
+      this.clientDetailsError = emailErr;
       return;
     }
 
@@ -1159,7 +1163,8 @@ export class ClientsComponent implements OnInit, OnDestroy {
     this.clientNameError = '';
     const name = capitalizeFirst((this.newClient.name || '').trim());
     this.newClient.name = name;
-    const emailVal = (this.newClient.email || '').trim();
+    const emailVal = normalizeEmail(this.newClient.email);
+    this.newClient.email = emailVal;
     const phoneDigits = extractIndianPhoneDigits(this.newClient.phone);
 
     if (!name || !this.nameRegex.test(name)) {
@@ -1171,16 +1176,10 @@ export class ClientsComponent implements OnInit, OnDestroy {
       this.formError = 'Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.';
       return;
     }
-    if (emailVal) {
-      if (!this.emailRegex.test(emailVal)) {
-        this.formError = 'Please enter a valid email address (e.g. name@gmail.com).';
-        return;
-      }
-      if (/@\d+gmail\.com$/i.test(emailVal) || /@gmai\.com$/i.test(emailVal) || /@gmial\.com$/i.test(emailVal)) {
-        this.formError = 'Invalid Gmail domain detected. Did you mean @gmail.com?';
-        return;
-      }
-      this.newClient.email = emailVal;
+    const emailErr = validateStrictEmail(emailVal, false);
+    if (emailErr) {
+      this.formError = emailErr;
+      return;
     }
 
     const payload = {
@@ -1456,7 +1455,8 @@ export class ClientsComponent implements OnInit, OnDestroy {
     if (this.isSavingQuickStaff) return;
     this.quickStaffError = '';
     const name = capitalizeFirst((this.quickStaffForm.name || '').trim());
-    const email = (this.quickStaffForm.email || '').trim();
+    const email = normalizeEmail(this.quickStaffForm.email);
+    this.quickStaffForm.email = email;
     const digits = extractIndianPhoneDigits(this.quickStaffForm.phone);
     const password = this.quickStaffForm.password || '';
     const confirm = this.quickStaffForm.password_confirmation || '';
@@ -1469,8 +1469,9 @@ export class ClientsComponent implements OnInit, OnDestroy {
       this.quickStaffError = 'Enter a valid 10-digit Indian mobile number starting with 6-9.';
       return;
     }
-    if (email && !this.emailRegex.test(email)) {
-      this.quickStaffError = 'Please enter a valid email address.';
+    const qsEmailErr = validateStrictEmail(email, false);
+    if (qsEmailErr) {
+      this.quickStaffError = qsEmailErr;
       return;
     }
     if (password.length < 6) {

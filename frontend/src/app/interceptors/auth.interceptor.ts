@@ -9,17 +9,25 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const token = auth.token;
 
+  const isLoginReq = req.url.includes('/auth/login') || req.url.endsWith('/login') || req.url.includes('/client/register');
+
   const authReq =
-    token && !req.url.includes('/auth/login')
+    token && !isLoginReq
       ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
       : req;
 
   return next(authReq).pipe(
     catchError((err: HttpErrorResponse) => {
-      if (err.status === 401 && !req.url.includes('/auth/login')) {
+      if (err.status === 401 && !isLoginReq) {
+        const redirectUrl = auth.getLoginRouteForRole(auth.currentUser?.role);
         auth.clearSession();
-        if (!router.url.startsWith('/login')) {
-          router.navigate(['/login']);
+        const onLoginPage =
+          router.url.startsWith('/login') ||
+          router.url.startsWith('/admin/login') ||
+          router.url.startsWith('/staff/login') ||
+          router.url.startsWith('/client/login');
+        if (!onLoginPage) {
+          router.navigate([redirectUrl]);
         }
       }
       return throwError(() => err);

@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\Client;
 use App\Models\ClientAccessPermission;
 use App\Models\User;
+use App\Support\EmailValidator;
 use App\Support\TextFormat;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -56,16 +57,18 @@ class ClientController extends Controller
             'name' => ['required', 'string', 'max:120', 'regex:/^[\pL\s.\'-]+$/u'],
             'company_name' => ['nullable', 'string', 'max:150'],
             'phone' => ['nullable', 'string', 'max:20', 'regex:/^(\+91[\-\s]?)?[6-9]\d{9}$/'],
-            'email' => ['nullable', 'email:rfc', 'max:150'],
+            'email' => ['nullable', 'string', 'max:150', EmailValidator::rule(false)],
             'gst' => ['nullable', 'string', 'max:30'],
             'gst_number' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string'],
             'notes' => ['nullable', 'string'],
         ], [
             'name.regex' => 'Client name can only contain letters and spaces.',
-            'email.email' => 'Invalid email format. Please enter a valid email address.',
             'phone.regex' => 'Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.',
         ]);
+        if (array_key_exists('email', $validated)) {
+            $validated['email'] = EmailValidator::normalize($validated['email']);
+        }
 
         $errors = [];
         $emailHash = Client::hashEmail($validated['email'] ?? null);
@@ -135,16 +138,18 @@ class ClientController extends Controller
             'name' => ['required', 'string', 'max:120', 'regex:/^[\pL\s.\'-]+$/u'],
             'company_name' => ['nullable', 'string', 'max:150'],
             'phone' => ['nullable', 'string', 'max:20', 'regex:/^(\+91[\-\s]?)?[6-9]\d{9}$/'],
-            'email' => ['nullable', 'email:rfc', 'max:150'],
+            'email' => ['nullable', 'string', 'max:150', EmailValidator::rule(false)],
             'gst' => ['nullable', 'string', 'max:30'],
             'gst_number' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string'],
             'notes' => ['nullable', 'string'],
         ], [
             'name.regex' => 'Client name can only contain letters and spaces.',
-            'email.email' => 'Invalid email format. Please enter a valid email address.',
             'phone.regex' => 'Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.',
         ]);
+        if (array_key_exists('email', $validated)) {
+            $validated['email'] = EmailValidator::normalize($validated['email']);
+        }
 
         $errors = [];
         $emailHash = Client::hashEmail($validated['email'] ?? null);

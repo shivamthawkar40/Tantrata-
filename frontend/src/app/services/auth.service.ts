@@ -19,6 +19,8 @@ export interface AuthUser {
   email: string;
   phone: string | null;
   role: string;
+  client_id?: number | null;
+  client_name?: string | null;
   permissions?: string[];
   module_permissions?: Record<string, PermissionAction[]>;
   company_upi_id?: string;
@@ -69,6 +71,10 @@ export class AuthService {
   get isAdmin(): boolean {
     const role = (this.currentUser?.role || '').toLowerCase().trim();
     return role === 'admin' || role === 'super_admin';
+  }
+
+  get isClient(): boolean {
+    return (this.currentUser?.role || '').toLowerCase().trim() === 'client';
   }
 
   private normalizeModuleKey(val: string): string {
@@ -181,6 +187,9 @@ export class AuthService {
   }
 
   getDefaultRoute(): string {
+    if (this.isClient) {
+      return '/client-dashboard';
+    }
     for (const m of ALL_MODULES) {
       if (this.canAccess(m.key)) {
         return m.route;
@@ -218,9 +227,11 @@ export class AuthService {
     }
   }
 
-  login(email: string, password: string): Observable<{ token: string; user: AuthUser }> {
+  login(email: string, password: string, portal?: 'crm' | 'admin' | 'staff' | 'client'): Observable<{ token: string; user: AuthUser }> {
+    const body: any = { email, password };
+    if (portal) body.portal = portal;
     return this.http
-      .post<{ token: string; user: AuthUser }>(`${this.baseUrl}/auth/login`, { email, password })
+      .post<{ token: string; user: AuthUser }>(`${this.baseUrl}/auth/login`, body)
       .pipe(
         tap((res) => {
           localStorage.setItem(TOKEN_KEY, res.token);
@@ -228,6 +239,17 @@ export class AuthService {
           this.currentUserSubject.next(res.user);
         })
       );
+  }
+
+  clientRegister(payload: {
+    email: string;
+    password: string;
+    password_confirmation: string;
+  }): Observable<{ token: string; user: AuthUser; message: string }> {
+    return this.http.post<{ token: string; user: AuthUser; message: string }>(
+      `${this.baseUrl}/client/register`,
+      payload
+    );
   }
 
   refreshMe(): Observable<{ user: AuthUser } | null> {
@@ -299,13 +321,29 @@ export class AuthService {
     return this.http.post(`${this.baseUrl}/auth/test-notifications`, {});
   }
 
+  getLoginRouteForRole(role?: string | null): string {
+    const r = (role || '').toLowerCase().trim();
+    if (r === 'admin' || r === 'super_admin') {
+      return '/admin/login';
+    }
+    if (r === 'staff') {
+      return '/staff/login';
+    }
+    if (r === 'client') {
+      return '/client/login';
+    }
+    return '/client/login';
+  }
+
   logout(): void {
+    const role = this.currentUser?.role;
+    const redirectUrl = this.getLoginRouteForRole(role);
     const token = this.token;
     if (token) {
       this.http.post(`${this.baseUrl}/auth/logout`, {}).pipe(catchError(() => of(null))).subscribe();
     }
     this.clearSession();
-    this.router.navigate(['/login']);
+    this.router.navigate([redirectUrl]);
   }
 
   clearSession(): void {

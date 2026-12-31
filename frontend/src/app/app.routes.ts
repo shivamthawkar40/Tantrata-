@@ -1,13 +1,43 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './guards/auth.guard';
+import { clientGuard } from './guards/client.guard';
 import { permissionGuard } from './guards/permission.guard';
 import { ShellComponent } from './modules/shell/shell.component';
 
 export const routes: Routes = [
   {
-    path: 'login',
+    path: 'admin/login',
     loadComponent: () =>
       import('./modules/login/login.component').then((m) => m.LoginComponent),
+    data: { portal: 'admin' },
+  },
+  {
+    path: 'staff/login',
+    loadComponent: () =>
+      import('./modules/login/login.component').then((m) => m.LoginComponent),
+    data: { portal: 'staff' },
+  },
+  {
+    path: 'client/login',
+    loadComponent: () =>
+      import('./modules/login/login.component').then((m) => m.LoginComponent),
+    data: { portal: 'client' },
+  },
+  {
+    path: 'login',
+    redirectTo: 'client/login',
+    pathMatch: 'full',
+  },
+  {
+    path: 'client-dashboard',
+    loadComponent: () =>
+      import('./modules/client-portal/client-portal.component').then((m) => m.ClientPortalComponent),
+    canActivate: [clientGuard],
+  },
+  {
+    path: 'client-portal',
+    redirectTo: 'client-dashboard',
+    pathMatch: 'full',
   },
   {
     path: '',

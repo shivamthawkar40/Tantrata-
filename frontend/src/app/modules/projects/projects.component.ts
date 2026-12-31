@@ -20,6 +20,8 @@ import { InrPipe } from '../../shared/currency-format';
 import {
   capitalizeFirst,
   extractIndianPhoneDigits,
+  normalizeEmail,
+  validateStrictEmail,
 } from '../../shared/validation';
 import { CapitalizeFirstDirective } from '../../shared/capitalize-first.directive';
 import { DateInputComponent } from '../../shared/date-input.component';
@@ -917,11 +919,18 @@ export class ProjectsComponent implements OnInit, OnDestroy {
       return;
     }
     const phoneDigits = extractIndianPhoneDigits(this.quickClient.phone);
+    const qcEmail = normalizeEmail(this.quickClient.email);
+    this.quickClient.email = qcEmail;
+    const qcEmailErr = validateStrictEmail(qcEmail, false);
+    if (qcEmailErr) {
+      this.messageService.add({ severity: 'error', summary: 'Invalid Email', detail: qcEmailErr });
+      return;
+    }
     this.isSubmitting = true;
     this.api.createClient({
       name: cname,
       phone: phoneDigits ? `+91${phoneDigits}` : null,
-      email: this.quickClient.email || null,
+      email: qcEmail || null,
     }).subscribe({
       next: (created) => {
         this.isSubmitting = false;
@@ -953,7 +962,8 @@ export class ProjectsComponent implements OnInit, OnDestroy {
     if (this.isSavingQuickStaff) return;
     this.quickStaffError = '';
     const name = capitalizeFirst((this.quickStaffForm.name || '').trim());
-    const email = (this.quickStaffForm.email || '').trim();
+    const email = normalizeEmail(this.quickStaffForm.email);
+    this.quickStaffForm.email = email;
     const digits = extractIndianPhoneDigits(this.quickStaffForm.phone);
     const password = this.quickStaffForm.password || '';
     const confirm = this.quickStaffForm.password_confirmation || '';
@@ -966,8 +976,9 @@ export class ProjectsComponent implements OnInit, OnDestroy {
       this.quickStaffError = 'Enter a valid 10-digit Indian mobile number starting with 6-9.';
       return;
     }
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-      this.quickStaffError = 'Please enter a valid email address.';
+    const qstEmailErr = validateStrictEmail(email, false);
+    if (qstEmailErr) {
+      this.quickStaffError = qstEmailErr;
       return;
     }
     if (password.length < 6) {

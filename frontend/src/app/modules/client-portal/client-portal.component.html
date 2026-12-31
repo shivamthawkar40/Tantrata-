@@ -1,0 +1,814 @@
+<p-toast position="top-right"></p-toast>
+
+<div class="cp-shell" [class.cp-dark]="isDark">
+  <!-- LEFT SLIM ICON-RAIL SIDEBAR (Desktop) -->
+  <aside class="cp-rail" aria-label="Client Portal Navigation">
+    <button type="button" class="cp-rail-logo" (click)="setTab('dashboard')" title="Tantrata Client Portal">
+      <img src="/logo.png" alt="Tantrata" />
+    </button>
+
+    <nav class="cp-rail-nav">
+      <button
+        *ngFor="let item of navItems"
+        type="button"
+        class="cp-rail-btn"
+        [class.active]="activeTab === item.id"
+        (click)="setTab(item.id)"
+        [attr.aria-label]="item.label"
+        [attr.data-tooltip]="item.label"
+      >
+        <i [class]="item.icon"></i>
+        <span *ngIf="item.id === 'notifications' && unreadCount > 0" class="cp-rail-badge">
+          {{ unreadCount > 9 ? '9+' : unreadCount }}
+        </span>
+      </button>
+    </nav>
+
+    <div class="cp-rail-foot">
+      <button
+        type="button"
+        class="cp-rail-btn sm"
+        (click)="showAccountModal = true"
+        data-tooltip="Account Settings"
+        aria-label="Account Settings"
+      >
+        <i class="pi pi-cog"></i>
+      </button>
+      <button
+        type="button"
+        class="cp-rail-avatar"
+        (click)="showAccountModal = true"
+        [title]="clientDisplayName"
+      >
+        {{ clientInitials }}
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAIN AREA -->
+  <div class="cp-main">
+    <!-- TOP BAR -->
+    <header class="cp-topbar">
+      <div class="cp-topbar-left">
+        <img src="/logo.png" alt="Tantrata" class="cp-top-logo" (click)="setTab('dashboard')" />
+        <div class="cp-brand-meta">
+          <span class="cp-brand-pill">Client Portal</span>
+          <span class="cp-client-name">&bull; {{ clientDisplayName }}</span>
+        </div>
+      </div>
+
+      <div class="cp-search-wrap">
+        <i class="pi pi-search"></i>
+        <input
+          type="text"
+          [(ngModel)]="searchQuery"
+          placeholder="Search projects, invoices, renewals..."
+          aria-label="Search projects, invoices, renewals"
+        />
+        <button *ngIf="searchQuery" type="button" class="cp-search-clear" (click)="searchQuery = ''" aria-label="Clear search">
+          <i class="pi pi-times"></i>
+        </button>
+      </div>
+
+      <div class="cp-topbar-right">
+        <button
+          *ngIf="nextDue"
+          type="button"
+          class="cp-next-due-pill"
+          [class.overdue]="nextDue.days_left !== null && nextDue.days_left < 0"
+          (click)="openPayModal(nextDue)"
+          title="Click to pay next due"
+        >
+          <span class="cp-nd-dot"></span>
+          <span>
+            Next Due: <strong>{{ nextDue.amount | inr }}</strong>
+            <ng-container *ngIf="nextDue.days_left !== null">
+              ({{ nextDue.days_left < 0 ? ( -nextDue.days_left + 'd overdue') : (nextDue.days_left === 0 ? 'Today' : (nextDue.days_left + ' Days')) }})
+            </ng-container>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          class="cp-icon-btn cp-theme-btn"
+          (click)="toggleTheme()"
+          [attr.aria-label]="isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'"
+          [title]="isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'"
+        >
+          <i class="pi" [ngClass]="isDark ? 'pi-sun' : 'pi-moon'"></i>
+        </button>
+
+        <button
+          type="button"
+          class="cp-icon-btn"
+          (click)="setTab('notifications')"
+          aria-label="Notifications"
+          title="Notifications"
+        >
+          <i class="pi pi-bell"></i>
+          <span *ngIf="unreadCount > 0" class="cp-top-badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
+        </button>
+
+        <button type="button" class="cp-logout-btn" (click)="showLogoutModal = true">
+          <i class="pi pi-sign-out"></i>
+          <span class="cp-logout-txt">Logout</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- CONTENT -->
+    <main class="cp-content">
+      <!-- ==================== 1. DASHBOARD ==================== -->
+      <section *ngIf="activeTab === 'dashboard'" class="cp-view">
+        <div class="cp-dash-grid">
+          <!-- FINANCIAL OVERVIEW CARD -->
+          <article class="cp-card cp-fin-card">
+            <div class="cp-card-head">
+              <div>
+                <h2 class="cp-card-title">Financial Overview</h2>
+                <p class="cp-card-sub">Live payment progress across your projects</p>
+              </div>
+              <div class="cp-seg-toggle" role="tablist">
+                <button type="button" [class.active]="dashboardSubTab === 'overview'" (click)="dashboardSubTab = 'overview'">Overview</button>
+                <button type="button" [class.active]="dashboardSubTab === 'invoices'" (click)="dashboardSubTab = 'invoices'">Invoices</button>
+                <button type="button" [class.active]="dashboardSubTab === 'history'" (click)="dashboardSubTab = 'history'">History</button>
+              </div>
+            </div>
+
+            <!-- KPI Strip -->
+            <div class="cp-kpi-strip">
+              <div class="cp-kpi-box neutral">
+                <span class="cp-kpi-label">Total Quoted</span>
+                <strong class="cp-kpi-val tabular-nums">{{ kpis.total_quoted | inr }}</strong>
+              </div>
+              <div class="cp-kpi-box teal">
+                <div class="cp-kpi-top">
+                  <span class="cp-kpi-label">Paid Collected</span>
+                  <span class="cp-pct-pill">{{ kpis.paid_pct }}% Paid</span>
+                </div>
+                <strong class="cp-kpi-val tabular-nums teal-txt">{{ kpis.paid_collected | inr }}</strong>
+              </div>
+              <div class="cp-kpi-box" [class.coral]="kpis.current_due > 0" [class.teal]="kpis.current_due <= 0">
+                <span class="cp-kpi-label">Current Due</span>
+                <strong class="cp-kpi-val tabular-nums" [class.coral-txt]="kpis.current_due > 0" [class.teal-txt]="kpis.current_due <= 0">
+                  {{ kpis.current_due | inr }}
+                </strong>
+              </div>
+            </div>
+
+            <!-- Overview: Dual-Line Spline Chart -->
+            <div *ngIf="dashboardSubTab === 'overview'" class="cp-chart-wrap">
+              <div class="cp-chart-legend">
+                <span><i class="dot teal"></i> Paid Collected</span>
+                <span><i class="dot coral"></i> Balance Due</span>
+              </div>
+              <svg viewBox="0 0 560 175" class="cp-spline-svg" preserveAspectRatio="xMidYMid meet">
+                <defs>
+                  <linearGradient id="cpPaidGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#14B8A6" stop-opacity="0.28" />
+                    <stop offset="100%" stop-color="#14B8A6" stop-opacity="0" />
+                  </linearGradient>
+                  <linearGradient id="cpDueGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#F43F5E" stop-opacity="0.22" />
+                    <stop offset="100%" stop-color="#F43F5E" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <!-- Horizontal Grid Lines -->
+                <line x1="28" y1="22" x2="532" y2="22" class="cp-grid-line" />
+                <line x1="28" y1="64" x2="532" y2="64" class="cp-grid-line" />
+                <line x1="28" y1="106" x2="532" y2="106" class="cp-grid-line" />
+                <line x1="28" y1="149" x2="532" y2="149" class="cp-grid-line" />
+
+                <!-- Areas -->
+                <path *ngIf="paidAreaPath" [attr.d]="paidAreaPath" fill="url(#cpPaidGrad)" />
+                <path *ngIf="dueAreaPath" [attr.d]="dueAreaPath" fill="url(#cpDueGrad)" />
+
+                <!-- Lines -->
+                <path *ngIf="paidLinePath" [attr.d]="paidLinePath" fill="none" stroke="#14B8A6" stroke-width="2.6" stroke-linecap="round" class="cp-line-teal" />
+                <path *ngIf="dueLinePath" [attr.d]="dueLinePath" fill="none" stroke="#F43F5E" stroke-width="2.2" stroke-dasharray="5 4" stroke-linecap="round" class="cp-line-coral" />
+
+                <!-- Points & Labels -->
+                <g *ngFor="let pt of chartPoints; let i = index" (mouseenter)="hoveredChartIdx = i" (mouseleave)="hoveredChartIdx = null" class="cp-pt-group">
+                  <circle [attr.cx]="pt.x" [attr.cy]="pt.yPaid" r="4" fill="#14B8A6" stroke="#FFFFFF" stroke-width="1.5" />
+                  <circle [attr.cx]="pt.x" [attr.cy]="pt.yDue" r="3.5" fill="#F43F5E" stroke="#FFFFFF" stroke-width="1.5" />
+                  <text [attr.x]="pt.x" y="168" text-anchor="middle" class="cp-axis-label">{{ pt.label }}</text>
+                </g>
+              </svg>
+              <div *ngIf="hoveredChartIdx !== null && chartPoints[hoveredChartIdx]" class="cp-chart-tooltip tabular-nums">
+                <strong>{{ chartPoints[hoveredChartIdx].label }}</strong>
+                <span class="teal-txt">Paid: {{ chartPoints[hoveredChartIdx].paid | inr }}</span>
+                <span class="coral-txt">Due: {{ chartPoints[hoveredChartIdx].due | inr }}</span>
+              </div>
+            </div>
+
+            <!-- Invoices quick list -->
+            <div *ngIf="dashboardSubTab === 'invoices'" class="cp-mini-list">
+              <div *ngIf="!pendingInvoices.length" class="cp-empty-sm">All invoices are settled! No pending dues.</div>
+              <div *ngFor="let inv of pendingInvoices; trackBy: trackById" class="cp-mini-row">
+                <div>
+                  <strong>{{ inv.invoice_ref }} &bull; {{ inv.project_name }}</strong>
+                  <div class="cp-muted">Due {{ inv.due_date ? (inv.due_date | ddmmyyyy) : 'N/A' }}</div>
+                </div>
+                <div class="cp-mini-row-right">
+                  <strong class="coral-txt tabular-nums">{{ inv.amount | inr }}</strong>
+                  <button type="button" class="cp-btn-sm coral" (click)="openPayModal(inv)">Pay</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- History quick list -->
+            <div *ngIf="dashboardSubTab === 'history'" class="cp-mini-list">
+              <div *ngIf="!recentPayments.length" class="cp-empty-sm">No payments recorded yet.</div>
+              <div *ngFor="let p of recentPayments; trackBy: trackById" class="cp-mini-row">
+                <div>
+                  <strong>{{ p.project_name }}</strong>
+                  <div class="cp-muted">{{ p.date ? (p.date | ddmmyyyy) : '-' }} {{ p.notes ? '• ' + p.notes : '' }}</div>
+                </div>
+                <strong class="teal-txt tabular-nums">+{{ p.amount | inr }}</strong>
+              </div>
+            </div>
+          </article>
+
+          <!-- RENEWAL RADAR CARD -->
+          <article class="cp-card cp-radar-card">
+            <div class="cp-card-head">
+              <div>
+                <h2 class="cp-card-title">Renewal Radar</h2>
+                <p class="cp-card-sub">Next 90 days timeline</p>
+              </div>
+              <span class="cp-indigo-pill">{{ radarNodes.length }} Active</span>
+            </div>
+
+            <div class="cp-radar-wrap">
+              <svg viewBox="0 0 260 260" class="cp-radar-svg">
+                <circle cx="130" cy="130" r="108" class="cp-radar-ring" />
+                <circle cx="130" cy="130" r="82" class="cp-radar-ring" />
+                <circle cx="130" cy="130" r="56" class="cp-radar-ring" />
+                <circle cx="130" cy="130" r="30" class="cp-radar-ring" />
+                <line x1="130" y1="22" x2="130" y2="238" class="cp-radar-axis" />
+                <line x1="22" y1="130" x2="238" y2="130" class="cp-radar-axis" />
+                <circle cx="130" cy="130" r="10" fill="#14B8A6" />
+                <circle cx="130" cy="130" r="18" fill="#14B8A6" opacity="0.18" class="cp-radar-pulse" />
+
+                <g
+                  *ngFor="let node of radarNodes"
+                  class="cp-radar-node"
+                  [class.selected]="selectedRadarNode?.project_id === node.project_id"
+                  (click)="selectRadarNode(node)"
+                >
+                  <circle [attr.cx]="node.x" [attr.cy]="node.y" r="14" [attr.fill]="node.urgency === 'urgent' ? '#F43F5E' : (node.urgency === 'soon' ? '#F59E0B' : '#6366F1')" opacity="0.22" />
+                  <circle [attr.cx]="node.x" [attr.cy]="node.y" r="7" [attr.fill]="node.urgency === 'urgent' ? '#F43F5E' : (node.urgency === 'soon' ? '#F59E0B' : '#6366F1')" stroke="#FFFFFF" stroke-width="1.5" />
+                </g>
+              </svg>
+
+              <div *ngIf="!radarNodes.length" class="cp-radar-empty">
+                <i class="pi pi-check-circle"></i>
+                <span>No urgent renewals</span>
+              </div>
+
+              <!-- Clickable Popover -->
+              <div *ngIf="selectedRadarNode" class="cp-radar-pop">
+                <button type="button" class="cp-radar-pop-close" (click)="selectedRadarNode = null"><i class="pi pi-times"></i></button>
+                <div class="cp-rp-title">{{ selectedRadarNode.project_name }}</div>
+                <div class="cp-rp-sub">{{ selectedRadarNode.service_name }}</div>
+                <div class="cp-rp-meta tabular-nums">
+                  <span>{{ selectedRadarNode.days_left < 0 ? (-selectedRadarNode.days_left + 'd overdue') : (selectedRadarNode.days_left + 'd left') }}</span>
+                  <strong>{{ selectedRadarNode.amount | inr }}</strong>
+                </div>
+                <button type="button" class="cp-btn-sm coral full" (click)="openPayModal(selectedRadarNode)">
+                  Pay Now
+                </button>
+              </div>
+            </div>
+
+            <div class="cp-radar-legend">
+              <span><i class="dot coral"></i> &le; 7d</span>
+              <span><i class="dot amber"></i> 8–21d</span>
+              <span><i class="dot indigo"></i> 22–90d</span>
+            </div>
+          </article>
+        </div>
+
+        <!-- MY PROJECTS (ACTIVE) HORIZONTAL ROW -->
+        <section class="cp-section">
+          <div class="cp-section-head">
+            <h2>My Projects (Active)</h2>
+            <button type="button" class="cp-link-btn" (click)="setTab('projects')">View All <i class="pi pi-arrow-right"></i></button>
+          </div>
+          <div *ngIf="!activeProjects.length" class="cp-card cp-empty-sm">No active projects found for your account yet.</div>
+          <div *ngIf="activeProjects.length" class="cp-proj-strip">
+            <article *ngFor="let p of activeProjects; trackBy: trackById" class="cp-card cp-proj-mini" (click)="openProjectDetail(p)">
+              <div class="cp-pm-top">
+                <span class="cp-service-chip">{{ p.service_name }}</span>
+                <span class="cp-status-pill" [ngClass]="statusClass(p.payment_status)">{{ p.payment_status }}</span>
+              </div>
+              <h3 class="cp-pm-title">{{ p.project_name }}</h3>
+              <div class="cp-prog-meta tabular-nums">
+                <span>Progress</span>
+                <strong>{{ p.paid_pct }}% Complete</strong>
+              </div>
+              <div class="cp-prog-track">
+                <div class="cp-prog-fill" [class.coral]="p.paid_pct < 50 && p.due > 0" [style.width.%]="p.paid_pct"></div>
+              </div>
+              <div class="cp-pm-foot">
+                <div class="cp-avatar-stack">
+                  <span *ngFor="let m of p.assigned_team" class="cp-team-chip" [title]="m.name">{{ m.initials }}</span>
+                  <span *ngIf="!p.assigned_team?.length" class="cp-team-chip muted">TS</span>
+                </div>
+                <span class="cp-pm-amt tabular-nums">{{ p.due > 0 ? ('Due ' + (p.due | inr)) : (p.quoted | inr) }}</span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- PENDING INVOICES — QUICK PAY -->
+        <section class="cp-section">
+          <div class="cp-section-head">
+            <h2>Pending Invoices &mdash; Quick Pay</h2>
+            <button type="button" class="cp-link-btn" (click)="setTab('invoices')">All Invoices <i class="pi pi-arrow-right"></i></button>
+          </div>
+          <div *ngIf="!pendingInvoices.length" class="cp-card cp-empty-sm">
+            <i class="pi pi-check-circle teal-txt"></i> You're all caught up! Zero pending invoices.
+          </div>
+          <div *ngIf="pendingInvoices.length" class="cp-inv-grid">
+            <article *ngFor="let inv of pendingInvoices; trackBy: trackById" class="cp-card cp-inv-card">
+              <div class="cp-ic-top">
+                <span class="cp-inv-ref">{{ inv.invoice_ref }}</span>
+                <span class="cp-status-pill st-unpaid">{{ inv.status }}</span>
+              </div>
+              <h3 class="cp-ic-name">{{ inv.project_name }}</h3>
+              <div class="cp-ic-meta tabular-nums">
+                <span><i class="pi pi-calendar"></i> Due {{ inv.due_date ? (inv.due_date | ddmmyyyy) : 'TBD' }}</span>
+                <strong class="coral-txt">{{ inv.amount | inr }}</strong>
+              </div>
+              <div class="cp-ic-actions">
+                <button type="button" class="cp-btn-outline" (click)="openInvoicePdf(inv.project_id, false)">
+                  <i class="pi pi-file-pdf"></i> View PDF
+                </button>
+                <button type="button" class="cp-btn-coral" (click)="openPayModal(inv)">
+                  Pay {{ inv.amount | inr }}
+                </button>
+              </div>
+            </article>
+          </div>
+        </section>
+      </section>
+
+      <!-- ==================== 2. MY PROJECTS ==================== -->
+      <section *ngIf="activeTab === 'projects'" class="cp-view">
+        <div class="cp-page-head">
+          <div>
+            <h1>My Projects</h1>
+            <p>All projects purchased under {{ clientDisplayName }}</p>
+          </div>
+          <span class="cp-count-pill">{{ filteredProjects.length }} Project(s)</span>
+        </div>
+
+        <div *ngIf="!filteredProjects.length" class="cp-card cp-empty-sm">No projects matched your search.</div>
+
+        <div class="cp-projects-grid">
+          <article *ngFor="let p of filteredProjects; trackBy: trackById" class="cp-card cp-project-card" (click)="openProjectDetail(p)">
+            <div class="cp-pc-top">
+              <div>
+                <span class="cp-service-chip">{{ p.service_name }}</span>
+                <h3 class="cp-pc-title">{{ p.project_name }}</h3>
+                <div class="cp-muted">{{ p.frequency_label }} &bull; {{ p.invoice_ref }}</div>
+              </div>
+              <span class="cp-status-pill" [ngClass]="statusClass(p.payment_status)">{{ p.payment_status }}</span>
+            </div>
+
+            <div class="cp-pc-dates tabular-nums">
+              <span>Start: <strong>{{ p.start_date ? (p.start_date | ddmmyyyy) : '-' }}</strong></span>
+              <span>Due: <strong>{{ p.due_date ? (p.due_date | ddmmyyyy) : '-' }}</strong></span>
+            </div>
+
+            <div class="cp-prog-meta tabular-nums">
+              <span>Payment Progress</span>
+              <strong>{{ p.paid_pct }}%</strong>
+            </div>
+            <div class="cp-prog-track">
+              <div class="cp-prog-fill" [class.coral]="p.paid_pct < 50 && p.due > 0" [style.width.%]="p.paid_pct"></div>
+            </div>
+
+            <div class="cp-pc-fin tabular-nums">
+              <div><span>Quoted</span><strong>{{ p.quoted | inr }}</strong></div>
+              <div><span>Paid</span><strong class="teal-txt">{{ p.paid | inr }}</strong></div>
+              <div><span>Remaining</span><strong [class.coral-txt]="p.due > 0" [class.teal-txt]="p.due <= 0">{{ p.due | inr }}</strong></div>
+            </div>
+
+            <div class="cp-pc-foot" (click)="$event.stopPropagation()">
+              <div class="cp-avatar-stack">
+                <span *ngFor="let m of p.assigned_team" class="cp-team-chip" [title]="m.name">{{ m.initials }}</span>
+              </div>
+              <div class="cp-pc-btns">
+                <button type="button" class="cp-btn-outline sm" (click)="openInvoicePdf(p.id, false)"><i class="pi pi-file-pdf"></i> PDF</button>
+                <button *ngIf="p.due > 0" type="button" class="cp-btn-coral sm" (click)="openPayModal(p)">Pay Now</button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ==================== 3. INVOICES & PAYMENTS ==================== -->
+      <section *ngIf="activeTab === 'invoices'" class="cp-view">
+        <div class="cp-page-head">
+          <div>
+            <h1>Invoices &amp; Payments</h1>
+            <p>View, download PDFs, and track every invoice for your account.</p>
+          </div>
+          <div class="cp-filter-pills">
+            <button type="button" [class.active]="invoiceStatusFilter === 'all'" (click)="invoiceStatusFilter = 'all'">All ({{ invoiceSummary.all }})</button>
+            <button type="button" [class.active]="invoiceStatusFilter === 'paid'" (click)="invoiceStatusFilter = 'paid'">Paid ({{ invoiceSummary.paid }})</button>
+            <button type="button" [class.active]="invoiceStatusFilter === 'partial'" (click)="invoiceStatusFilter = 'partial'">Partial Paid ({{ invoiceSummary.partial }})</button>
+            <button type="button" [class.active]="invoiceStatusFilter === 'unpaid'" (click)="invoiceStatusFilter = 'unpaid'">Unpaid ({{ invoiceSummary.unpaid }})</button>
+          </div>
+        </div>
+
+        <div *ngIf="!filteredInvoices.length" class="cp-card cp-empty-sm">No invoices found for this filter.</div>
+
+        <!-- Desktop Table -->
+        <div *ngIf="filteredInvoices.length" class="cp-card cp-table-card">
+          <table class="cp-table">
+            <thead>
+              <tr>
+                <th>Invoice #</th>
+                <th>Project &amp; Service</th>
+                <th>Due Date</th>
+                <th class="right">Quoted</th>
+                <th class="right">Paid</th>
+                <th class="right">Remaining</th>
+                <th class="center">Status</th>
+                <th class="right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let inv of filteredInvoices; trackBy: trackById">
+                <td class="mono strong">{{ inv.invoice_ref }}</td>
+                <td>
+                  <div class="strong">{{ inv.project_name }}</div>
+                  <div class="cp-muted">{{ inv.service_name }} &bull; {{ inv.frequency_label }}</div>
+                </td>
+                <td class="tabular-nums">{{ inv.due_date ? (inv.due_date | ddmmyyyy) : '-' }}</td>
+                <td class="right tabular-nums strong">{{ inv.quoted | inr }}</td>
+                <td class="right tabular-nums teal-txt strong">{{ inv.paid | inr }}</td>
+                <td class="right tabular-nums strong" [class.coral-txt]="inv.remaining > 0">{{ inv.remaining | inr }}</td>
+                <td class="center"><span class="cp-status-pill" [ngClass]="statusClass(inv.status)">{{ inv.status }}</span></td>
+                <td class="right">
+                  <div class="cp-row-actions">
+                    <button type="button" class="cp-btn-outline sm" (click)="openInvoicePdf(inv.project_id, false)" title="View PDF"><i class="pi pi-eye"></i> PDF</button>
+                    <button type="button" class="cp-icon-act" (click)="openInvoicePdf(inv.project_id, true)" title="Download PDF"><i class="pi pi-download"></i></button>
+                    <button *ngIf="inv.remaining > 0" type="button" class="cp-btn-coral sm" (click)="openPayModal(inv)">Pay Now</button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Mobile Invoice Cards -->
+        <div *ngIf="filteredInvoices.length" class="cp-mobile-cards">
+          <article *ngFor="let inv of filteredInvoices; trackBy: trackById" class="cp-card cp-m-inv-card">
+            <div class="cp-ic-top">
+              <span class="cp-inv-ref">{{ inv.invoice_ref }}</span>
+              <span class="cp-status-pill" [ngClass]="statusClass(inv.status)">{{ inv.status }}</span>
+            </div>
+            <h3 class="cp-ic-name">{{ inv.project_name }}</h3>
+            <div class="cp-muted">{{ inv.service_name }} &bull; Due {{ inv.due_date ? (inv.due_date | ddmmyyyy) : '-' }}</div>
+            <div class="cp-pc-fin tabular-nums">
+              <div><span>Quoted</span><strong>{{ inv.quoted | inr }}</strong></div>
+              <div><span>Paid</span><strong class="teal-txt">{{ inv.paid | inr }}</strong></div>
+              <div><span>Due</span><strong [class.coral-txt]="inv.remaining > 0">{{ inv.remaining | inr }}</strong></div>
+            </div>
+            <div class="cp-ic-actions">
+              <button type="button" class="cp-btn-outline" (click)="openInvoicePdf(inv.project_id, true)"><i class="pi pi-download"></i> Download PDF</button>
+              <button *ngIf="inv.remaining > 0" type="button" class="cp-btn-coral" (click)="openPayModal(inv)">Pay Now</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ==================== 4. RENEWALS ==================== -->
+      <section *ngIf="activeTab === 'renewals'" class="cp-view">
+        <div class="cp-page-head">
+          <div>
+            <h1>Renewals</h1>
+            <p>Upcoming service renewals and past payment history.</p>
+          </div>
+          <div class="cp-seg-toggle">
+            <button type="button" [class.active]="renewalSubTab === 'upcoming'" (click)="renewalSubTab = 'upcoming'">Upcoming ({{ filteredUpcomingRenewals.length }})</button>
+            <button type="button" [class.active]="renewalSubTab === 'history'" (click)="renewalSubTab = 'history'">History ({{ renewalHistory.length }})</button>
+          </div>
+        </div>
+
+        <div *ngIf="renewalSubTab === 'upcoming'">
+          <div *ngIf="!filteredUpcomingRenewals.length" class="cp-card cp-empty-sm">No upcoming renewals scheduled.</div>
+          <div class="cp-renew-grid">
+            <article *ngFor="let r of filteredUpcomingRenewals; trackBy: trackById" class="cp-card cp-renew-card">
+              <div class="cp-ic-top">
+                <span class="cp-service-chip">{{ r.frequency_label }}</span>
+                <span class="cp-countdown-pill" [ngClass]="'u-' + r.urgency">{{ r.countdown_label }}</span>
+              </div>
+              <h3 class="cp-pc-title">{{ r.project_name }}</h3>
+              <div class="cp-muted">{{ r.service_name }} &bull; {{ r.renewal_date ? (r.renewal_date | ddmmyyyy) : '-' }}</div>
+              <div class="cp-renew-foot tabular-nums">
+                <strong>{{ r.amount | inr }}</strong>
+                <button type="button" class="cp-btn-coral sm" (click)="openPayModal(r)">Pay Now</button>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <div *ngIf="renewalSubTab === 'history'">
+          <div *ngIf="!renewalHistory.length" class="cp-card cp-empty-sm">No past renewals or payment records yet.</div>
+          <div *ngIf="renewalHistory.length" class="cp-card cp-mini-list padded">
+            <div *ngFor="let h of renewalHistory; trackBy: trackById" class="cp-mini-row">
+              <div>
+                <strong>{{ h.project_name }}</strong>
+                <div class="cp-muted">{{ h.service_name }} &bull; Paid {{ h.paid_date ? (h.paid_date | ddmmyyyy) : '-' }}</div>
+              </div>
+              <strong class="teal-txt tabular-nums">{{ h.amount | inr }}</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 5. NOTIFICATIONS ==================== -->
+      <section *ngIf="activeTab === 'notifications'" class="cp-view">
+        <div class="cp-page-head">
+          <div>
+            <h1>Notifications</h1>
+            <p>Payment reminders, due alerts, and invoice logs.</p>
+          </div>
+          <button *ngIf="unreadCount > 0" type="button" class="cp-btn-outline" (click)="markAllNotifsRead()">
+            <i class="pi pi-check-square"></i> Mark All Read
+          </button>
+        </div>
+
+        <div *ngIf="!notifications.length" class="cp-card cp-empty-sm">You have no notifications yet.</div>
+
+        <div *ngIf="notifications.length" class="cp-notif-list">
+          <article
+            *ngFor="let n of notifications; trackBy: trackById"
+            class="cp-card cp-notif-card"
+            [class.unread]="!n.read_at"
+            (click)="onNotificationClick(n)"
+          >
+            <div class="cp-nc-icon" [ngClass]="'ch-' + (n.channel || 'in_app')">
+              <i class="pi" [ngClass]="n.channel === 'email' ? 'pi-envelope' : (n.channel === 'whatsapp' ? 'pi-whatsapp' : 'pi-bell')"></i>
+            </div>
+            <div class="cp-nc-body">
+              <div class="cp-nc-head">
+                <strong>{{ n.title }}</strong>
+                <span class="cp-muted tabular-nums">{{ n.sent_at ? (n.sent_at | ddmmyyyyTime) : '' }}</span>
+              </div>
+              <p>{{ n.message }}</p>
+              <div class="cp-nc-meta">
+                <span class="cp-service-chip">{{ n.category }}</span>
+                <span *ngIf="!n.read_at" class="cp-unread-dot">Unread</span>
+                <button *ngIf="!n.read_at" type="button" class="cp-link-btn sm" (click)="$event.stopPropagation(); markNotifRead(n)">Mark as Read</button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ==================== 6. SUPPORT & LIVE CHATBOT ==================== -->
+      <section *ngIf="activeTab === 'support'" class="cp-view">
+        <div class="cp-page-head">
+          <div>
+            <h1>Support &amp; Assistant</h1>
+            <p>Instant answers from your live account data or direct Tantrata Support.</p>
+          </div>
+        </div>
+
+        <div class="cp-support-grid">
+          <!-- Admin Contact + Quick Inquiry -->
+          <div class="cp-support-left">
+            <article class="cp-card cp-contact-card">
+              <div class="cp-contact-head">
+                <div class="cp-contact-avatar">TA</div>
+                <div>
+                  <h3>{{ supportInfo.company_name }}</h3>
+                  <span class="cp-muted">{{ supportInfo.office_hours }}</span>
+                </div>
+              </div>
+              <div class="cp-contact-items">
+                <a [href]="'mailto:' + supportInfo.email" class="cp-contact-link">
+                  <i class="pi pi-envelope"></i>
+                  <span>{{ supportInfo.email }}</span>
+                </a>
+                <a [href]="'tel:' + supportInfo.phone" class="cp-contact-link">
+                  <i class="pi pi-phone"></i>
+                  <span>{{ supportInfo.phone }}</span>
+                </a>
+                <div class="cp-contact-link">
+                  <i class="pi pi-wallet"></i>
+                  <span>UPI ID: <strong>{{ supportInfo.company_upi_id }}</strong></span>
+                </div>
+              </div>
+              <button type="button" class="cp-wa-btn" (click)="openSupportWhatsApp()">
+                <i class="pi pi-whatsapp"></i> Chat on WhatsApp
+              </button>
+            </article>
+
+            <article class="cp-card cp-inquiry-card">
+              <h3>Send Quick Inquiry</h3>
+              <form (ngSubmit)="submitInquiry()" class="cp-inquiry-form">
+                <input type="text" [(ngModel)]="inquiryForm.subject" name="inqSub" placeholder="Subject (e.g. Invoice question)" required />
+                <textarea rows="3" [(ngModel)]="inquiryForm.message" name="inqMsg" placeholder="Describe how we can help..." required></textarea>
+                <button type="submit" class="cp-btn-teal" [disabled]="isSubmittingInquiry">
+                  <i class="pi" [ngClass]="isSubmittingInquiry ? 'pi-spin pi-spinner' : 'pi-send'"></i>
+                  {{ isSubmittingInquiry ? 'Sending...' : 'Send Inquiry' }}
+                </button>
+              </form>
+            </article>
+          </div>
+
+          <!-- Interactive Live Chatbot -->
+          <article class="cp-card cp-chat-card">
+            <div class="cp-chat-head">
+              <div class="cp-bot-avatar"><i class="pi pi-sparkles"></i></div>
+              <div>
+                <h3>Tantrata Support Assistant</h3>
+                <span class="cp-online-txt"><i class="dot teal"></i> Online &bull; Live Account Context</span>
+              </div>
+            </div>
+
+            <div class="cp-chat-messages" #chatScroll>
+              <div *ngFor="let m of chatMessages" class="cp-msg" [class.user]="m.sender === 'user'" [class.bot]="m.sender === 'bot'">
+                <div class="cp-bubble">
+                  <div [innerHTML]="formatChatHtml(m.text)"></div>
+                  <span class="cp-msg-time">{{ m.time }}</span>
+                </div>
+                <div *ngIf="m.sender === 'bot' && m.suggestions?.length" class="cp-suggestions">
+                  <button *ngFor="let s of m.suggestions" type="button" class="cp-sugg-chip" (click)="sendChat(s)">{{ s }}</button>
+                </div>
+              </div>
+
+              <div *ngIf="isChatTyping" class="cp-msg bot">
+                <div class="cp-bubble typing">
+                  <span></span><span></span><span></span>
+                </div>
+              </div>
+            </div>
+
+            <form (ngSubmit)="sendChat()" class="cp-chat-input-bar">
+              <input
+                type="text"
+                [(ngModel)]="chatInput"
+                name="chatMsg"
+                placeholder="Ask about due amount, renewals, invoices..."
+                autocomplete="off"
+              />
+              <button type="submit" class="cp-chat-send" [disabled]="isChatTyping || !chatInput.trim()" aria-label="Send message">
+                <i class="pi pi-send"></i>
+              </button>
+            </form>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MOBILE BOTTOM NAVIGATION BAR -->
+  <nav class="cp-bottom-nav" aria-label="Mobile Navigation">
+    <button type="button" [class.active]="activeTab === 'dashboard'" (click)="setTab('dashboard')">
+      <i class="pi pi-home"></i><span>Home</span>
+    </button>
+    <button type="button" [class.active]="activeTab === 'projects'" (click)="setTab('projects')">
+      <i class="pi pi-folder"></i><span>Projects</span>
+    </button>
+    <button type="button" [class.active]="activeTab === 'invoices'" (click)="setTab('invoices')">
+      <i class="pi pi-file-pdf"></i><span>Invoices</span>
+    </button>
+    <button type="button" [class.active]="activeTab === 'renewals'" (click)="setTab('renewals')">
+      <i class="pi pi-refresh"></i><span>Renewals</span>
+    </button>
+    <button type="button" [class.active]="activeTab === 'support' || activeTab === 'notifications'" (click)="setTab('support')">
+      <i class="pi pi-comments"></i><span>Support</span>
+      <span *ngIf="unreadCount > 0" class="cp-bnav-dot"></span>
+    </button>
+  </nav>
+
+  <!-- PROJECT DETAIL DRAWER -->
+  <div *ngIf="showProjectDrawer" class="cp-overlay" (click)="closeProjectDrawer()">
+    <aside class="cp-drawer" (click)="$event.stopPropagation()">
+      <div class="cp-drawer-head">
+        <div>
+          <span class="cp-service-chip">{{ selectedProject?.service_name || 'Project' }}</span>
+          <h2>{{ selectedProject?.project_name || 'Project Details' }}</h2>
+        </div>
+        <button type="button" class="cp-icon-btn" (click)="closeProjectDrawer()"><i class="pi pi-times"></i></button>
+      </div>
+
+      <div *ngIf="selectedProject" class="cp-drawer-body">
+        <div class="cp-pc-fin tabular-nums drawer-fin">
+          <div><span>Quoted</span><strong>{{ selectedProject.quoted | inr }}</strong></div>
+          <div><span>Paid</span><strong class="teal-txt">{{ selectedProject.paid | inr }}</strong></div>
+          <div><span>Due</span><strong [class.coral-txt]="selectedProject.due > 0">{{ selectedProject.due | inr }}</strong></div>
+        </div>
+
+        <div class="cp-drawer-meta tabular-nums">
+          <div><span>Invoice Ref</span><strong>{{ selectedProject.invoice_ref }}</strong></div>
+          <div><span>Billing Cycle</span><strong>{{ selectedProject.frequency_label }}</strong></div>
+          <div><span>Start Date</span><strong>{{ selectedProject.start_date ? (selectedProject.start_date | ddmmyyyy) : '-' }}</strong></div>
+          <div><span>Due Date</span><strong>{{ selectedProject.due_date ? (selectedProject.due_date | ddmmyyyy) : '-' }}</strong></div>
+        </div>
+
+        <div *ngIf="selectedProject.services?.length" class="cp-drawer-sec">
+          <h4>Services &amp; Milestones</h4>
+          <div *ngFor="let s of selectedProject.services" class="cp-mini-row bordered">
+            <div>
+              <strong>{{ s.service_name }}</strong>
+              <div class="cp-muted">{{ s.billing_frequency }} &bull; {{ s.service_status }}</div>
+            </div>
+            <strong class="tabular-nums">{{ s.total_cost | inr }}</strong>
+          </div>
+        </div>
+
+        <div class="cp-drawer-sec">
+          <h4>Payment History</h4>
+          <div *ngIf="!selectedProject.billings?.length" class="cp-empty-sm">No payment entries yet.</div>
+          <div *ngFor="let b of selectedProject.billings" class="cp-mini-row bordered">
+            <div>
+              <strong>{{ b.payment_date ? (b.payment_date | ddmmyyyy) : (b.billing_date ? (b.billing_date | ddmmyyyy) : '-') }}</strong>
+              <div class="cp-muted">{{ b.notes || 'Payment Entry' }}</div>
+            </div>
+            <strong [class.teal-txt]="b.status?.toLowerCase() === 'paid'" class="tabular-nums">{{ b.amount | inr }}</strong>
+          </div>
+        </div>
+
+        <div class="cp-drawer-actions">
+          <button type="button" class="cp-btn-outline" (click)="openInvoicePdf(selectedProject.id, true)"><i class="pi pi-download"></i> Download Invoice PDF</button>
+          <button *ngIf="selectedProject.due > 0" type="button" class="cp-btn-coral" (click)="openPayModal(selectedProject)">Pay {{ selectedProject.due | inr }}</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- PAY NOW (UPI) MODAL -->
+  <div *ngIf="showPayModal && payTarget" class="cp-overlay center" (click)="showPayModal = false">
+    <div class="cp-modal" (click)="$event.stopPropagation()">
+      <div class="cp-modal-head">
+        <h3>Pay Invoice via UPI</h3>
+        <button type="button" class="cp-icon-btn sm" (click)="showPayModal = false"><i class="pi pi-times"></i></button>
+      </div>
+      <div class="cp-pay-summary tabular-nums">
+        <span class="cp-inv-ref">{{ payTarget.invoice_ref }}</span>
+        <div class="cp-pay-proj">{{ payTarget.project_name }}</div>
+        <strong class="cp-pay-amt coral-txt">{{ payTarget.amount | inr }}</strong>
+      </div>
+      <div class="cp-upi-box">
+        <div>
+          <span class="cp-muted">Tantrata UPI ID</span>
+          <strong>{{ payTarget.upi_id }}</strong>
+        </div>
+        <button type="button" class="cp-btn-teal sm" (click)="copyUpi()">
+          <i class="pi" [ngClass]="upiCopied ? 'pi-check' : 'pi-copy'"></i>
+          {{ upiCopied ? 'Copied!' : 'Copy UPI' }}
+        </button>
+      </div>
+      <p class="cp-muted" style="font-size: 0.78rem; margin: 0;">
+        Please mention <strong>{{ payTarget.invoice_ref }}</strong> in your UPI payment remark. Our team verifies and updates your portal immediately.
+      </p>
+      <div class="cp-modal-actions">
+        <button type="button" class="cp-btn-outline" (click)="showPayModal = false">Close</button>
+        <button type="button" class="cp-wa-btn sm" (click)="openSupportWhatsApp()"><i class="pi pi-whatsapp"></i> Share Receipt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACCOUNT MODAL -->
+  <div *ngIf="showAccountModal" class="cp-overlay center" (click)="showAccountModal = false">
+    <div class="cp-modal" (click)="$event.stopPropagation()">
+      <div class="cp-modal-head">
+        <h3>Account Details</h3>
+        <button type="button" class="cp-icon-btn sm" (click)="showAccountModal = false"><i class="pi pi-times"></i></button>
+      </div>
+      <div class="cp-account-card">
+        <div class="cp-contact-avatar lg">{{ clientInitials }}</div>
+        <div>
+          <strong>{{ clientDisplayName }}</strong>
+          <div class="cp-muted">{{ auth.currentUser?.email }}</div>
+          <div class="cp-muted" *ngIf="clientProfile?.company_name">{{ clientProfile.company_name }}</div>
+        </div>
+      </div>
+      <div class="cp-modal-actions">
+        <button type="button" class="cp-btn-outline" (click)="showAccountModal = false">Close</button>
+        <button type="button" class="cp-btn-coral" (click)="showAccountModal = false; showLogoutModal = true"><i class="pi pi-sign-out"></i> Logout</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOGOUT CONFIRMATION MODAL -->
+  <div *ngIf="showLogoutModal" class="cp-overlay center" (click)="showLogoutModal = false">
+    <div class="cp-modal sm" (click)="$event.stopPropagation()">
+      <h3>Confirm Logout</h3>
+      <p class="cp-muted">Are you sure you want to log out of the Client Portal?</p>
+      <div class="cp-modal-actions">
+        <button type="button" class="cp-btn-outline" (click)="showLogoutModal = false">Cancel</button>
+        <button type="button" class="cp-btn-coral" (click)="confirmLogout()">Yes, Logout</button>
+      </div>
+    </div>
+  </div>
+</div>

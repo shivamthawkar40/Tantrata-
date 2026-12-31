@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\ActivityLogController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BillingController;
 use App\Http\Controllers\Api\ClientController;
+use App\Http\Controllers\Api\ClientPortalController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\LeadController;
 use App\Http\Controllers\Api\NotificationController;
@@ -15,7 +16,9 @@ use App\Http\Controllers\Api\StaffController;
 use Illuminate\Support\Facades\Route;
 
 // Public Authentication Routes
+Route::post('/login', [AuthController::class, 'login']);
 Route::post('/auth/login', [AuthController::class, 'login']);
+Route::post('/client/register', [AuthController::class, 'clientRegister']);
 Route::post('/forgot-password/send-otp', [AuthController::class, 'sendForgotOtp']);
 Route::post('/forgot-password/verify-otp', [AuthController::class, 'verifyForgotOtp']);
 Route::post('/forgot-password/reset-password', [AuthController::class, 'resetForgotPassword']);
@@ -88,4 +91,20 @@ Route::middleware('auth.token')->group(function () {
     // Activity Log (read-only audit trail — delete/clear disabled)
     Route::get('/activity-logs', [ActivityLogController::class, 'index'])->middleware('module.perm:activity-log');
     Route::post('/activity-logs', [ActivityLogController::class, 'store']);
+
+    // Client Portal (strictly isolated to authenticated client's own client_id)
+    Route::prefix('client')->middleware('client.role')->group(function () {
+        Route::get('/dashboard', [ClientPortalController::class, 'dashboard']);
+        Route::get('/projects', [ClientPortalController::class, 'projects']);
+        Route::get('/projects/{id}', [ClientPortalController::class, 'projectDetail']);
+        Route::get('/invoices', [ClientPortalController::class, 'invoices']);
+        Route::get('/invoices/{projectId}/pdf', [ClientPortalController::class, 'invoicePdf']);
+        Route::get('/renewals', [ClientPortalController::class, 'renewals']);
+        Route::get('/notifications', [ClientPortalController::class, 'notifications']);
+        Route::post('/notifications/mark-all-read', [ClientPortalController::class, 'markAllNotificationsRead']);
+        Route::post('/notifications/{id}/read', [ClientPortalController::class, 'markNotificationRead']);
+        Route::get('/support', [ClientPortalController::class, 'support']);
+        Route::post('/support-inquiry', [ClientPortalController::class, 'submitSupportInquiry']);
+        Route::post('/support-chat', [ClientPortalController::class, 'supportChat']);
+    });
 });

@@ -445,6 +445,14 @@
     padding: 5px 8px;
   }
 
+  .mpc-amt-due.is-due {
+    color: #DC2626;
+  }
+
+  .mpc-amt-due.is-clear {
+    color: #047857;
+  }
+
   .mpc-foot {
     display: flex;
     align-items: center;

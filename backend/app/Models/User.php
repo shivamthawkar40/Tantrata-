@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -19,6 +20,7 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'client_id',
         'permissions',
         'is_active',
         'email_notifications_enabled',
@@ -45,6 +47,16 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return in_array(strtolower(trim((string) $this->role)), ['admin', 'super_admin'], true);
+    }
+
+    public function isClient(): bool
+    {
+        return strtolower(trim((string) $this->role)) === 'client';
+    }
+
+    public function client(): BelongsTo
+    {
+        return $this->belongsTo(Client::class, 'client_id');
     }
 
     public static function normalizeModuleKey(string $val): string

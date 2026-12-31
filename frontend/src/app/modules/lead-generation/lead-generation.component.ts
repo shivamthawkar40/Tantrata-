@@ -12,6 +12,10 @@ import { InputMaskModule } from 'primeng/inputmask';
 import { InputGroupModule } from 'primeng/inputgroup';
 import { InputGroupAddonModule } from 'primeng/inputgroupaddon';
 import { DialogModule } from 'primeng/dialog';
+import { DatePickerModule } from 'primeng/datepicker';
+import { TextareaModule } from 'primeng/textarea';
+import { CheckboxModule } from 'primeng/checkbox';
+import { TabsModule } from 'primeng/tabs';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -20,9 +24,8 @@ import { AuthService } from '../../services/auth.service';
 import { SearchService } from '../../services/search.service';
 import { DdmmyyyyPipe, DdmmyyyyTimePipe, formatDateDDMMYYYY } from '../../shared/date-format';
 import { InrPipe, formatINR } from '../../shared/currency-format';
-import { DateInputComponent } from '../../shared/date-input.component';
 import { buildWhatsAppUrl, formatBrandedWhatsAppMessage } from '../../shared/whatsapp';
-import { formatIndianPhoneDisplay, formatPhoneForMask } from '../../shared/validation';
+import { formatIndianPhoneDisplay, formatPhoneForMask, normalizeEmail, validateStrictEmail } from '../../shared/validation';
 
 @Component({
   selector: 'app-lead-generation',
@@ -33,6 +36,10 @@ import { formatIndianPhoneDisplay, formatPhoneForMask } from '../../shared/valid
     ButtonModule,
     InputTextModule,
     InputNumberModule,
+    TextareaModule,
+    CheckboxModule,
+    DatePickerModule,
+    TabsModule,
     SelectModule,
     MultiSelectModule,
     InputMaskModule,
@@ -44,7 +51,6 @@ import { formatIndianPhoneDisplay, formatPhoneForMask } from '../../shared/valid
     DdmmyyyyPipe,
     DdmmyyyyTimePipe,
     InrPipe,
-    DateInputComponent,
   ],
   templateUrl: './lead-generation.component.html',
   styleUrl: './lead-generation.component.scss',
@@ -100,37 +106,6 @@ export class LeadGenerationComponent implements OnInit, OnDestroy {
   readonly maxLeadAmount = 99999999.99;
 
   private readonly indianPhoneRegex = /^[6-9][0-9]{9}$/;
-  private readonly strictEmailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-  private readonly coreEmailProviders = [
-    'gmail.com',
-    'googlemail.com',
-    'yahoo.com',
-    'outlook.com',
-    'hotmail.com',
-    'icloud.com',
-    'proton.me',
-  ];
-  private readonly trustedEmailDomains = new Set([
-    'gmail.com',
-    'googlemail.com',
-    'yahoo.com',
-    'yahoo.in',
-    'yahoo.co.in',
-    'ymail.com',
-    'outlook.com',
-    'hotmail.com',
-    'live.com',
-    'msn.com',
-    'icloud.com',
-    'me.com',
-    'proton.me',
-    'protonmail.com',
-    'rediffmail.com',
-    'zoho.com',
-    'mail.com',
-    'email.com',
-    'aol.com',
-  ]);
 
   // Lead Details / Communication Log / Meetings Modal
   showDetailModal = false;
@@ -142,7 +117,7 @@ export class LeadGenerationComponent implements OnInit, OnDestroy {
   communications: any[] = [];
   isSavingComm = false;
   commFormError = '';
-  commForm: { call_status: string; communicated_at: string; notes: string } = this.emptyCommForm();
+  commForm: { call_status: string; communicated_at: Date | null; notes: string } = this.emptyCommForm();
 
   // Meetings state
   meetings: any[] = [];
@@ -231,37 +206,74 @@ export class LeadGenerationComponent implements OnInit, OnDestroy {
       status: 'New',
       costing_amount: null,
       costing_notes: '',
-      follow_up_date: '',
+      follow_up_date: null as Date | null,
       assigned_to: null,
       notes: '',
     };
   }
 
-  private nowLocalDateTimeInput(): string {
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  private toIsoDate(val: Date | string | null | undefined): string | null {
+    if (!val) return null;
+    if (val instanceof Date) {
+      if (isNaN(val.getTime())) return null;
+      const pad = (n: number) => String(n).padStart(2, '0');
+      return `${val.getFullYear()}-${pad(val.getMonth() + 1)}-${pad(val.getDate())}`;
+    }
+    const s = String(val).trim();
+    return s ? s.slice(0, 10) : null;
   }
 
-  private todayIsoDate(): string {
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  private toBackendDateTime(val: Date | string | null | undefined): string | null {
+    if (!val) return null;
+    if (val instanceof Date) {
+      if (isNaN(val.getTime())) return null;
+      const pad = (n: number) => String(n).padStart(2, '0');
+      return `${val.getFullYear()}-${pad(val.getMonth() + 1)}-${pad(val.getDate())} ${pad(val.getHours())}:${pad(val.getMinutes())}:00`;
+    }
+    const s = String(val).trim();
+    return s || null;
   }
 
-  private emptyCommForm(): { call_status: string; communicated_at: string; notes: string } {
+  private toTime24(val: Date | string | null | undefined): string | null {
+    if (!val) return null;
+    if (val instanceof Date) {
+      if (isNaN(val.getTime())) return null;
+      const pad = (n: number) => String(n).padStart(2, '0');
+      return `${pad(val.getHours())}:${pad(val.getMinutes())}`;
+    }
+    const match = String(val).trim().match(/^(\d{1,2}):(\d{2})/);
+    return match ? `${match[1].padStart(2, '0')}:${match[2]}` : null;
+  }
+
+  private parseIsoDate(raw: string | null | undefined): Date | null {
+    if (!raw) return null;
+    const parts = String(raw).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!parts) return null;
+    return new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]));
+  }
+
+  private parseTime24(raw: string | null | undefined): Date {
+    const now = new Date();
+    const match = String(raw || '11:00').trim().match(/^(\d{1,2}):(\d{2})/);
+    const hh = match ? Number(match[1]) : 11;
+    const mm = match ? Number(match[2]) : 0;
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0);
+  }
+
+  private emptyCommForm(): { call_status: string; communicated_at: Date | null; notes: string } {
     return {
       call_status: 'Called',
-      communicated_at: this.nowLocalDateTimeInput(),
+      communicated_at: new Date(),
       notes: '',
     };
   }
 
   private emptyMeetingForm(defaultStaffId: number | null = null): any {
+    const today = new Date();
     return {
       title: '',
-      meeting_date: this.todayIsoDate(),
-      meeting_time: '11:00',
+      meeting_date: new Date(today.getFullYear(), today.getMonth(), today.getDate()),
+      meeting_time: this.parseTime24('11:00'),
       assigned_staff_id: defaultStaffId,
       status: 'Scheduled',
       mode: 'Google Meet',
@@ -520,7 +532,7 @@ export class LeadGenerationComponent implements OnInit, OnDestroy {
       status: lead.status || 'New',
       costing_amount: lead.costing_amount !== null && lead.costing_amount !== undefined ? Number(lead.costing_amount) : null,
       costing_notes: lead.costing_notes || '',
-      follow_up_date: lead.follow_up_date ? String(lead.follow_up_date).slice(0, 10) : '',
+      follow_up_date: this.parseIsoDate(lead.follow_up_date),
       assigned_to: lead.assigned_to ? Number(lead.assigned_to) : null,
       notes: lead.notes || '',
     };
@@ -571,61 +583,15 @@ export class LeadGenerationComponent implements OnInit, OnDestroy {
 
   onLeadEmailInput(value?: string): void {
     const raw = String(value !== undefined ? value : (this.leadForm.email || ''));
-    const normalized = raw.trim().toLowerCase();
+    const normalized = normalizeEmail(raw);
     if (normalized !== this.leadForm.email) {
       this.leadForm.email = normalized;
     }
     this.leadEmailError = this.validateEmailField(normalized);
   }
 
-  private levenshteinDistance(a: string, b: string): number {
-    const m = a.length;
-    const n = b.length;
-    if (m === 0) return n;
-    if (n === 0) return m;
-    const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
-    for (let i = 0; i <= m; i++) dp[i][0] = i;
-    for (let j = 0; j <= n; j++) dp[0][j] = j;
-    for (let i = 1; i <= m; i++) {
-      for (let j = 1; j <= n; j++) {
-        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-        dp[i][j] = Math.min(
-          dp[i - 1][j] + 1,
-          dp[i][j - 1] + 1,
-          dp[i - 1][j - 1] + cost
-        );
-      }
-    }
-    return dp[m][n];
-  }
-
-  private findSuggestedEmailDomain(domain: string): string | null {
-    if (!domain || this.trustedEmailDomains.has(domain)) {
-      return null;
-    }
-    let bestMatch: string | null = null;
-    let bestDist = Infinity;
-    for (const provider of this.coreEmailProviders) {
-      const dist = this.levenshteinDistance(domain, provider);
-      if (dist > 0 && dist <= 2 && dist < bestDist) {
-        bestDist = dist;
-        bestMatch = provider;
-      }
-    }
-    return bestMatch;
-  }
-
   private validateEmailField(email: string): string {
-    if (!email) return '';
-    if (!this.strictEmailRegex.test(email)) {
-      return 'Enter a valid email address (e.g. name@company.com).';
-    }
-    const domain = email.split('@')[1]?.toLowerCase() || '';
-    const suggestion = this.findSuggestedEmailDomain(domain);
-    if (suggestion) {
-      return `Invalid email domain (@${domain}). Did you mean @${suggestion}?`;
-    }
-    return '';
+    return validateStrictEmail(email, false);
   }
 
   onLeadAmountChange(val: number | null): void {
@@ -706,7 +672,7 @@ export class LeadGenerationComponent implements OnInit, OnDestroy {
       service_id: selectedIds.length ? selectedIds[0] : null,
       service_interest: (this.leadForm.service_interest || '').trim() || null,
       costing_notes: (this.leadForm.costing_notes || '').trim() || null,
-      follow_up_date: this.leadForm.follow_up_date || null,
+      follow_up_date: this.toIsoDate(this.leadForm.follow_up_date),
       notes: (this.leadForm.notes || '').trim() || null,
     };
 
@@ -803,7 +769,8 @@ export class LeadGenerationComponent implements OnInit, OnDestroy {
       this.commFormError = 'Please select a call status.';
       return;
     }
-    if (!this.commForm.communicated_at) {
+    const communicatedAtStr = this.toBackendDateTime(this.commForm.communicated_at);
+    if (!communicatedAtStr) {
       this.commFormError = 'Please select date and time.';
       return;
     }
@@ -812,7 +779,7 @@ export class LeadGenerationComponent implements OnInit, OnDestroy {
     this.api
       .addLeadCommunication(this.activeLead.id, {
         call_status: this.commForm.call_status,
-        communicated_at: this.commForm.communicated_at,
+        communicated_at: communicatedAtStr,
         notes: (this.commForm.notes || '').trim() || null,
       })
       .pipe(finalize(() => { this.isSavingComm = false; this.cdr.markForCheck(); }))
@@ -870,8 +837,8 @@ export class LeadGenerationComponent implements OnInit, OnDestroy {
     this.meetingFormError = '';
     this.meetingForm = {
       title: meeting.title || '',
-      meeting_date: meeting.meeting_date ? String(meeting.meeting_date).slice(0, 10) : this.todayIsoDate(),
-      meeting_time: meeting.meeting_time || '11:00',
+      meeting_date: this.parseIsoDate(meeting.meeting_date) || new Date(),
+      meeting_time: this.parseTime24(meeting.meeting_time),
       assigned_staff_id: meeting.assigned_staff_id ? Number(meeting.assigned_staff_id) : null,
       status: meeting.status || 'Scheduled',
       mode: meeting.mode || 'Google Meet',
@@ -897,11 +864,13 @@ export class LeadGenerationComponent implements OnInit, OnDestroy {
       this.meetingFormError = 'Meeting Title / Agenda is required.';
       return;
     }
-    if (!this.meetingForm.meeting_date) {
+    const meetingDateIso = this.toIsoDate(this.meetingForm.meeting_date);
+    if (!meetingDateIso) {
       this.meetingFormError = 'Meeting Date is required.';
       return;
     }
-    if (!this.meetingForm.meeting_time) {
+    const meetingTime24 = this.toTime24(this.meetingForm.meeting_time);
+    if (!meetingTime24) {
       this.meetingFormError = 'Meeting Time is required.';
       return;
     }
@@ -909,8 +878,8 @@ export class LeadGenerationComponent implements OnInit, OnDestroy {
     this.isSavingMeeting = true;
     const payload = {
       title,
-      meeting_date: this.meetingForm.meeting_date,
-      meeting_time: this.meetingForm.meeting_time,
+      meeting_date: meetingDateIso,
+      meeting_time: meetingTime24,
       assigned_staff_id: this.meetingForm.assigned_staff_id || null,
       status: this.meetingForm.status || 'Scheduled',
       mode: this.meetingForm.mode || null,

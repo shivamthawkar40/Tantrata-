@@ -1,3 +1,4 @@
+<p-toast position="top-right"></p-toast>
 <div class="login-page">
   <div class="login-card">
     <div class="login-logo-wrap">
@@ -7,8 +8,8 @@
     <!-- SIGN IN VIEW -->
     <div *ngIf="view === 'login'" class="view-panel">
       <div class="form-head">
-        <h1>Sign In</h1>
-        <p>Sign in with your registered email and password to continue.</p>
+        <h1>{{ portalHeading }}</h1>
+        <p>{{ portalSubtitle }}</p>
       </div>
 
       <div *ngIf="successMessage" class="login-success" role="status">
@@ -20,18 +21,18 @@
         <span>{{ errorMessage }}</span>
       </div>
 
-      <form (ngSubmit)="onSubmit()" class="login-form" novalidate>
+      <form (ngSubmit)="onSubmit()" class="login-form" autocomplete="off" novalidate>
         <div class="form-group">
           <label for="loginEmail">Email Address</label>
           <div class="input-with-icon">
             <i class="pi pi-envelope left-icon"></i>
             <input
               id="loginEmail"
-              name="email"
+              [name]="portal + '_login_email'"
               type="email"
               [(ngModel)]="email"
-              placeholder="name@tantrata.com"
-              autocomplete="email"
+              [placeholder]="portalPlaceholder"
+              autocomplete="off"
               required
             />
           </div>
@@ -43,11 +44,11 @@
             <i class="pi pi-lock left-icon"></i>
             <input
               id="loginPassword"
-              name="password"
+              [name]="portal + '_login_password'"
               [type]="showPassword ? 'text' : 'password'"
               [(ngModel)]="password"
               placeholder="Enter your password"
-              autocomplete="current-password"
+              autocomplete="new-password"
               required
             />
             <button
@@ -68,9 +69,99 @@
 
         <button type="submit" class="login-submit-btn" [disabled]="isSubmitting">
           <i *ngIf="isSubmitting" class="pi pi-spin pi-spinner"></i>
-          <span>{{ isSubmitting ? 'Signing in...' : 'Sign In' }}</span>
+          <span>{{ isSubmitting ? 'Signing in...' : portalButtonLabel }}</span>
           <i *ngIf="!isSubmitting" class="pi pi-arrow-right"></i>
         </button>
+
+        <div *ngIf="portal === 'client'" class="client-reg-hint">
+          <span>New client?</span>
+          <button type="button" class="forgot-link-btn" (click)="openClientRegister()">
+            Create account
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- CLIENT PORTAL REGISTRATION VIEW -->
+    <div *ngIf="view === 'client-register'" class="view-panel">
+      <div class="form-head">
+        <div class="step-pill">Client Sign Up</div>
+        <h1>Create Client Account</h1>
+        <p>Enter your email registered with Tantrata to set your Client Portal password.</p>
+      </div>
+
+      <div *ngIf="errorMessage" class="login-error" role="alert">
+        <i class="pi pi-exclamation-circle"></i>
+        <span>{{ errorMessage }}</span>
+      </div>
+
+      <form (ngSubmit)="onClientRegister()" class="login-form" novalidate>
+        <div class="form-group">
+          <label for="regEmail">Registered Client Email</label>
+          <div class="input-with-icon">
+            <i class="pi pi-envelope left-icon"></i>
+            <input
+              id="regEmail"
+              name="regEmail"
+              type="email"
+              [(ngModel)]="regEmail"
+              placeholder="you@company.com"
+              autocomplete="email"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="regPassword">Create Password</label>
+          <div class="input-with-icon">
+            <i class="pi pi-lock left-icon"></i>
+            <input
+              id="regPassword"
+              name="regPassword"
+              [type]="showRegPassword ? 'text' : 'password'"
+              [(ngModel)]="regPassword"
+              placeholder="Minimum 6 characters"
+              autocomplete="new-password"
+              required
+            />
+            <button type="button" class="toggle-pw-btn" (click)="showRegPassword = !showRegPassword" [attr.aria-label]="showRegPassword ? 'Hide password' : 'Show password'">
+              <i class="pi" [ngClass]="showRegPassword ? 'pi-eye-slash' : 'pi-eye'"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="regConfirm">Confirm Password</label>
+          <div class="input-with-icon">
+            <i class="pi pi-lock left-icon"></i>
+            <input
+              id="regConfirm"
+              name="regConfirm"
+              [type]="showRegConfirmPassword ? 'text' : 'password'"
+              [(ngModel)]="regConfirmPassword"
+              placeholder="Re-enter password"
+              autocomplete="new-password"
+              required
+            />
+            <button type="button" class="toggle-pw-btn" (click)="showRegConfirmPassword = !showRegConfirmPassword" [attr.aria-label]="showRegConfirmPassword ? 'Hide confirm password' : 'Show confirm password'">
+              <i class="pi" [ngClass]="showRegConfirmPassword ? 'pi-eye-slash' : 'pi-eye'"></i>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="login-submit-btn" [disabled]="isRegistering">
+          <i *ngIf="isRegistering" class="pi pi-spin pi-spinner"></i>
+          <span>{{ isRegistering ? 'Creating account...' : 'Create Client Account' }}</span>
+          <i *ngIf="!isRegistering" class="pi pi-check"></i>
+        </button>
+
+        <div class="client-reg-hint">
+          <span>Already have an account?</span>
+          <button type="button" class="forgot-link-btn" (click)="backToLogin()">
+            Back to Login
+          </button>
+        </div>
       </form>
     </div>
 

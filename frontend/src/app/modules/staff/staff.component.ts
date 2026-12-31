@@ -19,6 +19,8 @@ import {
   extractIndianPhoneDigits,
   formatIndianPhoneDisplay,
   formatPhoneForMask,
+  normalizeEmail,
+  validateStrictEmail,
 } from '../../shared/validation';
 
 @Component({
@@ -363,8 +365,11 @@ export class StaffComponent implements OnInit, OnDestroy {
       this.formError = 'Phone number must be a valid 10-digit Indian mobile number starting with 6-9.';
       return;
     }
-    if (this.newStaff.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.newStaff.email)) {
-      this.formError = 'Please enter a valid email address.';
+    const normalizedEmail = normalizeEmail(this.newStaff.email);
+    this.newStaff.email = normalizedEmail;
+    const stEmailErr = validateStrictEmail(normalizedEmail, false);
+    if (stEmailErr) {
+      this.formError = stEmailErr;
       return;
     }
     if (!this.editingStaffId && (!this.newStaff.password || this.newStaff.password.length < 6)) {
@@ -380,7 +385,7 @@ export class StaffComponent implements OnInit, OnDestroy {
     const payload: any = {
       name,
       phone: digits ? `+91${digits}` : null,
-      email: this.newStaff.email || null,
+      email: normalizedEmail || null,
       role: this.newStaff.role,
       is_active: this.newStaff.is_active,
       permissions:

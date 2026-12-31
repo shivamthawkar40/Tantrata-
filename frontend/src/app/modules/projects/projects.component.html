@@ -248,9 +248,9 @@
           <span class="pc-service-pill">{{ p._primaryService }}</span>
         </div>
         <div class="mpc-amounts tabular-nums">
-          <span>Quoted: <strong>{{ p._quoted | inr }}</strong></span>
-          <span class="text-success-ink">Paid: <strong>{{ p._collected | inr }}</strong></span>
-          <span [style.color]="p._outstanding > 0 ? '#DC2626' : '#047857'">Due: <strong>{{ p._outstanding | inr }}</strong></span>
+          <span class="mpc-amt-item mpc-amt-quoted">Quoted: <strong>{{ p._quoted | inr }}</strong></span>
+          <span class="mpc-amt-item mpc-amt-paid text-success-ink">Paid: <strong>{{ p._collected | inr }}</strong></span>
+          <span class="mpc-amt-item mpc-amt-due" [class.is-due]="p._outstanding > 0" [class.is-clear]="p._outstanding <= 0">Due: <strong>{{ p._outstanding | inr }}</strong></span>
         </div>
         <div class="mpc-foot">
           <div class="pc-staff">
